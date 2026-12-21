@@ -1,6 +1,8 @@
 """Captions inside the picture's bottom; one random promo banner below the picture. Installed by run_hindi.py after look_patch.
 
 Banners: assets/promo_banner*.mp4 and assets/banners/*.mp4. One is picked for each reel.
+The banner is not shown at the start (it hurts retention): it slides in from the right after BANNER_DELAY_S seconds
+(env BANNER_DELAY_S), then loops until the end of the reel.
 """
 import glob
 import os
@@ -10,12 +12,35 @@ import subprocess
 from pipeline import banner_strip
 
 INSET = 30        # px between the lowest caption line and the bottom edge of the picture
-GAP = 40          # px between the picture and the banner
+GAP = int(os.environ.get('BANNER_GAP', '80') or 80)   # px between the picture and the banner (was 40)
+DELAY_S = float(os.environ.get('BANNER_DELAY_S', '8') or 8)   # seconds before the banner slides in
+SLIDE_S = 0.6     # seconds the slide-in takes
 
 
 def banners():
     a = os.path.join(banner_strip.HERE, 'assets')
     return sorted(glob.glob(os.path.join(a, 'promo_banner*.mp4')) + glob.glob(os.path.join(a, 'banners', '*.mp4')))
+
+
+def slide_x(gx, width, dt):
+    """x of the banner dt seconds after it starts: slides in from the right edge, fast first, then easing to rest at gx."""
+    p = min(1.0, max(0.0, dt / SLIDE_S))
+    ease = 1 - (1 - p) ** 3
+    return int(round(gx + (width - gx) * (1 - ease)))
+
+
+def delayed_paste(s):
+    """Replace s.paste: nothing before DELAY_S, then slide in and loop from the first slide."""
+    def paste(img, t):
+        if not s.frames:
+            return
+        dt = t - DELAY_S
+        if dt < 0:
+            return
+        i = int(dt * banner_strip.SRC_FPS + 1e-6) % len(s.frames)
+        img.paste(s.frames[i], (slide_x(s.geo[0], img.width, dt), s.geo[1]))
+    s.paste = paste
+    return s
 
 
 def install(rh):
@@ -46,8 +71,8 @@ def install(rh):
         banner_strip.BANNER_GAP = GAP
         banner_strip.caption_bottom = lambda _layouts, _last_y: bottom     # place it under the picture
         if log:
-            log('banner: ' + os.path.basename(path))
-        return orig_strip(W, H, layouts, last_y, log)
+            log('banner: %s (gap %d px under the picture, slides in after %.1f s)' % (os.path.basename(path), GAP, DELAY_S))
+        return delayed_paste(orig_strip(W, H, layouts, last_y, log))
 
     hov.CaptionTrack.draw = draw
     banner_strip.Strip = strip

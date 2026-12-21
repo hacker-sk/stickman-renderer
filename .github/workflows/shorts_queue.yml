@@ -4,7 +4,7 @@ name: Shorts Queue
 # This workflow starts them ONE AT A TIME in "Hindi Shorts" (shorts.yml: Flow images on the laptop, Drive, video, Buffer):
 #   - it starts when files are pushed to jobs/queue/, and again every time a Hindi Shorts run ends, until the queue is empty;
 #   - it never starts a package while a Hindi Shorts run is still going or waiting;
-#   - every package gets "publish_at" so Buffer posts one video every SHORTS_INTERVAL_HOURS (default 4). The first one is set
+#   - every package gets "publish_at" so Buffer posts one video every SHORTS_INTERVAL_HOURS (default 1.75 = 1 h 45 min). The first one is set
 #     SHORTS_FIRST_DELAY_MIN minutes (default 120) after it is started, so the video has time to be made;
 #     a time that has already passed means "post as soon as the video is ready";
 #   - a started package moves to jobs/done/, a file that is not valid JSON moves to jobs/failed/;
@@ -41,7 +41,7 @@ jobs:
       - name: Start the next package
         env:
           GH_TOKEN: ${{ github.token }}
-          INTERVAL_HOURS: ${{ vars.SHORTS_INTERVAL_HOURS || '4' }}
+          INTERVAL_HOURS: ${{ vars.SHORTS_INTERVAL_HOURS || '1.75' }}
           FIRST_DELAY_MIN: ${{ vars.SHORTS_FIRST_DELAY_MIN || '120' }}
         run: |
           set -uo pipefail
@@ -80,7 +80,7 @@ jobs:
             now=$(date -u +%s)
             last=0
             if [ -f state/shorts_schedule.json ]; then last=$(jq -r '.last_epoch // 0' state/shorts_schedule.json); fi
-            slot=$(( last + INTERVAL_HOURS * 3600 ))
+            slot=$(awk -v l="$last" -v h="$INTERVAL_HOURS" 'BEGIN{printf "%d", l + h * 3600}')
             earliest=$(( now + FIRST_DELAY_MIN * 60 ))
             if [ "$slot" -lt "$earliest" ]; then slot=$earliest; fi
             publish_at=$(date -u -d "@$slot" +%Y-%m-%dT%H:%M:%SZ)

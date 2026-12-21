@@ -997,7 +997,7 @@ def dispatch_next(ids):
     pkg['gemini_ready'] = rid
     now = time.time()
     delay = float(os.environ.get('GEMINI_READY_DELAY_MIN') or 20) * 60
-    interval = float(os.environ.get('SHORTS_INTERVAL_HOURS') or 4) * 3600
+    interval = float(os.environ.get('SHORTS_INTERVAL_HOURS') or 1.75) * 3600
     slot = None
     if pkg.get('publish_at'):
         orig = epoch(pkg['publish_at'])

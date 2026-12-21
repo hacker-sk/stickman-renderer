@@ -13,6 +13,7 @@ Installed by run_hindi.py, after music_picker.install(), the same way voice_patc
                for both the black screen and the random backgrounds.
   hook         bigger, sits just ABOVE the picture (HOOK_GAP px over its top edge); its key words are drawn in a random highlight colour
                (the words named in the package hook "focus", else the longest one or two words).
+  banner       the promo banner strip (pipeline/banner_strip.py) loops under the captions of every reel, from the first frame to the last.
   music        no background music by default. Only when the payload says "bgm": true is a song picked (by mood, music_picker.py).
 """
 import json
@@ -218,15 +219,42 @@ def install(rh):
 
     hov.CaptionTrack.__init__ = caption_init
 
+    # promo banner strip under the captions, on every frame (pipeline/banner_strip.py)
+    orig_draw = hov.CaptionTrack.draw
+
+    def caption_draw(self, img, t):
+        orig_draw(self, img, t)
+        strip = getattr(self, '_banner', None)
+        if strip is None:
+            try:
+                from pipeline import banner_strip
+                try:
+                    payload = json.loads(os.environ.get('PAYLOAD') or '{}')
+                except ValueError:
+                    payload = {}
+                if banner_strip.enabled(payload):
+                    strip = banner_strip.Strip(hov.CFG['W'], hov.CFG['H'], self.layout, hov.CFG['CAP_LAST_Y'], rh.log)
+                else:
+                    hov._log('banner strip: off (package key banner or BANNER_OFF)')
+                    strip = False
+            except Exception as e:  # noqa
+                hov._log('banner strip not shown: ' + str(e)[:150])
+                strip = False
+            self._banner = strip
+        if strip:
+            strip.paste(img, t)
+
+    hov.CaptionTrack.draw = caption_draw
+
     try:
         install_hook(hov)
     except Exception as e:  # noqa
-        rh.log('hook patch not installed, the old hook is used: ' + str(e)[:150])
+        hov._log('hook patch not installed, the old hook is used: ' + str(e)[:150])
 
     try:
         install_picture_fit(hov)
     except Exception as e:  # noqa
-        rh.log('picture fit patch not installed, pictures are cut square: ' + str(e)[:150])
+        hov._log('picture fit patch not installed, pictures are cut square: ' + str(e)[:150])
 
     orig_setup = hov.setup
 
@@ -273,7 +301,7 @@ def install(rh):
 
     def pick_music(mood):
         if not wants_bgm():
-            rh.log('music: off, the payload did not ask for bgm')
+            hov._log('music: off, the payload did not ask for bgm')
             return None, ''
         return orig_pick(mood)
 

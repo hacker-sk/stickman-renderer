@@ -39,6 +39,11 @@ if __name__ == '__main__':
     except Exception as e:  # noqa
         print('[run_hindi] look patch not installed, the old look and music are used: ' + str(e)[:200], flush=True)
     try:
+        from pipeline import reel_layout
+        reel_layout.install(rh)                   # captions inside the picture, random promo banner below it
+    except Exception as e:  # noqa
+        print('[run_hindi] reel layout not installed, captions stay under the picture: ' + str(e)[:200], flush=True)
+    try:
         from pipeline import thumb_frame
         thumb_frame.install(rh)                   # thumbnail as a very short last frame (only when THUMB_DIR has an image)
     except Exception as e:  # noqa

@@ -9,7 +9,7 @@
 //   - the project step of the redesigned Flow (project_rotation.js: Projects tab / New project, fresh Library per run), the Flow agent side
 //     panel is closed so the normal prompt box and the settings chip are on the page (flow_helpers.js), the SAME Flow tab for every batch
 //     (flow_tab_keep.js), no reload between batches;
-//   - batches of 5 pictures, 45-90 s between two pictures, a random pause of 2-6 minutes between batches (spent browsing random sites like a
+//   - batches of RANDOM size 2 to 7 pictures (2026-12-21, FLOW_BATCH_MIN / FLOW_BATCH_MAX, FLOW_RANDOM_BATCH=off = fixed SHORTS_CHUNK of 5; was: batches of 5 pictures, 45-90 s between two pictures, a random pause of 2-6 minutes between batches (spent browsing random sites like a
 //     person, pause_browse.js), "unusual activity" retries inside the session as before;
 //   - the pictures of every batch are kept in shorts_keep/ and put into downloads/final/scene_NN.* when the run ends (finalize), the same
 //     files the "make" job already takes.
@@ -104,7 +104,11 @@ try {
   const list = JSON.parse(fs.readFileSync(pf, "utf8")).map((p) => String(typeof p === "string" ? p : ((p && p.prompt) || "")));
   const mode = String(process.env.FLOW_TYPE_MODE || "type").toLowerCase();
   const typeSec = (t) => (mode === "paste" ? 0 : ((mode === "type" || t.length < 60) ? t.length : 45) * 0.16);
-  const chunk = Math.max(1, Math.min(10, Math.round(parseFloat(process.env.SHORTS_CHUNK) || 5)));
+  const rb = String(process.env.FLOW_RANDOM_BATCH || "on").trim().toLowerCase() !== "off";
+  // random batches: the longest possible batch is FLOW_BATCH_MAX, the average one (FLOW_BATCH_MIN+MAX)/2 is used for the batch count
+  const chunk = rb ? Math.max(1, Math.round(((parseFloat(process.env.FLOW_BATCH_MIN) || 2) + (parseFloat(process.env.FLOW_BATCH_MAX) || 7)) / 2))
+    : Math.max(1, Math.min(10, Math.round(parseFloat(process.env.SHORTS_CHUNK) || 5)));
+  const worstChunk = rb ? Math.max(chunk, parseFloat(process.env.FLOW_BATCH_MAX) || 7) : chunk;
   const delayAvg = ((parseFloat(process.env.FLOW_DELAY_MIN) || 45) + (parseFloat(process.env.FLOW_DELAY_MAX) || 90)) / 2;
   const pauseAvg = ((parseFloat(process.env.SHORTS_PAUSE_MIN) || 2) + (parseFloat(process.env.SHORTS_PAUSE_MAX) || 6)) / 2;
   const IMAGE_S = 150; // one image takes about 2.5 minutes to appear
@@ -119,6 +123,12 @@ try {
     batches++;
   }
   total += Math.max(0, batches - 1) * pauseAvg;
+  if (worstChunk > chunk) {   // a random batch can be as big as FLOW_BATCH_MAX: size the time limit for the slowest such window of prompts
+    for (let s = 0; s + 1 <= list.length; s++) {
+      const part = list.slice(s, s + worstChunk);
+      worst = Math.max(worst, (part.reduce((a, t) => a + typeSec(t), 0) + part.length * (IMAGE_S + delayAvg)) / 60);
+    }
+  }
   const need = Math.min(150, Math.ceil(worst + 25)); // 25 minutes of room for the "unusual activity" retries
   const have = parseFloat(process.env.SHORTS_BATCH_LIMIT_MIN) || 60;
   if (need > have) {
@@ -164,6 +174,21 @@ const INJECT = [
   'main().catch((e) => { console.log("::error::" + (e && e.stack || e)); process.exit(1); });'
 ].join("\n");
 
+const RANDOM_BATCH = String(process.env.FLOW_RANDOM_BATCH || "on").trim().toLowerCase() !== "off";
+const RANDOM_PLAN = [
+  '  const __BMIN = Math.max(1, parseInt(process.env.FLOW_BATCH_MIN || "2", 10) || 2);',
+  '  const __BMAX = Math.max(__BMIN, parseInt(process.env.FLOW_BATCH_MAX || "7", 10) || 7);',
+  '  const __plan = [];',
+  '  for (let __left = prompts.length; __left > 0;) {',
+  '    let __s = __BMIN + Math.floor(Math.random() * (__BMAX - __BMIN + 1));',
+  '    if (__s >= __left) __s = __left;',
+  '    else if (__left - __s < __BMIN) __s = __left <= __BMAX ? __left : Math.max(__BMIN, __left - __BMIN);',
+  '    __plan.push(__s);',
+  '    __left -= __s;',
+  '  }',
+  '  const total = __plan.length;',
+  '  console.log("== random batch plan: " + __plan.join(", ") + " (" + total + " batches, " + prompts.length + " picture(s))");'
+].join("\n");
 const CHANGES = [
   // every batch runs the direct script instead of the extension script (same -r preloads: signed-in browser, same Flow tab), plus the human typing layer and the wait fix
   { name: "direct engine (no extension)", from: '"./flow_tab_keep.js", "run_flow_patched.js"]', to: '"./flow_tab_keep.js", "-r", "./human_type_preload.js", "-r", "./direct_wait_fix.js", "run_flow_direct.js"]' },
@@ -189,6 +214,14 @@ const CHANGES = [
   // again and tries the same batch again (up to EXTRA times in the run, as far as the time budget allows) instead of ending the run
   { name: "extra attempts after a blocked batch", from: 'if (blocked && got === 0) { console.log("::warning::Flow is still blocked after all retries and made nothing, stopping the batches here"); break; }',
     to: "if (blocked && got === 0) {\n      globalThis.__extraTries = (globalThis.__extraTries || 0) + 1;\n      if (globalThis.__extraTries > " + EXTRA + ") { console.log('::warning::Flow is still blocked after all retries and " + EXTRA + " extra attempts and made nothing, stopping the batches here'); break; }\n      const w = Math.round((4 + Math.random() * 2) * 60);\n      if (BUDGET_MS - (Date.now() - started) < w * 1000 + 12 * 60000) { console.log('::warning::Flow is still blocked and the time budget has no room for another attempt, stopping the batches here'); break; }\n      console.log('Flow is still blocked and made nothing: extra attempt ' + globalThis.__extraTries + ' of " + EXTRA + " after a ' + Math.round(w / 6) / 10 + ' min wait, Flow is loaded again');\n      const why2 = await pauseWatch(w);\n      if (why2) { abortReason = why2; break; }\n      reuse = false;\n      ci--;\n      continue;\n    }" },
+  // RANDOM BATCH SIZES (2026-12-21, like the long landscape video, long_random_batches.js): every batch gets a random number of pictures between
+  // FLOW_BATCH_MIN (default 2) and FLOW_BATCH_MAX (default 7), e.g. 4, 2, 7, 3, 6 (the last batch is not smaller than the minimum when that can be
+  // avoided). FLOW_RANDOM_BATCH=off goes back to fixed batches of SHORTS_CHUNK. Pass 2 (only the missing scenes) gets its own random plan.
+  ...(RANDOM_BATCH ? [
+    { name: "random batches: plan", from: "  const total = Math.ceil(prompts.length / CHUNK);", to: RANDOM_PLAN },
+    { name: "random batches: log", from: '" batches of " + CHUNK + ", pause "', to: '" batches (random " + __BMIN + "-" + __BMAX + " pictures each: " + __plan.join(", ") + "), pause "' },
+    { name: "random batches: this batch", from: "    const start = ci * CHUNK;\n    const list = prompts.slice(start, start + CHUNK);", to: "    const start = __plan.slice(0, ci).reduce((a, b) => a + b, 0);\n    const list = prompts.slice(start, start + __plan[ci]);" }
+  ] : []),
   // live save + background upload + internet-lost helper, defined before main() starts
   { name: "sidecar code", from: 'main().catch((e) => { console.log("::error::" + (e && e.stack || e)); process.exit(1); });', to: INJECT }
 ];

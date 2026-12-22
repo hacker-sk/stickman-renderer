@@ -12,7 +12,7 @@ import subprocess
 from pipeline import banner_strip
 
 INSET = 30        # px between the lowest caption line and the bottom edge of the picture
-GAP = int(os.environ.get('BANNER_GAP', '80') or 80)   # px between the picture and the banner (was 40)
+GAP = int(os.environ.get('BANNER_GAP', '110') or 110)   # px between the picture and the banner (was 40, then 80)
 DELAY_S = float(os.environ.get('BANNER_DELAY_S', '8') or 8)   # seconds before the banner slides in
 SLIDE_S = 0.6     # seconds the slide-in takes
 

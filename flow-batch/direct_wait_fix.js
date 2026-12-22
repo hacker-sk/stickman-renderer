@@ -16,6 +16,7 @@ const path = require("path");
 require("./flow_guard"); // stop after repeated blocks + placeholder image filter
 // 2026-12-17: loud, detailed problem reports (unusual activity, not signed in, prompt box, settings, scenes without image). Never stops a run.
 try { require("./direct_error_log"); } catch (e) { console.log("::warning::direct_error_log.js not loaded (" + String(e && e.message).slice(0, 120) + ") - the detailed problem reports are off, the run is not affected"); }
+try { require("./direct_extras"); } catch (e) { console.log("::warning::direct_extras.js not loaded (" + String(e && e.message).slice(0, 120) + ")"); }
 
 const TARGET = path.resolve(__dirname, "run_flow_direct.js");
 const EDITS = [

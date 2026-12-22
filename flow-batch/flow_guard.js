@@ -1,7 +1,8 @@
 "use strict";
 // Safety guard for the Flow runners. Like the run_*_cloud.js wrappers it changes sources IN MEMORY.
-//   1. STOP after FLOW_BLOCK_STOP (3) "unusual activity" notices in a row: no more retries, batches, rounds or passes in this run.
-//      A saved image resets the count. Nothing restarts the run by itself.
+//   1. FLOW_BLOCK_STOP (3) "unusual activity" notices in a row. A saved image resets the count.
+//      Long landscape video: STOP, no more retries, batches, rounds or passes in this run. Nothing here restarts it.
+//      Shorts Flow Cloud (FLOW_BLOCK_MODE=cooldown, set by run_shorts_cloud.js): no stop; wait a random 15-25 min, then go on with the remaining tries.
 //   2. Flow's placeholder (perlin.png) is never taken for a generated image (it made prompt 1 of a batch be sent twice).
 //   3. Long video: every image is saved to long_images/ at once, so a cancelled run does not lose it.
 //   4. Long video: a real block stays a block when the network also dropped during the session.
@@ -12,31 +13,9 @@ const path = require("path");
 const Module = require("module");
 
 const SELF = __filename.replace(/\\/g, "/");
-const STATE = path.join(__dirname, "long_debug", "block_streak.json");
-const LIMIT = Math.max(1, parseInt(process.env.FLOW_BLOCK_STOP || "3", 10) || 3);
-// One count per workflow run (and attempt), shared by every process of the run.
-const RUN = process.env.GITHUB_RUN_ID ? process.env.GITHUB_RUN_ID + "-" + (process.env.GITHUB_RUN_ATTEMPT || "1") : "local";
-
-function read() {
-  try {
-    const s = JSON.parse(fs.readFileSync(STATE, "utf8"));
-    if (s.run === RUN && (RUN !== "local" || Date.now() - s.at < 6 * 3600000)) return s;
-  } catch (e) {}
-  return { run: RUN, streak: 0 };
-}
-function write(streak) {
-  try { fs.mkdirSync(path.dirname(STATE), { recursive: true }); fs.writeFileSync(STATE, JSON.stringify({ run: RUN, streak, at: Date.now() })); }
-  catch (e) { console.log("::warning::flow_guard.js: could not write the block count: " + e.message); }
-}
-const stopped = () => read().streak >= LIMIT;
-function hit() {
-  const n = read().streak + 1;
-  write(n);
-  console.log("::warning::'unusual activity' " + n + " of " + LIMIT + " in a row");
-  if (n >= LIMIT) console.log("::error::" + LIMIT + " blocks in a row: stopping the whole run. The images made so far are kept.");
-}
-function saved() { const s = read().streak; if (s > 0 && s < LIMIT) write(0); }
-module.exports = { stopped, hit, saved };
+// The block count (and the Shorts cooldown) is in block_state.js, so the Shorts runner can use it without loading this guard.
+const { stopped, hit, saved, takeCooldown } = require("./block_state");
+module.exports = { stopped, hit, saved, takeCooldown };
 
 const G = "require(" + JSON.stringify(SELF) + ")";
 const PH = "/\\/perlin\\.png|^https:\\/\\/www\\.gstatic\\.com\\//i";
@@ -47,7 +26,10 @@ const TARGETS = {
     ["for (const x of imgs.slice(0, 4)) {", "for (const x of imgs.filter((y) => !" + PH + ".test(y.src)).slice(0, 4)) {"],
     ["return \"blocked\"; // cur stays set", G + ".hit();\n      return \"blocked\"; // cur stays set"],
     ["while (blockRetriesUsed < BLOCK_RETRIES) {", "while (blockRetriesUsed < BLOCK_RETRIES && !" + G + ".stopped()) {"],
-    ["return \"saved\";", G + ".saved();\n  return \"saved\";"]
+    ["return \"saved\";", G + ".saved();\n  return \"saved\";"],
+    // Shorts cooldown: the long wait is added to the batch time budget, so the remaining retries still run after it
+    ["const BUDGET_MS = ", "let BUDGET_MS = "],
+    ["const waitMs = blockWaitSec(n) * 1000;", "const cool = " + G + ".takeCooldown();\n      if (cool && !cool.room) { console.log(\"::warning::No time left in this step for the block cooldown\"); break; }\n      if (cool) BUDGET_MS += cool.ms;\n      const waitMs = cool ? cool.ms : blockWaitSec(n) * 1000;"]
   ],
   "run_long.js": [
     ["FLOW_COUNT: \"1\", ", "FLOW_COUNT: \"1\", FLOW_SCENE_IDS: list.join(\",\"), "],

@@ -11,26 +11,11 @@
 //   - Later page.goto(...) calls of run_flow.js are redirected to the project in use.
 //   - Never throws into the run: a failure only prints a warning.
 //
-// CHANGE (Dec 1): when the human-like click on "New project" does not open a project, createProject() now tries more ways:
-//   1) Playwright's own element click  2) a DOM click  3) it opens an EXISTING project from the start page list.
-//   The start page banner is closed first, and the button is scrolled into view. Screenshots: debug/new-project-home.png,
-//   debug/new-project-created.png, debug/new-project-after-click.png.
-//
-// CHANGE (Dec 15, new Google account + redesigned Flow start page): the saved project belongs to the OLD account and does not open for a new
-// login, and the redesigned start page ("Hi ... What should we create?" with a prompt box and the tabs Quick flows / Projects / Academy) has
-// no "New project" button on it. createProject() now:
-//   1) looks for "New project" on the start page; when it is not there it opens the "Projects" tab and looks again,
-//   2) otherwise opens a project that already exists in the account (link or card),
-//   3) otherwise sends one short prompt from the start page's own prompt box - Flow opens a NEW project for it (FLOW_PROJECT_VIA_PROMPT=off
-//      switches this last way off; it makes one extra image in the new project),
-//   and always saves debug/new-project-home.png, debug/new-project-projects.png and debug/new-project-labels.txt (every visible button / link
-//   label) when it has to look further, so a changed page can be diagnosed from the debug files. The "is a project open" check no longer
-//   depends on the word "Library" alone (it also accepts "All media" or the prompt box of a project page).
-//
-// CHANGE (Dec 15, second fix, from the real run log): the Projects tab was never clicked. Flow's tab button text is "grid_viewProjects" (icon
-// name and label with NO space between them), and findProjectsTab() only accepted "grid_view Projects" (with a space). It now accepts both.
-// The tab click is also tried a second time if "New project" still has not shown up, and a log line says when no Projects tab was found.
-// The start-page prompt box click now falls back to a plain mouse click on the box when Playwright's click times out.
+// The redesigned start page has no fixed "New project" button: "Projects" tab, other button names, existing cards and the start prompt are tried.
+// Dec 22: a rotation died on one 30 s frame.goto. Now every load uses safeGoto() (3 tries, 90 s, both start page addresses); only a really NEW
+// project counts as a rotation (else the current one is kept and the next run tries again); ensureAnyProject() is the one fallback chain so a
+// run ends up in SOME project: saved -> "New project" -> previous -> config flowProjectUrl -> existing card -> start prompt.
+
 const fs = require("fs");
 const path = require("path");
 
@@ -97,19 +82,96 @@ function installRedirect(page) {
   page.goto = (u, o) => prev(redirect(u), o);
 }
 
+const short = (e) => String((e && e.message) || e).split("\n")[0].slice(0, 160);
+const gotoMs = () => Number(process.env.FLOW_ROTATION_GOTO_MS) || 90000;
+function startUrls() {
+  return [...new Set([homeUrl(), "https://flow.google.com/"])];
+}
+function configProjectUrl() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "config.json"), "utf8")).flowProjectUrl || ""; }
+  catch (e) { return ""; }
+}
+
+// Loads the first of `urls` that loads; `tries` rounds. Frame.goto on purpose: no page hooks run. Never throws.
+async function safeGoto(page, urls, h, tries) {
+  const rounds = tries || 3;
+  for (let n = 1; n <= rounds; n++) {
+    for (const url of urls) {
+      try {
+        await page.mainFrame().goto(url, { waitUntil: "domcontentloaded", timeout: gotoMs() });
+        return true;
+      } catch (e) {
+        console.log("::warning::Project rotation: load try " + n + " of " + rounds + " failed for " + url.slice(0, 60) + " (" + short(e) + ")");
+      }
+    }
+    if (n < rounds) await h.pause(4000 * n, 6000 * n);
+  }
+  return false;
+}
+
+// Buttons of pop-up pages / banners that have no dialog role, and the "open Flow" button of a landing page. Never throws.
+async function clickByLabel(page, h, source, max) {
+  let n = 0;
+  for (let i = 0; i < max; i++) {
+    const t = await page.evaluate((src) => {
+      const RE = new RegExp(src, "i");
+      for (const el of document.querySelectorAll('button,[role="button"],a')) {
+        const b = el.getBoundingClientRect();
+        if (!b.width || !b.height || el.disabled) continue;
+        if (el.tagName === "A" && /^#/.test(el.getAttribute("href") || "")) continue;
+        const labels = [el.getAttribute("aria-label") || "", el.textContent || ""].map((x) => x.replace(/\s+/g, " ").trim());
+        if (!labels.some((x) => RE.test(x))) continue;
+        el.scrollIntoView({ block: "center" });
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, text: (labels[1] || labels[0]).slice(0, 30) };
+      }
+      return null;
+    }, source).catch(() => null);
+    if (!t) break;
+    try { await h.moveTo(page, t.x, t.y); await page.mouse.click(t.x, t.y); } catch (e) { break; }
+    n++;
+    console.log("Project rotation: pressed '" + t.text + "'");
+    await page.waitForTimeout(1500).catch(() => {});
+  }
+  return n;
+}
+const CLOSE_LABELS = "^(close )?(skip|got it|no thanks|no, thanks|not now|maybe later|dismiss|close)$";
+const ENTRY_LABELS = "^(create with (google )?flow|try (google )?flow|try (it )?in flow|open (google )?flow|enter flow|go to flow)\\b";
+
+// Start page loaded and cleared of pop-ups and banners. Never throws.
+async function openStartPage(page, h) {
+  if (!(await safeGoto(page, startUrls(), h))) return false;
+  await h.pause(4000, 7000);
+  try {
+    await dismissWelcome(page, h);
+    await closeBanner(page, h);
+    await clickByLabel(page, h, CLOSE_LABELS, 4);
+    await clickByLabel(page, h, ENTRY_LABELS, 1);
+    await dismissWelcome(page, h);
+  } catch (e) {}
+  return true;
+}
+
 // The "New project" control on Flow's start page: the smallest visible button/link whose label says new/create/start project.
 function findNewProject(page) {
   return page.evaluate(() => {
-    const RE = /new project|create (a )?(new )?project|start (a )?(new )?project/i;
+    const MAIN = /new project|create (a )?(new )?project|start (a )?(new )?project|blank project/i;
+    const OTHER = /^([a-z0-9]+_[a-z0-9_]* ?|add ?|\+ ?)?(create new|new flow|start creating)$/i;
     let best = null;
     for (const el of document.querySelectorAll('button,[role="button"],a,[tabindex]')) {
       const b = el.getBoundingClientRect();
-      if (!b.width || !b.height || b.bottom < 0 || b.top > window.innerHeight) continue;
+      if (!b.width || !b.height) continue;
       const t = ((el.getAttribute("aria-label") || "") + " " + (el.textContent || "")).replace(/\s+/g, " ").trim();
-      if (t.length > 80 || !RE.test(t)) continue;
-      if (!best || t.length < best.len) best = { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, len: t.length, text: t.slice(0, 40) };
+      const own = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (t.length > 80) continue;
+      const rank = MAIN.test(t) ? 0 : (OTHER.test(own) ? 1 : -1);
+      if (rank < 0) continue;
+      if (!best || rank < best.rank || (rank === best.rank && t.length < best.len)) best = { el, rank, len: t.length, text: t.slice(0, 40) };
     }
-    return best;
+    if (!best) return null;
+    best.el.scrollIntoView({ block: "center" }); // the button can sit below the project cards
+    const r = best.el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, text: best.text };
   });
 }
 
@@ -337,7 +399,7 @@ async function openExistingProject(page, h, oldId) {
       return a ? a.href : null;
     });
     if (href) {
-      await page.mainFrame().goto(href, { waitUntil: "domcontentloaded" });
+      await safeGoto(page, [href], h, 2);
       const id = await waitForProjectId(page, null, 10);
       if (id) return id;
     }
@@ -349,11 +411,16 @@ async function openExistingProject(page, h, oldId) {
       const els = [...document.querySelectorAll('[role="link"],[role="button"],a,[tabindex],mat-card,[class*="card"],[class*="project"]')]
         .filter((e) => vis(e) && e.getBoundingClientRect().top >= minY - 5 && !/new project/i.test(e.textContent || "") && !/introducing|try it now/i.test(e.textContent || ""));
       els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left);
-      const e = els[0];
+      let e = els[0];
+      if (!e) {
+        // cards without link / card markup: find the date written on a card ("Dec 20 - 13:27") and take the box around it
+        const date = [...document.querySelectorAll("*")].find((x) => !x.children.length && /^[A-Z][a-z]{2} \d{1,2}\b.*\d{1,2}:\d{2}/.test((x.textContent || "").trim()));
+        for (let n = date; n && !e; n = n.parentElement) if (vis(n)) e = n;
+      }
       if (!e) return null;
       e.scrollIntoView({ block: "center" });
       const r = e.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      return { x: r.x + r.width / 2, y: r.y + r.height * 0.35 }; // upper part: edit / delete icons sit at the bottom
     });
     if (card) {
       await h.moveTo(page, card.x, card.y);
@@ -408,17 +475,15 @@ async function createViaPrompt(page, h, oldId) {
   }
 }
 
-// Creates the project. Returns { ok, url }. On any failure the browser goes back to backUrl and { ok: false } is returned.
-async function createProject(page, h, backUrl) {
-  const oldId = pid(page.url());
-  const fr = page.mainFrame(); // Frame.goto: does not go through the patched page.goto, so no second Library step is triggered
+// Creates a NEW project (never takes an existing one). Returns { ok, url }. On failure the browser goes back to backUrl (when given).
+// viaPrompt = false: the start page prompt box is not used.
+async function createProject(page, h, backUrl, viaPrompt) {
+  const oldId = pid(page.url()) || pid((readState() || {}).url);
   try {
     fs.mkdirSync(DEBUG_DIR, { recursive: true });
     await h.pause(2500, 6000);
-    await fr.goto(homeUrl(), { waitUntil: "domcontentloaded" });
-    await h.pause(6000, 10000);
-    await dismissWelcome(page, h); // first-visit pop-ups (and any other pop-up) cover the whole start page and swallow the click
-    await closeBanner(page, h);
+    // pop-ups (first visit or any other) cover the whole start page and swallow the click: openStartPage clears them
+    if (!(await openStartPage(page, h))) throw new Error("the Flow start page did not load");
     await h.wander(page);
     let btn = null;
     let tabTries = 0;
@@ -453,8 +518,7 @@ async function createProject(page, h, backUrl) {
     if (!btn) {
       await dumpLabels(page);
       console.log("::warning::Project rotation: no 'New project' button on the start page or the Projects tab (see debug/new-project-labels.txt) - trying the other ways");
-      id = await openExistingProject(page, h, oldId);                 // a project that already exists in this account
-      if (!id) id = await createViaPrompt(page, h, oldId);            // a new project from the start page's own prompt box
+      if (viaPrompt !== false) id = await createViaPrompt(page, h, oldId); // a new project from the start page's own prompt box
       if (!id) throw new Error("no 'New project' button found on " + String(page.url()).slice(0, 80) + " and no other way opened a project");
     } else {
       console.log("Project rotation: clicking '" + btn.text + "' at " + Math.round(btn.x) + "," + Math.round(btn.y) + " (button " + Math.round(btn.w) + "x" + Math.round(btn.h) + ")");
@@ -477,19 +541,15 @@ async function createProject(page, h, backUrl) {
       }
       await page.screenshot({ path: path.join(DEBUG_DIR, "new-project-after-click.png") }).catch(() => {});
       if (!id) id = await otherClicks(page, oldId);
-      if (!id) id = await openExistingProject(page, h, oldId);
-      if (!id) id = await createViaPrompt(page, h, oldId);
+      if (!id && viaPrompt !== false) id = await createViaPrompt(page, h, oldId);
       if (!id) throw new Error("the new project address did not appear after the click");
     }
     await h.pause(5000, 8000);
     await page.screenshot({ path: path.join(DEBUG_DIR, "new-project-created.png") }).catch(() => {});
     return { ok: true, url: projectUrl(page.url()) };
   } catch (e) {
-    console.log("::warning::Project rotation: new project not created (" + String(e && e.message).slice(0, 160) + ") - staying in the current project, trying again next run");
-    try {
-      await fr.goto(backUrl, { waitUntil: "domcontentloaded" });
-      await h.pause(7000, 11000);
-    } catch (e2) {}
+    console.log("::warning::Project rotation: new project not created (" + short(e) + ") - using an existing project, a new one is tried again next run");
+    if (backUrl && await safeGoto(page, [backUrl], h, 2)) await h.pause(7000, 11000);
     return { ok: false };
   }
 }
@@ -532,53 +592,80 @@ async function explainNoProject(page) {
   } catch (e) {}
 }
 
-// No working project is open (no sidebar): try the saved project and, when it does not open (or there is none), create a NEW project
-// on the Flow start page. Returns true when the browser ends up inside a working project, false when it could not.
-async function recover(page, h) {
-  if (/accounts\.google\.com|\/about(\/|\?|$)/.test(page.url())) {
-    // signed out: the saved session was rejected, nothing to create
-    console.log("::error::The saved Flow login session is signed out - run the 'Flow Login Refresh' workflow, then run this again");
-    return false;
-  }
-  const fr = page.mainFrame();
-  let here = pid(page.url());
-  const st0 = readState();
-  const tries = [];
-  if (st0 && pid(st0.url)) tries.push({ label: "saved project", url: st0.url, saved: true });
-  for (const t of tries) {
-    if (pid(t.url) === here) { if (t.saved) forgetSaved(); continue; } // already here and it showed no sidebar: not usable
-    try {
-      await fr.goto(t.url, { waitUntil: "domcontentloaded" });
-      await h.pause(7000, 11000);
-      await dismissWelcome(page, h);
-    } catch (e) {}
+// Loads a project address and says whether a working project is open there. Never throws.
+async function tryOpen(page, h, url, label) {
+  if (!pid(url)) return false;
+  try {
+    if (!(await safeGoto(page, [url], h, 2))) return false;
+    await h.pause(5000, 8000);
+    await dismissWelcome(page, h);
     if (await sidebarVisible(page, 20000)) {
-      console.log("Project rotation: using the " + t.label + " " + String(pid(t.url)).slice(0, 8));
+      console.log("Project rotation: using the " + label + " " + String(pid(url)).slice(0, 8));
       return true;
     }
-    console.log("::warning::Project rotation: the " + t.label + " did not open (deleted, or it belongs to another Google account than the one now signed in)");
-    try { fs.mkdirSync(DEBUG_DIR, { recursive: true }); await page.screenshot({ path: path.join(DEBUG_DIR, "saved-project-failed.png") }).catch(() => {}); } catch (e) {}
-    if (t.saved) forgetSaved();
-    here = pid(page.url());
-  }
-  console.log("Project rotation: no working project - creating a new one");
-  const res = await createProject(page, h, homeUrl());
-  if (!res.ok) { await explainNoProject(page); return false; }
-  writeState({ base: homeUrl(), url: res.url, runs: 1, limit: pickLimit(), lastRun: String(process.env.GITHUB_RUN_ID || "local") });
-  console.log("Project rotation: new project " + String(pid(res.url)).slice(0, 8) + " saved (no project was available)");
-  return true;
+    console.log("::warning::Project rotation: the " + label + " did not open (deleted, or it belongs to another Google account)");
+    fs.mkdirSync(DEBUG_DIR, { recursive: true });
+    await page.screenshot({ path: path.join(DEBUG_DIR, "saved-project-failed.png") }).catch(() => {});
+  } catch (e) { console.log("::warning::Project rotation: the " + label + " failed: " + short(e)); }
+  return false;
+}
+
+// Remembers the project now open. A new one starts its own count; an existing one keeps the count, so a due rotation is still tried.
+function remember(url, isNew) {
+  const st = readState() || {};
+  const next = Object.assign({ base: homeUrl(), runs: 1, limit: pickLimit() }, st, { url });
+  if (st.url && pid(st.url) !== pid(url)) next.previous = st.url;
+  if (isNew) Object.assign(next, { runs: 1, limit: pickLimit(), lastRun: String(process.env.GITHUB_RUN_ID || "local") });
+  writeState(next);
+  if (active.url) active.url = url;
+}
+
+// Gets the page into SOME working project, whatever went wrong before. Returns true / false. Never throws.
+async function ensureAnyProject(page, h) {
+  try {
+    if (/accounts\.google\.com/.test(page.url())) {
+      console.log("::error::The saved Flow login session is signed out - run the 'Flow Login Refresh' workflow, then run this again");
+      return false;
+    }
+    if (pid(page.url()) && await sidebarVisible(page, 5000)) return true;
+    const st = readState() || {};
+    const opened = async (isNew) => { remember(projectUrl(page.url()), isNew); return true; };
+    const failed = new Set();
+    const attempt = async (url, label) => {
+      if (!pid(url) || failed.has(pid(url))) return false;
+      if (await tryOpen(page, h, url, label)) return true;
+      failed.add(pid(url));
+      return false;
+    };
+    if (await attempt(st.url, "saved project")) return opened(false);
+    console.log("Project rotation: no working project - creating a new one");
+    if ((await createProject(page, h, null, false)).ok) return opened(true);
+    if (await attempt(st.previous, "previous project")) return opened(false);
+    if (await attempt(configProjectUrl(), "project of config.json")) return opened(false);
+    for (const last of [(p) => openExistingProject(page, p, null), (p) => createViaPrompt(page, p, null)]) {
+      if (!(await openStartPage(page, h))) break;
+      const tab = await findProjectsTab(page).catch(() => null);
+      if (tab) { await h.moveTo(page, tab.x, tab.y); await page.mouse.click(tab.x, tab.y); await h.pause(1800, 3000); }
+      const before = pid(page.url());
+      const id = await last(h);
+      if (id && id !== before && await sidebarVisible(page, 20000)) return opened(false);
+    }
+    await explainNoProject(page);
+  } catch (e) { console.log("::warning::Project rotation: opening a project failed: " + short(e)); }
+  return false;
 }
 
 // Returns false when the Flow sidebar is not there yet (not logged in): the caller tries again after the next page load.
 // Returns true once the step is handled (also when nothing had to be done or when it failed).
 async function maybeRotate(page, h) {
-  if (handled || process.env.FLOW_PROJECT_ROTATION === "off") return true;
+  if (process.env.FLOW_PROJECT_ROTATION === "off") return true;
+  // already handled in this process, but Flow is on its start page again (the tab keeper asks a second time): open a project
+  if (handled) { if (!pid(page.url())) await ensureAnyProject(page, h); return true; }
   await dismissWelcome(page, h).catch(() => 0); // first-visit pop-ups (and any other pop-up), if Flow shows them on this page
   if (!(await sidebarVisible(page, 25000))) {
     console.log("Project rotation: sidebar not visible - looking for a working project");
     let ok = false;
-    try { ok = await recover(page, h); }
-    catch (e) { console.log("::warning::Project rotation: recovery failed: " + String(e && e.message).slice(0, 140)); }
+    ok = await ensureAnyProject(page, h);
     if (!ok) { console.log("Project rotation: no project ready yet, skipped for now"); return false; }
   }
   handled = true;
@@ -598,36 +685,26 @@ async function maybeRotate(page, h) {
 
   if (due) {
     console.log("Project rotation: " + st.runs + " runs done in this project (limit " + st.limit + ") - creating a new project");
-    const res = await createProject(page, h, st.url || base);
+    const inUse = pid(page.url()) ? projectUrl(page.url()) : st.url;
+    writeState(st);
+    const res = await createProject(page, h, inUse, true);
     if (res.ok) {
+      st.previous = st.url || inUse;
       st.url = res.url;
       st.runs = 1;
       st.limit = pickLimit();
       console.log("Project rotation: new project " + String(pid(st.url)).slice(0, 8) + " is in use, the next one after " + st.limit + " runs");
-      try { await dismissDialogs(page, h); } catch (e) {}
+    } else {
+      if (!pid(page.url()) || !(await sidebarVisible(page, 20000))) { await ensureAnyProject(page, h); st = readState() || st; }
     }
+    try { await dismissDialogs(page, h); } catch (e) {}
   } else {
     const want = st.url;
     if (pid(want) && pid(page.url()) !== pid(want)) {
       console.log("Project rotation: opening the project in use (" + String(pid(want)).slice(0, 8) + ")");
-      try {
-        await page.mainFrame().goto(want, { waitUntil: "domcontentloaded" });
-        await h.pause(7000, 11000);
-        await dismissWelcome(page, h);
-        if (!(await sidebarVisible(page, 20000))) {
-          console.log("::warning::Project rotation: the saved project did not open - creating a new project");
-          st.url = null;
-          const res = await createProject(page, h, base);
-          if (res.ok) {
-            st.url = res.url;
-            st.runs = 1;
-            st.limit = pickLimit();
-            try { await dismissDialogs(page, h); } catch (e) {}
-          }
-        }
-      } catch (e) {
-        console.log("::warning::Project rotation: could not open the project in use: " + String(e && e.message).slice(0, 120));
-      }
+      writeState(st);
+      if (!(await tryOpen(page, h, want, "project in use"))) { await ensureAnyProject(page, h); st = readState() || st; }
+      try { await dismissDialogs(page, h); } catch (e) {}
     }
     console.log("Project rotation: run " + st.runs + " of " + st.limit + " in project " + String(pid(st.url || page.url())).slice(0, 8));
   }
@@ -641,3 +718,4 @@ async function maybeRotate(page, h) {
 }
 
 module.exports = { maybeRotate, dismissDialogs, dismissWelcome };
+module.exports.ensureAnyProject = ensureAnyProject; // separate line: camoufox_host.js patches the line above by its exact text

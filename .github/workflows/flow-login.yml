@@ -3,6 +3,7 @@ name: Flow Cloud Login Refresh
 # (cache flow-cloud-session-*). It is NOT the laptop login: the laptop uses 'Flow Manual Login' and its own browser profile.
 # Input 'browser' (default camoufox): the login is made in Camoufox, the same browser the Flow Cloud long-video job uses (flow-batch/login_flow_camoufox.js).
 # Pick chromium for the old Chromium login.
+# Input 'account' (1-4, for rotation, flow-batch/accounts.js): 1 uses FLOW_GOOGLE_EMAIL / _PASSWORD / _TOTP_SECRET, 2-4 the same names with _2, _3, _4.
 # Phone IP: with secret TS_AUTHKEY + variable TS_EXIT_NODE set, the Camoufox login goes through the phone (flow-batch/phone_exit.sh).
 on:
   workflow_dispatch:
@@ -14,6 +15,15 @@ on:
           - camoufox
           - chromium
         default: camoufox
+      account:
+        description: "Flow account number"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+        default: "1"
 # One cloud login at a time (it writes the cloud session cache).
 concurrency:
   group: flow-cloud-session
@@ -26,14 +36,14 @@ jobs:
     steps:
       - name: Check configuration
         env:
-          EMAIL: ${{ secrets.FLOW_GOOGLE_EMAIL }}
-          PASSWORD: ${{ secrets.FLOW_GOOGLE_PASSWORD }}
-          TOTP: ${{ secrets.FLOW_GOOGLE_TOTP_SECRET }}
+          EMAIL: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', inputs.account)] }}
+          PASSWORD: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', inputs.account)] }}
+          TOTP: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', inputs.account)] }}
         run: |
           miss=""
           [ -z "$EMAIL" ] && miss="$miss FLOW_GOOGLE_EMAIL"
           [ -z "$PASSWORD" ] && miss="$miss FLOW_GOOGLE_PASSWORD"
-          if [ -n "$miss" ]; then echo "::error::Missing repository secrets:$miss"; exit 1; fi
+          if [ -n "$miss" ]; then echo "::error::Missing repository secrets for account ${{ inputs.account }}:$miss"; exit 1; fi
           [ -z "$TOTP" ] && echo "::notice::No TOTP secret - if Google sends a phone prompt, keep your phone ready and tap Yes when this job runs"
           echo "Configuration present"
       - uses: actions/checkout@v4
@@ -71,6 +81,9 @@ jobs:
           restore-keys: |
             flow-cloud-session-
             flow-session-
+      - name: Select the Flow account
+        working-directory: flow-batch
+        run: node accounts.js use ${{ inputs.account }}
       - name: Route the browser through my phone (Tailscale exit node)
         if: (inputs.browser || 'camoufox') == 'camoufox'
         env:
@@ -80,14 +93,19 @@ jobs:
       - name: Log in and save session
         working-directory: flow-batch
         env:
-          FLOW_GOOGLE_EMAIL: ${{ secrets.FLOW_GOOGLE_EMAIL }}
-          FLOW_GOOGLE_PASSWORD: ${{ secrets.FLOW_GOOGLE_PASSWORD }}
-          FLOW_GOOGLE_TOTP_SECRET: ${{ secrets.FLOW_GOOGLE_TOTP_SECRET }}
+          FLOW_GOOGLE_EMAIL: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', inputs.account)] }}
+          FLOW_GOOGLE_PASSWORD: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', inputs.account)] }}
+          FLOW_GOOGLE_TOTP_SECRET: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', inputs.account)] }}
           LOGIN_WAIT_SEC: "270"
           LOGIN_SCRIPT: ${{ (inputs.browser || 'camoufox') == 'camoufox' && 'login_flow_camoufox.js' || 'login_flow.js' }}
         run: xvfb-run -a --server-args="-screen 0 1440x900x24" node "$LOGIN_SCRIPT"
+      - name: Switch back to account 1 and show all accounts
+        working-directory: flow-batch
+        run: |
+          node accounts.js use 1
+          node accounts.js status
       - name: Save new Flow Cloud session
-        if: success() && hashFiles('flow-batch/session/cookies.json') != ''
+        if: success()
         uses: actions/cache/save@v4
         with:
           path: flow-batch/session

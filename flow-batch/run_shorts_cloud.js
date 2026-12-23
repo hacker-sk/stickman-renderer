@@ -67,6 +67,7 @@ const CAMOUFOX = String(process.env.FLOW_BROWSER || "").trim().toLowerCase() ===
 process.env.FLOW_ENGINE = "direct";
 dflt("FLOW_TYPE_MODE", "type");               // type every prompt key by key (human_type.js)
 dflt("FLOW_PROMPT_WAIT_SECONDS", "420");      // the wait for one image (counted from the send, see direct_wait_fix.js)
+process.env.FLOW_BLOCK_MODE = "cooldown";         // 3 blocks in a row: wait 15-25 min and go on (the long video stops instead), see block_state.js
 dflt("FLOW_BLOCK_WAITS", "4-8");              // minutes between the in-session "unusual activity" retries, random (the long cloud job uses 4-8)
 dflt("FLOW_DELAY_MIN", "45");
 dflt("FLOW_DELAY_MAX", "90");
@@ -145,6 +146,8 @@ try {
 // Code that is added to the end of run_shorts_laptop.js (as text, before main() starts): the live save, the background Drive upload and the
 // internet-lost check. It uses what run_shorts_laptop.js defines (fs, path, cp, ROOT, KEEP, SCENE, harvest).
 const INJECT = [
+  "const __blocks = require(path.join(ROOT, 'block_state.js'));",
+  "process.env.FLOW_STEP_DEADLINE = String(Date.now() + BUDGET_MS);",
   "// ---- added by run_shorts_cloud.js: live save + background Drive upload (like image_sidecar.js) and the internet-lost check (like net_gate.js) ----",
   "function __netLostSince(ts) {",
   "  try { if (cp.spawnSync(process.execPath, ['net_gate.js', 'check'], { cwd: ROOT, stdio: 'ignore' }).status !== 0) return true; } catch (e) {}",
@@ -190,6 +193,10 @@ const RANDOM_PLAN = [
   '  console.log("== random batch plan: " + __plan.join(", ") + " (" + total + " batches, " + prompts.length + " picture(s))");'
 ].join("\n");
 const CHANGES = [
+  // a block cooldown inside a batch does not count against the batch time limit
+  { name: "batch kill time allows the cooldown", from: "(limitMin + 6) * 60000 && !timedOut", to: "(limitMin + 6) * 60000 + __blocks.cooledSince(started) && !timedOut" },
+  // blocks in a row that are still pending when a batch ends (no retry left in it): cool down before the next batch (also at the start of pass 2)
+  { name: "cooldown before the next batch", from: '    wipe();\n    fs.mkdirSync(path.join(ROOT, "prompts")', to: '    const cool = __blocks.takeCooldown();\n    if (cool && !cool.room) { console.log("::warning::No time left in this step for the block cooldown, stopping the batches here"); break; }\n    if (cool) { const whyCool = await pauseWatch(Math.round(cool.ms / 1000)); if (whyCool) { abortReason = whyCool; break; } reuse = false; }\n    wipe();\n    fs.mkdirSync(path.join(ROOT, "prompts")' },
   // every batch runs the direct script instead of the extension script (same -r preloads: signed-in browser, same Flow tab), plus the human typing layer and the wait fix
   { name: "direct engine (no extension)", from: '"./flow_tab_keep.js", "run_flow_patched.js"]', to: '"./flow_tab_keep.js", "-r", "./human_type_preload.js", "-r", "./direct_wait_fix.js", "run_flow_direct.js"]' },
   // the Shorts runner caps the pause between batches at 5 minutes; the long video engine pauses up to 6

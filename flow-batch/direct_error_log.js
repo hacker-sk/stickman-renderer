@@ -44,7 +44,7 @@ const ADVICE = {
   "UNUSUAL ACTIVITY BLOCK": [
     "Google Flow says it noticed unusual activity: the session or the IP was flagged as automated. This is Flow's decision, not a bug of the scripts.",
     "Check in this block: the network line (phone proxy on or off), images_saved_in_batch (how many pictures were made before the block), seconds_since_typing_started and block_retries_used.",
-    "What the run does: waits 4-8 minutes on the same Flow page and retries; flow_guard.js stops the whole run after 3 blocks in a row; the other image providers make what is missing.",
+    "What the run does: waits 4-8 minutes on the same Flow page and retries; after 3 blocks in a row the long video stops the whole run, Shorts wait 15-25 minutes and go on; the other image providers make what is missing.",
     "Ideas for later: slower pace (flow_cloud delay_min / delay_max, pause_min / pause_max), network 'phone' instead of 'direct' (or the other way round), a fresh login with 'Flow Cloud Login Refresh', no other Flow use of the same account at the same time.",
   ],
   "BLOCKED FOR GOOD - batch stopped": [

@@ -1,0 +1,154 @@
+name: Auto Reels (other accounts)
+
+# Fully automatic reels for the OTHER social accounts. Separate from 'Hindi Shorts' and the long video:
+# own genres (jobs/auto_genres.json), own history (state/auto_history.json), own Buffer account (AUTO_BUFFER_*), own Drive folder.
+# The daily schedule does nothing until the repository variable AUTO_REELS_ENABLED is "true".
+
+on:
+  schedule:
+    - cron: "30 6 * * *"   # 12:00 IST
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Post to the other accounts (off = only make the video)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-reels
+  cancel-in-progress: false
+
+jobs:
+  make:
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_REELS_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      POST: ${{ github.event_name == 'schedule' || inputs.post }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache Whisper and alignment models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/torch
+          key: whisperx-large-v3-turbo-hi-v2
+      - name: Install ffmpeg, fonts, rclone and Python packages
+        run: |
+          bash pipeline/setup_ffmpeg.sh
+          bash pipeline/setup_fonts.sh
+          sudo apt-get install -y rclone || true
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt -r requirements.txt gradio_client
+
+      - name: Write the package (free text models)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_MODEL_2: ${{ vars.GROQ_MODEL_2 }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          NVIDIA_TEXT_MODEL: ${{ vars.NVIDIA_TEXT_MODEL }}
+        run: python pipeline/auto_generate.py --out /tmp/package.json
+
+      - name: Voice and word timing
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+        run: |
+          cp /tmp/package.json /tmp/package_orig.json
+          python pipeline/gemini_grid.py detect /tmp/package.json
+          python pipeline/image_mode.py prepare /tmp/package.json || true
+          mkdir -p flow_in/prep
+          python pipeline/flow_images.py prepare --package /tmp/package.json \
+            --prompts flow_in/prep/shorts_flow.json --meta flow_in/prep/shorts_flow_meta.json \
+            --voice flow_in/prep/shorts_flow_voice.wav || echo "::warning::Voice preparation failed, the render step makes the voice itself"
+
+      - name: Paid Gemini images (only when image_mode is gemini_paid)
+        env:
+          GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+          GEMINI_MAX_SHEETS: ${{ vars.GEMINI_MAX_SHEETS }}
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+          DRIVE_FOLDER: ${{ vars.DRIVE_FOLDER }}
+        run: |
+          if grep -q '"image_mode": *"gemini_paid"' /tmp/package_orig.json; then
+            python pipeline/gemini_grid.py run --package /tmp/package_orig.json \
+              --prompts flow_in/prep/shorts_flow.json --prep flow_in/prep --origin standalone --out gemini_out
+            mkdir -p flow_in/images && cp -r gemini_out/images/. flow_in/images/
+          fi
+
+      - name: Render and publish
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID_2: ${{ secrets.CF_ACCOUNT_ID_2 }}
+          CF_API_TOKEN_2: ${{ secrets.CF_API_TOKEN_2 }}
+          CF_ACCOUNT_ID_3: ${{ secrets.CF_ACCOUNT_ID_3 }}
+          CF_API_TOKEN_3: ${{ secrets.CF_API_TOKEN_3 }}
+          CF_ACCOUNT_ID_4: ${{ secrets.CF_ACCOUNT_ID_4 }}
+          CF_API_TOKEN_4: ${{ secrets.CF_API_TOKEN_4 }}
+          CF_ACCOUNT_ID_5: ${{ secrets.CF_ACCOUNT_ID_5 }}
+          CF_API_TOKEN_5: ${{ secrets.CF_API_TOKEN_5 }}
+          CF_ACCOUNT_ID_6: ${{ secrets.CF_ACCOUNT_ID_6 }}
+          CF_API_TOKEN_6: ${{ secrets.CF_API_TOKEN_6 }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          BUFFER_TOKEN: ${{ secrets.AUTO_BUFFER_TOKEN }}
+          BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.AUTO_BUFFER_YOUTUBE_CHANNEL_ID }}
+          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.AUTO_BUFFER_INSTAGRAM_CHANNEL_ID }}
+          BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.AUTO_BUFFER_FACEBOOK_CHANNEL_ID }}
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+          DRIVE_VIDEO_FOLDER: ${{ vars.DRIVE_FOLDER || 'FlowBatch' }}/auto-videos
+        run: |
+          if [ "$POST" != "true" ]; then export BUFFER_TOKEN=""; fi
+          export PACKAGE="$(cat /tmp/package_orig.json)"
+          FM="$(printf '%s' "$PACKAGE" | python pipeline/gemini_grid.py flowmode 2>/dev/null || true)"
+          if [ -n "$FM" ]; then export PACKAGE="$FM"; fi
+          MOLDED="$(printf '%s' "$PACKAGE" | python pipeline/image_mode.py cloudflare)" && [ -n "$MOLDED" ] && export PACKAGE="$MOLDED" || true
+          CHAIN="$(printf '%s' "$PACKAGE" | python pipeline/image_mode.py order 2>/dev/null || true)"
+          export IMAGE_PROVIDER_ORDER="${CHAIN:-cloudflare,pollinations,hfspace}"
+          export FLOW_DIR="$PWD/flow_in" RENDER_SCRIPT="$PWD/render_hindi_flow.py"
+          if [ "$POST" = "true" ]; then
+            python pipeline/run_shorts.py
+          else
+            python pipeline/run_shorts.py || test -s output/video.mp4
+          fi
+
+      - name: Keep the video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-reel
+          path: |
+            output/video.mp4
+            /tmp/package_orig.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remember the topic
+        if: success() && env.POST == 'true'
+        run: |
+          python pipeline/auto_generate.py --record /tmp/package_orig.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/auto_history.json
+          git commit -m "Auto reels history [skip ci]" || exit 0
+          git pull --rebase --autostash origin main && git push origin HEAD:main

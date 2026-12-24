@@ -100,14 +100,16 @@ def load(path, default):
         return default
 
 
-def check_story(total):
+def check_story(gemini):
     def check(d):
         for k in ('title', 'description', 'hook', 'voice_style'):
             if not str(d.get(k) or '').strip():
                 raise ValueError('missing ' + k)
         lines = [str(x).strip() for x in d.get('lines') or [] if str(x).strip()]
-        if len(lines) != total:
-            raise ValueError('lines must have exactly %d items, got %d' % (total, len(lines)))
+        if gemini and len(lines) not in (9, 18):
+            raise ValueError('lines must have exactly 9 or 18 items, got %d' % len(lines))
+        if not 8 <= len(lines) <= 22:
+            raise ValueError('lines must have 8 to 22 items, got %d' % len(lines))
         if any(c.isascii() and c.isalpha() for x in lines for c in x):
             raise ValueError('lines must be pure Devanagari')
         if not isinstance(d.get('characters'), dict):
@@ -129,7 +131,7 @@ def check_shots(count, looks, style):
                 raise ValueError('every shot needs action and setting')
             who = [str(looks[i]) for i in s.get('who') or [] if i in looks]
             if who:
-                image['characters'] = 'Exactly %d figures. %s' % (len(who), ' '.join(who))
+                image['characters'] = 'Exactly %d main subjects. %s' % (len(who), ' '.join(who))
             image['style'] = style
             if sum(len(v) + 2 for v in image.values()) > 1950:
                 raise ValueError('a shot is too long, write shorter fields')
@@ -142,23 +144,30 @@ def generate(out_path):
     cfg = load(CONFIG, {})
     genre = random.choice(cfg['genres'])
     used = [h.get('title', '') for h in load(HISTORY, [])][-30:]
-    total = int(cfg.get('scenes') or 18)
+    gemini = cfg.get('image_mode') == 'gemini_paid'
     story = ask(
-        'Invent a fresh topic and write a Hindi Instagram reel in this genre: %s.\n'
+        'Write an engaging, story driven Hindi Instagram reel on a fresh, specific topic from this area: %s.\n'
         'Do not repeat or closely resemble these: %s.\n'
+        'There is NO fixed format. Choose what suits this topic best and make it different from a plain story: for example a puzzle '
+        'the viewer solves, a second-person "you are there" scene, the view of an animal, object or planet, a mystery solved backwards, '
+        'a myth against fact, a dialogue, a countdown or a what-if, or invent your own angle. Open with a strong curiosity hook and '
+        'keep a reason to watch until the end. Use only well established, true facts; leave out anything you are unsure of.\n'
+        'Choose the length the idea needs: about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
         'Return JSON with: title, description (ending with a line of hashtags), mood (%s), hook (short Hindi opening line), '
-        'voice_style (2 to 3 English lines on how the narrator should sound), '
-        'lines (exactly %d short Hindi narration lines of 5 to 12 words, Devanagari only, no Latin letters, together one complete story '
-        'of 45 to 60 seconds), characters (object: id -> one English sentence, at most 250 characters, fixing that recurring '
-        'character\'s face, hair, build, clothes and colors; Indian looks and clothes; at most 3 characters).'
-        % (genre, '; '.join(used) or 'none yet', '/'.join(MOODS), total), check_story(total), 4000)
+        'voice_style (2 to 3 English lines on how the narrator should sound for this script), '
+        'lines (short Hindi narration lines of 5 to 12 words, Devanagari only, no Latin letters or digits), '
+        'characters (object: id -> one English sentence, at most 250 characters, fixing the look of each recurring person, animal or '
+        'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
+        % (genre, '; '.join(used) or 'none yet', ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(MOODS)),
+        check_story(gemini), 4000)
+    total = len(story['lines'])
     looks = story['characters']
     images = []
     for start in range(0, total, CHUNK):
         part = story['lines'][start:start + CHUNK]
         images += ask(
             'Story: %s\nCharacters: %s\nPlan one square picture for each of these %d narration lines, showing exactly what the line says, '
-            'in Indian settings:\n%s\nReturn JSON {"shots": [...]} in the same order. Each shot: who (list of character ids visible), '
+            'in settings that truly fit the line (space, wild nature, the past); everyday scenes look Indian:\n%s\nReturn JSON {"shots": [...]} in the same order. Each shot: who (list of character ids visible), '
             'framing, action (poses, hands, faces), setting (foreground, background, objects, colors), light, mood. Plain English, '
             'positive words only, no text or signs in the picture, each field under 250 characters, each shot complete on its own.'
             % (' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part),
@@ -167,12 +176,10 @@ def generate(out_path):
     mood = str(story.get('mood') or '').lower()
     pkg = {'title': story['title'], 'description': story['description'], 'hook': story['hook'],
            'mood': mood if mood in MOODS else 'emotional', 'voice_style': story['voice_style'],
-           'art_style': 'auto reel', 'image_mode': cfg.get('image_mode') or 'cloudflare',
+           'art_style': 'auto reel', 'bgm': False, 'image_mode': cfg.get('image_mode') or 'cloudflare',
            'scenes': [{'narration': n, 'image': i} for n, i in zip(story['lines'], images)]}
     if pkg['image_mode'] == 'gemini_paid':
         pkg.update({'gemini_grid': 9, 'gemini_ratio': '1:1', 'gemini_mode': 'now'})
-        if total % 9:
-            raise SystemExit('gemini_paid needs "scenes" to be a multiple of 9')
     from pipeline import package
     raw = json.dumps(pkg, ensure_ascii=False)
     package.parse(raw)   # same checks as the main shorts

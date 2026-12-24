@@ -44,13 +44,23 @@ jobs:
             ~/.cache/huggingface
             ~/.cache/torch
           key: whisperx-large-v3-turbo-hi-v2
-      - name: Install ffmpeg, fonts, rclone and Python packages
+      - name: Install ffmpeg, fonts and Python packages
         run: |
           bash pipeline/setup_ffmpeg.sh
           bash pipeline/setup_fonts.sh
-          sudo apt-get install -y rclone || true
           pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -c constraints.txt -r requirements.txt gradio_client
+
+      - name: Get rclone (to put the finished video on Google Drive)
+        continue-on-error: true
+        run: |
+          curl -fsSL -o /tmp/rclone-host.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip
+          unzip -q -o /tmp/rclone-host.zip -d /tmp/rclone-host
+          RC="$(find /tmp/rclone-host -type f -name rclone | head -1)"
+          mkdir -p "$HOME/bin"
+          cp "$RC" "$HOME/bin/rclone"
+          chmod +x "$HOME/bin/rclone"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
 
       - name: Write the package (free text models)
         env:
@@ -122,6 +132,7 @@ jobs:
           BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.AUTO_BUFFER_FACEBOOK_CHANNEL_ID }}
           RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
           DRIVE_VIDEO_FOLDER: ${{ vars.DRIVE_FOLDER || 'FlowBatch' }}/auto-videos
+          GH_TOKEN: ${{ github.token }}   # for the GitHub release link when Drive fails
         run: |
           if [ "$POST" != "true" ]; then export BUFFER_TOKEN=""; fi
           export PACKAGE="$(cat /tmp/package_orig.json)"
@@ -132,9 +143,9 @@ jobs:
           export IMAGE_PROVIDER_ORDER="${CHAIN:-cloudflare,pollinations,hfspace}"
           export FLOW_DIR="$PWD/flow_in" RENDER_SCRIPT="$PWD/render_hindi_flow.py"
           if [ "$POST" = "true" ]; then
-            python pipeline/run_shorts.py
+            python pipeline/auto_publish.py
           else
-            python pipeline/run_shorts.py || test -s output/video.mp4
+            python pipeline/auto_publish.py || test -s output/video.mp4
           fi
 
       - name: Keep the video

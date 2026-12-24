@@ -2,7 +2,7 @@
 // Account rotation for the long landscape video: rotate.js (the Shorts rotation) with a few lines changed IN MEMORY, so both use the same
 // logic. Started by long_guard.js in place of run_long_cloud.js when 2 or more Flow accounts have a saved login.
 // Differences: prompts long/long_flow.json, pictures go straight into long_images/scene_NNN (finished ones are skipped), and the run STOPS
-// when every working account has had 3 "unusual activity" blocks in a row (long_autorerun.yml restarts it).
+// when every working account has had 3 "unusual activity" blocks in a row (long_autorerun.yml restarts it, and the restart takes the other pair).
 // Fallback: an anchor not found, or a crash = run_long_cloud.js with account 1, as before. FLOW_ROTATE=off switches rotation off.
 "use strict";
 const fs = require("fs");
@@ -38,6 +38,12 @@ const CHANGES = [
   ['env0.PROMPTS_FILE || "prompts/shorts_flow.json"', '"long/long_flow.json"'],
   ['["run_shorts_cloud.js"]', '["run_long_cloud.js"]'],
   ['try { pkg = fs.readFileSync(path.join(ROOT, "prompts", "shorts_flow.json"), "utf8"); } catch (e) {}', ''],
+  // plain prompt strings for the batch, as run_long.js sends them
+  ['const prompts = JSON.parse(text);', 'const prompts = JSON.parse(text).map((x) => (typeof x === "string" ? x : x.prompt));'],
+  // a restart by long_autorerun.yml keeps the run id: count the attempt, so it moves to the other pair (pass 2 keeps its pair)
+  ['const runId = env0.GITHUB_RUN_ID || String(Date.now());', 'const runId = (env0.GITHUB_RUN_ID || String(Date.now())) + "-" + (env0.GITHUB_RUN_ATTEMPT || "1");'],
+  // the same "picture exists" rule as run_long.js --check: a broken small file is made again
+  ['const made = () => new Set(ls(MINE).map((f) => sceneNo(f) - 1));', 'const made = () => new Set(ls(MINE).filter((f) => fs.statSync(path.join(MINE, f)).size > 10000).map((f) => sceneNo(f) - 1));'],
   // long_images holds the finished pictures: it is never emptied
   ['rm(MINE); fs.mkdirSync(MINE, { recursive: true });', 'fs.mkdirSync(MINE, { recursive: true });'],
   ['const pending = prompts.map((_, i) => i);', 'const pending = prompts.map((_, i) => i).filter((i) => !made().has(i));'],

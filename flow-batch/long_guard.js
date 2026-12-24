@@ -1,9 +1,9 @@
 "use strict";
-// Long landscape video: what the Shorts Flow Cloud already does, plus a stop on a signed-out Google session. Loaded by flow_guard.js.
+// Long landscape video: a stop on a signed-out Google session, plus fixes the Shorts Flow Cloud already has. Loaded by flow_guard.js.
 //   1. Signed out: the run stops after that batch; later passes of the same workflow run do not start a batch.
 //   2. 2 batches in a row end with an error and no image (not a block, internet fine): stop (as run_shorts_cloud.js).
-//   3. 3 "unusual activity" blocks: wait 15-25 min and go on (FLOW_BLOCK_MODE=stop brings the old stop back).
-//   4. The wait for an image starts when the prompt is sent (direct_wait_fix.js in the Camoufox host).
+//   3. The wait for an image starts when the prompt is sent (direct_wait_fix.js in the Camoufox host).
+// 3 "unusual activity" blocks in a row still stop the whole run (flow_guard.js); long_autorerun.yml restarts it after a wait.
 const fs = require("fs");
 const path = require("path");
 const Module = require("module");
@@ -14,8 +14,6 @@ const FLAG = path.join(DIR, "signed_out.flag");
 const RUN = (process.env.GITHUB_RUN_ID || "local") + "-" + (process.env.GITHUB_RUN_ATTEMPT || "1");
 const SIGNED_OUT = /accounts\.google\.com\/[^"\s]*(signin|ServiceLogin)|login session is signed out/i;
 const ENTRY = path.basename(process.argv[1] || "");
-
-if (ENTRY === "run_long_cloud.js" && !process.env.FLOW_BLOCK_MODE) process.env.FLOW_BLOCK_MODE = "cooldown";
 
 let size = 0, fails = 0;
 const errorSize = () => { try { return fs.statSync(ERRORS).size; } catch (e) { return 0; } };

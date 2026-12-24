@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Auto reels: a free LLM (NVIDIA -> Groq -> OpenRouter) picks a topic from jobs/auto_genres.json and writes a
+"""Auto reels: a free LLM (Groq -> NVIDIA -> OpenRouter) picks a topic from jobs/auto_genres.json and writes a
 normal shorts package (see pipeline/package.py). Used only by .github/workflows/auto_reels.yml.
 
   python pipeline/auto_generate.py --out /tmp/package.json      make a package
@@ -25,7 +25,7 @@ LAST = {'model': ''}   # model that gave the latest accepted answer
 NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash',
                  'nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview',
                  'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b')
-IDLE_LIMIT = 300   # seconds with no data at all: quality matters more than speed, so wait for the best model
+IDLE_LIMIT = 180   # seconds with no data at all before giving up on a model
 TOTAL_LIMIT = 900  # seconds for one whole answer
 
 
@@ -50,18 +50,18 @@ def complete(url, key, body):
 
 
 def providers():
-    """Order: every NVIDIA model on every NVIDIA key, then Groq, then OpenRouter."""
+    """Order: Groq, then every NVIDIA model on every NVIDIA key, then OpenRouter."""
     e = os.environ.get
     out = []
+    if e('GROQ_API_KEY'):
+        url = 'https://api.groq.com/openai/v1/chat/completions'
+        out.append(('groq', url, e('GROQ_API_KEY'), e('GROQ_MODEL') or 'openai/gpt-oss-120b'))
+        out.append(('groq-small', url, e('GROQ_API_KEY'), e('GROQ_MODEL_2') or 'openai/gpt-oss-20b'))
     keys = [e(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if e(n)]
     models = (e('NVIDIA_TEXT_MODEL') or ','.join(NVIDIA_MODELS)).split(',')
     for model in models:
         for i, key in enumerate(keys):
             out.append(('nvidia-key%d' % (i + 1), 'https://integrate.api.nvidia.com/v1/chat/completions', key, model.strip()))
-    if e('GROQ_API_KEY'):
-        url = 'https://api.groq.com/openai/v1/chat/completions'
-        out.append(('groq', url, e('GROQ_API_KEY'), e('GROQ_MODEL') or 'openai/gpt-oss-120b'))
-        out.append(('groq-small', url, e('GROQ_API_KEY'), e('GROQ_MODEL_2') or 'openai/gpt-oss-20b'))
     if e('OPENROUTER_API_KEY'):
         out.append(('openrouter', 'https://openrouter.ai/api/v1/chat/completions', e('OPENROUTER_API_KEY'),
                     e('OPENROUTER_MODEL') or 'openrouter/free'))
@@ -100,6 +100,8 @@ def ask(prompt, check, size, avoid=None):
                         DEAD.add((key, model))
                     if r.status_code < 500:
                         break
+                    if name.startswith('nvidia'):
+                        break
                     time.sleep(15)
                     continue
                 text = text.split('</think>')[-1]
@@ -109,11 +111,11 @@ def ask(prompt, check, size, avoid=None):
                 return result
             except requests.RequestException as ex:
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                if attempt == 1:
+                if attempt == 1 and not name.startswith('nvidia'):
                     print('[auto] no reply yet, trying once more:', name, model, flush=True)
                     time.sleep(30)
                     continue
-                # silent twice: it is slow for every key, so skip it on all of them
+                # no reply: it is slow for every key, so skip it on all of them
                 DEAD.update((k, m) for _, _, k, m in providers() if m == model)
                 break
             except Exception as ex:  # noqa

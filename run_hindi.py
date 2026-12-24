@@ -12,6 +12,7 @@ pipeline/nvidia_image.py adds the 'nvidia' image provider (FLUX 3 Image Klein); 
 pipeline/qwen_modal.py adds the 'qwenmodal' image provider (Qwen-Image-2512 on the own Modal API); it is used when HINDI_IMAGE_ORDER names it.
 pipeline/image_fields.py feeds every image model the scene's image fields in the form it takes (plain text: the fields merged into one text;
 separate fields: sent as they are) and makes the 'cloudflare' provider use FLUX.2 [klein] 4B (CF_IMAGE_MODEL).
+pipeline/caption_english.py shows English words in English spelling in the captions; only when CAPTION_ENGLISH_FILE is set (Auto Reels).
 """
 import os
 import runpy
@@ -43,6 +44,11 @@ if __name__ == '__main__':
         reel_layout.install(rh)                   # captions inside the picture, random promo banner below it
     except Exception as e:  # noqa
         print('[run_hindi] reel layout not installed, captions stay under the picture: ' + str(e)[:200], flush=True)
+    try:
+        from pipeline import caption_english
+        caption_english.install(rh)               # English words in English spelling (Auto Reels only)
+    except Exception as e:  # noqa
+        print('[run_hindi] English caption words not installed: ' + str(e)[:200], flush=True)
     try:
         from pipeline import thumb_frame
         thumb_frame.install(rh)                   # thumbnail as a very short last frame (only when THUMB_DIR has an image)

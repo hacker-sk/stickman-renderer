@@ -58,3 +58,14 @@ Module.prototype._compile = function (content, filename) {
 
 // the Camoufox host runs every batch inside itself, so the fix is loaded there
 if (ENTRY === "camoufox_host.js" && !process.argv[2]) require("./direct_wait_fix");
+
+// 2 or more saved logins: account rotation takes the place of this runner (rotate_long.js). One login = nothing changes.
+if (ENTRY === "run_long_cloud.js" && process.env.FLOW_ROTATE !== "off" && process.env.FLOW_BROWSER === "camoufox") {
+  let logins = 0;
+  try { const A = require("./accounts"); for (let i = 1; i <= A.COUNT; i++) if (A.hasLogin(i)) logins++; } catch (e) {}
+  if (logins >= 2) {
+    const r = require("child_process").spawnSync(process.execPath, ["rotate_long.js"], { cwd: __dirname, stdio: "inherit" });
+    process.exit(r.status === null ? 1 : r.status);
+  }
+  console.log("long_guard.js: " + logins + " saved Flow login(s) - no rotation (it needs 2 or more)");
+}

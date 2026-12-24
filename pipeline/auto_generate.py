@@ -25,8 +25,8 @@ LAST = {'model': ''}   # model that gave the latest accepted answer
 NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash',
                  'nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview',
                  'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b')
-IDLE_LIMIT = 75    # seconds with no data at all: the model is not answering
-TOTAL_LIMIT = 300  # seconds for one whole answer
+IDLE_LIMIT = 300   # seconds with no data at all: quality matters more than speed, so wait for the best model
+TOTAL_LIMIT = 900  # seconds for one whole answer
 
 
 def complete(url, key, body):
@@ -109,7 +109,11 @@ def ask(prompt, check, size, avoid=None):
                 return result
             except requests.RequestException as ex:
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                # a model that does not answer is slow for every key, so skip it on all of them
+                if attempt == 1:
+                    print('[auto] no reply yet, trying once more:', name, model, flush=True)
+                    time.sleep(30)
+                    continue
+                # silent twice: it is slow for every key, so skip it on all of them
                 DEAD.update((k, m) for _, _, k, m in providers() if m == model)
                 break
             except Exception as ex:  # noqa

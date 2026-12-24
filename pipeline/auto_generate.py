@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Auto reels: a free LLM (Groq -> OpenRouter -> NVIDIA) picks a topic from jobs/auto_genres.json and writes a
+"""Auto reels: a free LLM (NVIDIA -> Groq -> OpenRouter) picks a topic from jobs/auto_genres.json and writes a
 normal shorts package (see pipeline/package.py). Used only by .github/workflows/auto_reels.yml.
 
   python pipeline/auto_generate.py --out /tmp/package.json      make a package
@@ -19,12 +19,19 @@ sys.path.insert(0, ROOT)
 CONFIG = os.path.join(ROOT, 'jobs', 'auto_genres.json')
 HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
-CHUNK = 5   # scenes per image-prompt call, to stay under small tokens-per-minute limits
+CHUNK = 3   # scenes per image-prompt call: small requests fail less and fit small limits
+DEAD = set()   # (key, model) pairs that are unusable for the rest of this run
 
 
 def providers():
+    """Order: every NVIDIA model on every NVIDIA key, then Groq, then OpenRouter."""
     e = os.environ.get
     out = []
+    keys = [e(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if e(n)]
+    models = (e('NVIDIA_TEXT_MODEL') or 'nvidia/nemotron-3-ultra-550b-a55b,z-ai/glm-5.3-flash,minimaxai/minimax-m3.1-flash').split(',')
+    for model in models:
+        for i, key in enumerate(keys):
+            out.append(('nvidia-key%d' % (i + 1), 'https://integrate.api.nvidia.com/v1/chat/completions', key, model.strip()))
     if e('GROQ_API_KEY'):
         url = 'https://api.groq.com/openai/v1/chat/completions'
         out.append(('groq', url, e('GROQ_API_KEY'), e('GROQ_MODEL') or 'openai/gpt-oss-120b'))
@@ -32,49 +39,56 @@ def providers():
     if e('OPENROUTER_API_KEY'):
         out.append(('openrouter', 'https://openrouter.ai/api/v1/chat/completions', e('OPENROUTER_API_KEY'),
                     e('OPENROUTER_MODEL') or 'openrouter/free'))
-    if e('NVIDIA_API_KEY'):
-        out.append(('nvidia', 'https://integrate.api.nvidia.com/v1/chat/completions', e('NVIDIA_API_KEY'),
-                    e('NVIDIA_TEXT_MODEL') or 'openai/gpt-oss-120b'))
     if not out:
-        raise SystemExit('No text model key: add GROQ_API_KEY, OPENROUTER_API_KEY or NVIDIA_API_KEY in GitHub Secrets')
+        raise SystemExit('No text model key: add NVIDIA_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY in GitHub Secrets')
     return out
 
 
-def ask(prompt, check):
-    """Return check(parsed JSON) from the first provider that gives a usable answer."""
+def ask(prompt, check, size):
+    """Return check(parsed JSON) from the first provider that gives a usable answer. size = answer token limit."""
     errors = []
     for name, url, key, model in providers():
+        if (key, model) in DEAD:
+            continue
         note = ''
-        for attempt in (1, 2, 3):
-            body = {'model': model, 'temperature': 0.8, 'max_tokens': 4500,
+        for attempt in (1, 2):
+            # reasoning models spend answer tokens on thinking, so NVIDIA gets double room; Groq is kept small for its per-minute limit
+            body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if name.startswith('nvidia') else size,
                     'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
                                  {'role': 'user', 'content': prompt + note}]}
             if name.startswith('groq') and 'gpt-oss' in model:
                 body['reasoning_effort'] = 'low'
             try:
-                r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=body, timeout=180)
+                r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=body, timeout=150)
                 if r.status_code == 429:
+                    errors.append(name + ' ' + model + ': rate limit')
                     wait = float(r.headers.get('retry-after') or 65)
-                    errors.append(name + ': rate limit')
-                    if wait > 90:
+                    if name.startswith('nvidia') or wait > 90 or attempt == 2:
                         break
                     time.sleep(wait + 2)
                     continue
                 if r.status_code >= 400:
-                    errors.append('%s: HTTP %s %s' % (name, r.status_code, r.text[:150]))
+                    errors.append('%s %s: HTTP %s %s' % (name, model, r.status_code, r.text[:150]))
+                    if r.status_code in (401, 402, 403, 404, 410):
+                        DEAD.add((key, model))
                     if r.status_code < 500:
                         break
-                    time.sleep(20 * attempt)
+                    time.sleep(15)
                     continue
                 text = r.json()['choices'][0]['message']['content'] or ''
+                text = text.split('</think>')[-1]
                 result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
                 print('[auto] answer from', name, model, flush=True)
                 return result
+            except requests.RequestException as ex:
+                errors.append(name + ' ' + model + ': ' + str(ex)[:150])
+                DEAD.add((key, model))
+                break
             except Exception as ex:  # noqa
-                errors.append(name + ': ' + str(ex)[:150])
+                errors.append(name + ' ' + model + ': ' + str(ex)[:150])
                 note = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
-                time.sleep(10)
-        print('[auto] giving up on', name, errors[-1] if errors else '', flush=True)
+                time.sleep(3)
+        print('[auto] moving on from', name, model, '|', errors[-1] if errors else '', flush=True)
     raise SystemExit('Every text provider failed: ' + ' | '.join(errors[-8:]))
 
 
@@ -127,7 +141,7 @@ def check_shots(count, looks, style):
 def generate(out_path):
     cfg = load(CONFIG, {})
     genre = random.choice(cfg['genres'])
-    used = [h.get('title', '') for h in load(HISTORY, [])][-60:]
+    used = [h.get('title', '') for h in load(HISTORY, [])][-30:]
     total = int(cfg.get('scenes') or 18)
     story = ask(
         'Invent a fresh topic and write a Hindi Instagram reel in this genre: %s.\n'
@@ -137,7 +151,7 @@ def generate(out_path):
         'lines (exactly %d short Hindi narration lines of 5 to 12 words, Devanagari only, no Latin letters, together one complete story '
         'of 45 to 60 seconds), characters (object: id -> one English sentence, at most 250 characters, fixing that recurring '
         'character\'s face, hair, build, clothes and colors; Indian looks and clothes; at most 3 characters).'
-        % (genre, '; '.join(used) or 'none yet', '/'.join(MOODS), total), check_story(total))
+        % (genre, '; '.join(used) or 'none yet', '/'.join(MOODS), total), check_story(total), 4000)
     looks = story['characters']
     images = []
     for start in range(0, total, CHUNK):
@@ -149,7 +163,7 @@ def generate(out_path):
             'positive words only, no text or signs in the picture, each field under 250 characters, each shot complete on its own.'
             % (' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part),
                '\n'.join('%d. %s' % (i + 1, x) for i, x in enumerate(part))),
-            check_shots(len(part), looks, cfg['art_style']))
+            check_shots(len(part), looks, cfg['art_style']), 2500)
     mood = str(story.get('mood') or '').lower()
     pkg = {'title': story['title'], 'description': story['description'], 'hook': story['hook'],
            'mood': mood if mood in MOODS else 'emotional', 'voice_style': story['voice_style'],

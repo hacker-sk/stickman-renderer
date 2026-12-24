@@ -59,6 +59,10 @@ Module.prototype._compile = function (content, filename) {
 // the Camoufox host runs every batch inside itself, so the fix is loaded there
 if (ENTRY === "camoufox_host.js" && !process.argv[2]) require("./direct_wait_fix");
 
+// without rotation one account makes every picture: say which
+const oneAccount = () => { try { console.log("FLOW ACCOUNT: no rotation, account " + require("./accounts").active() + " alone makes every picture of this pass"); } catch (e) {} };
+if (ENTRY === "run_long_cloud.js" && (process.env.FLOW_ROTATE === "off" || process.env.FLOW_BROWSER !== "camoufox")) oneAccount();
+
 // 2 or more saved logins: account rotation takes the place of this runner (rotate_long.js). One login = nothing changes.
 if (ENTRY === "run_long_cloud.js" && process.env.FLOW_ROTATE !== "off" && process.env.FLOW_BROWSER === "camoufox") {
   let logins = 0;
@@ -68,4 +72,5 @@ if (ENTRY === "run_long_cloud.js" && process.env.FLOW_ROTATE !== "off" && proces
     process.exit(r.status === null ? 1 : r.status);
   }
   console.log("long_guard.js: " + logins + " saved Flow login(s) - no rotation (it needs 2 or more)");
+  oneAccount();
 }

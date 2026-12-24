@@ -28,6 +28,8 @@ const sceneNo = (f) => parseInt(SCENE.exec(f)[1], 10);
 const made = () => new Set(ls(MINE).map((f) => sceneNo(f) - 1));
 const sleep = (sec) => new Promise((r) => setTimeout(r, sec * 1000));
 const warn = (m) => console.log("::warning::ROTATION: " + m);
+const owner = {}; // scene index -> which account and batch made its picture
+const nums = (list) => list.map((i) => i + 1).join(",") || "none";
 
 // same defaults as run_shorts_cloud.js
 function defaults() {
@@ -99,7 +101,7 @@ async function closeSlot(s) {
 }
 
 // part numbering (scene_01..) -> package numbering
-function collect(dir, idx) {
+function collect(dir, idx, who) {
   const from = path.join(dir, "downloads", "final");
   for (const f of ls(from)) {
     const g = idx[sceneNo(f) - 1];
@@ -107,6 +109,8 @@ function collect(dir, idx) {
     const src = path.join(from, f);
     if (fs.statSync(src).size < 3000) continue;
     fs.copyFileSync(src, path.join(MINE, "scene_" + pad(g + 1) + "." + SCENE.exec(f)[2].toLowerCase()));
+    owner[g] = who;
+    console.log("FLOW ACCOUNT " + who.account + ": picture for scene " + (g + 1) + " saved (batch " + who.batch + ")");
   }
 }
 
@@ -143,11 +147,12 @@ async function runPart(s, idx, prompts, minutesLeft, sub) {
     FLOW_BLOCK_HANDOFF: "1"
   };
   s.batches++;
+  const who = { account: s.id, batch: s.batchNo };
   let ticks = 0;
-  const t = setInterval(() => { collect(s.dir, idx); if (++ticks % 9 === 0) upload(sub); }, 5000);
+  const t = setInterval(() => { collect(s.dir, idx, who); if (++ticks % 9 === 0) upload(sub); }, 5000);
   const r = await hostCommand(s, ["batch"], env, (limit + 6) * 60000);
   clearInterval(t);
-  collect(s.dir, idx);
+  collect(s.dir, idx, who);
   if (r.timedOut || !s.host || s.host.exitCode !== null) { if (s.host) s.host.kill("SIGKILL"); s.host = null; }
   return Object.assign(r, { minutes: Math.round((Date.now() - started) / 60000) });
 }
@@ -155,6 +160,7 @@ async function runPart(s, idx, prompts, minutesLeft, sub) {
 async function main() {
   const file = path.join(ROOT, env0.PROMPTS_FILE || "prompts/shorts_flow.json");
   if (env0.FLOW_ROTATE === "off" || String(env0.FLOW_BROWSER || "").toLowerCase() !== "camoufox") {
+    console.log("FLOW ACCOUNT: rotation is off, account " + A.active() + " alone makes every picture");
     const r = cp.spawnSync(process.execPath, ["run_shorts_cloud.js"], { cwd: ROOT, stdio: "inherit", env: env0 });
     process.exit(r.status === null ? 1 : r.status);
   }
@@ -180,6 +186,7 @@ async function main() {
   const entry = { at: new Date().toISOString(), runId, package: crypto.createHash("sha1").update(pkg).digest("hex").slice(0, 10), scenes: prompts.length, pair: p.pair, batches: [] };
   rm(MINE); fs.mkdirSync(MINE, { recursive: true });
   console.log("ROTATION: pair " + A.PAIRS[p.pair].join("+") + " (logged in: " + (p.ids.join(", ") || "none") + "), batches of " + min + "-" + max);
+  if (!["shorts_flow.json", "long_flow.json"].includes(path.basename(file))) console.log("ROTATION: this pass reads " + path.basename(file) + ", so scene numbers below are positions in that list");
   const slots = {};
   for (const id of p.ids) slots[id] = openSlot(id, pkg);
 
@@ -198,6 +205,11 @@ async function main() {
     l.runs.push(entry); A.save(l);
     fs.mkdirSync(path.join(ROOT, "long_debug"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, "long_debug", "rotation_ledger.json"), JSON.stringify(l, null, 1));
+    for (const id of Object.keys(slots)) console.log("FLOW ACCOUNT SUMMARY: account " + id + " made scenes " + nums(Object.keys(owner).map(Number).filter((i) => owner[i].account === Number(id))));
+    console.log("FLOW ACCOUNT SUMMARY: not made by Flow in this pass: " + nums(prompts.map((_, i) => i).filter((i) => !made().has(i))));
+    const map = {};
+    for (const i of Object.keys(owner)) map["scene_" + (Number(i) + 1)] = owner[i];
+    fs.writeFileSync(path.join(ROOT, "long_debug", "picture_accounts_" + path.basename(file)), JSON.stringify(map, null, 1));
   };
   for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { finish().finally(() => process.exit(1)); });
 
@@ -233,7 +245,8 @@ async function main() {
     const how = queue.length === 1 ? "whole batch to one account" : "shared";
     const rec = { batch: ++b, size: batch.length, how, parts: [] };
     entry.batches.push(rec);
-    console.log("ROTATION: batch " + b + " " + how + " -> " + queue.map((q) => "account " + q.id + ": scenes " + q.idx.map((i) => i + 1).join(",")).join(" | "));
+    const using = queue.length === 1 ? "ONE account (" + queue[0].id + ")" : "BOTH accounts (" + queue.map((q) => q.id).join(" and ") + ")";
+    console.log("ROTATION: batch " + b + " uses " + using + " -> " + queue.map((q) => "account " + q.id + ": scenes " + nums(q.idx)).join(" | "));
     const back = [];
     retrying = false;
     for (let n = 0; n < queue.length; n++) {
@@ -246,12 +259,15 @@ async function main() {
       if (!(await online())) { abort = "no internet"; break; }
       if (n > 0) await sleep(num(env0.FLOW_DELAY_MIN, 45));
       const watch = setInterval(async () => { if (!(await online())) offline = true; }, 15000);
+      s.batchNo = b;
+      console.log("FLOW ACCOUNT " + s.id + ": starting batch " + b + ", scenes " + nums(idx));
       const r = await runPart(s, idx, prompts, Math.floor(left() / 60000), sub);
       clearInterval(watch);
       last = s; code = r.code;
       const blocked = !offline && (fs.existsSync(path.join(s.dir, "debug", "blocked-final.flag")) || s.blocks.streak() > 0);
       try { fs.cpSync(path.join(s.dir, "debug"), path.join(s.dir, "long_debug", "batch-" + pad(b) + "-" + n), { recursive: true }); } catch (e) {}
       const got = idx.filter((i) => made().has(i)).length;
+      console.log("FLOW ACCOUNT " + s.id + ": finished batch " + b + ", made " + nums(idx.filter((i) => made().has(i))) + ", not made " + nums(idx.filter((i) => !made().has(i))) + (blocked ? " (blocked)" : ""));
       l.load[s.id] = (l.load[s.id] || 0) + got;
       // the Flow tab stays; it is loaded again only after a timeout, a turn with nothing and no block, or a long cooldown
       s.reuse = !r.timedOut && (got > 0 || blocked);
@@ -264,7 +280,7 @@ async function main() {
         console.log("ROTATION: account " + s.id + " flagged, it waits " + Math.round(waitMin * 10) / 10 + " min; the other account goes on");
       }
       if (got) s.fails = 0; else if (!blocked && !offline && ++s.fails >= 2) { s.dead = true; warn("account " + s.id + " made nothing twice in a row (login or page problem), out for this pass"); }
-      rec.parts.push({ account: s.id, asked: idx.length, made: got, blocked, waitMin: Math.round(waitMin), minutes: r.minutes, exit: r.code });
+      rec.parts.push({ account: s.id, scenes: idx.map((i) => i + 1), asked: idx.length, made: got, blocked, waitMin: Math.round(waitMin), minutes: r.minutes, exit: r.code });
       upload(sub);
       for (const i of idx) {
         if (made().has(i)) continue;

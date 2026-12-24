@@ -21,8 +21,10 @@ HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 3   # scenes per image-prompt call: small requests fail less and fit small limits
 DEAD = set()   # (key, model) pairs that are unusable for the rest of this run
-NVIDIA_MODELS = ('nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview', 'nvidia/nemotron-3.5-lightning-30b-a3b',
-                 'z-ai/glm-5.3-flash', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3-ultra-550b-a55b')
+LAST = {'model': ''}   # model that gave the latest accepted answer
+NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash',
+                 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview',
+                 'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b')
 IDLE_LIMIT = 75    # seconds with no data at all: the model is not answering
 TOTAL_LIMIT = 300  # seconds for one whole answer
 
@@ -68,11 +70,12 @@ def providers():
     return out
 
 
-def ask(prompt, check, size):
-    """Return check(parsed JSON) from the first provider that gives a usable answer. size = answer token limit."""
+def ask(prompt, check, size, avoid=None):
+    """Return check(parsed JSON) from the first provider that gives a usable answer. size = answer token limit.
+    avoid = a model to skip, so that a review comes from a different model than the draft."""
     errors = []
     for name, url, key, model in providers():
-        if (key, model) in DEAD:
+        if (key, model) in DEAD or model == avoid:
             continue
         note = ''
         for attempt in (1, 2):
@@ -102,6 +105,7 @@ def ask(prompt, check, size):
                 text = text.split('</think>')[-1]
                 result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
                 print('[auto] answer from', name, model, flush=True)
+                LAST['model'] = model
                 return result
             except requests.RequestException as ex:
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
@@ -174,6 +178,24 @@ def show_models():
         print('[auto] could not list NVIDIA models:', str(ex)[:100], flush=True)
 
 
+def review(story, gemini):
+    """A second model criticises the draft and improves it. The draft is kept if no model can."""
+    draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'hook', 'voice_style', 'lines', 'characters')}
+    try:
+        return ask(
+            'You are a tough editor of short Hindi videos. Here is a draft:\n%s\n'
+            'Judge it as a viewer who can swipe away at any moment: is the opening impossible to skip, does every line earn its place, '
+            'does it sound like natural spoken Hindi, is the ending worth the wait, and is every fact well established? '
+            'Rewrite whatever is weak. Keep the idea and the form that the writer chose: do not push it into a template or a standard '
+            'structure. If it is already strong, change little.\n'
+            'Return JSON with the same keys. lines stay Devanagari only, no Latin letters or digits, %s.'
+            % (json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
+            check_story(gemini), 4000, avoid=LAST['model'])
+    except SystemExit as ex:
+        print('[auto] review skipped, keeping the draft |', str(ex)[:200], flush=True)
+        return story
+
+
 def generate(out_path):
     cfg = load(CONFIG, {})
     show_models()
@@ -181,12 +203,12 @@ def generate(out_path):
     used = [h.get('title', '') for h in load(HISTORY, [])][-30:]
     gemini = cfg.get('image_mode') == 'gemini_paid'
     story = ask(
-        'Write an engaging, story driven Hindi Instagram reel on a fresh, specific topic from this area: %s.\n'
+        'Write a Hindi short video script for Instagram Reels and YouTube Shorts on a fresh, specific topic from this area: %s.\n'
         'Do not repeat or closely resemble these: %s.\n'
-        'There is NO fixed format. Choose what suits this topic best and make it different from a plain story: for example a puzzle '
-        'the viewer solves, a second-person "you are there" scene, the view of an animal, object or planet, a mystery solved backwards, '
-        'a myth against fact, a dialogue, a countdown or a what-if, or invent your own angle. Open with a strong curiosity hook and '
-        'keep a reason to watch until the end. Use only well established, true facts; leave out anything you are unsure of.\n'
+        'There is NO fixed format, structure or type of script. Let this particular topic decide its own form, voice, point of view, '
+        'order and ending; it may or may not be a story, and you may invent a form nobody has used. The only goal is that a viewer '
+        'cannot stop watching and feels the time was well spent. Before writing, think of at least three very different ways to '
+        'open and tell it, then use the strongest. Use only well established, true facts; leave out anything you are unsure of.\n'
         'Choose the length the idea needs: about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
         'Return JSON with: title, description (ending with a line of hashtags), mood (%s), hook (short Hindi opening line), '
         'voice_style (2 to 3 English lines on how the narrator should sound for this script), '
@@ -195,6 +217,7 @@ def generate(out_path):
         'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
         % (genre, '; '.join(used) or 'none yet', ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(MOODS)),
         check_story(gemini), 4000)
+    story = review(story, gemini)
     total = len(story['lines'])
     looks = story['characters']
     images = []
@@ -202,7 +225,9 @@ def generate(out_path):
         part = story['lines'][start:start + CHUNK]
         images += ask(
             'Story: %s\nCharacters: %s\nPlan one square picture for each of these %d narration lines, showing exactly what the line says, '
-            'in settings that truly fit the line (space, wild nature, the past); everyday scenes look Indian:\n%s\nReturn JSON {"shots": [...]} in the same order. Each shot: who (list of character ids visible), '
+            'in settings that truly fit the line (space, wild nature, the past); everyday scenes look Indian. Direct each shot like a '
+            'film director: pick the camera distance and angle that serve that moment, and do not repeat the same view in a row:\n%s\n'
+            'Return JSON {"shots": [...]} in the same order. Each shot: who (list of character ids visible), '
             'framing, action (poses, hands, faces), setting (foreground, background, objects, colors), light, mood. Plain English, '
             'positive words only, no text or signs in the picture, each field under 250 characters, each shot complete on its own.'
             % (' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part),

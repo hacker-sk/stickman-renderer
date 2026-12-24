@@ -21,6 +21,30 @@ HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 3   # scenes per image-prompt call: small requests fail less and fit small limits
 DEAD = set()   # (key, model) pairs that are unusable for the rest of this run
+NVIDIA_MODELS = ('nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview', 'nvidia/nemotron-3.5-lightning-30b-a3b',
+                 'z-ai/glm-5.3-flash', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3-ultra-550b-a55b')
+IDLE_LIMIT = 75    # seconds with no data at all: the model is not answering
+TOTAL_LIMIT = 300  # seconds for one whole answer
+
+
+def complete(url, key, body):
+    """Streamed chat call (a slow but working model does not time out). Returns (response, text)."""
+    r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=dict(body, stream=True), timeout=IDLE_LIMIT, stream=True)
+    if r.status_code >= 400:
+        return r, ''
+    end = time.time() + TOTAL_LIMIT
+    parts = []
+    for line in r.iter_lines():
+        if time.time() > end:
+            raise requests.Timeout('answer took longer than %d seconds' % TOTAL_LIMIT)
+        if not line.startswith(b'data:'):
+            continue
+        data = line[5:].strip()
+        if data == b'[DONE]':
+            break
+        for c in json.loads(data).get('choices') or []:
+            parts.append((c.get('delta') or {}).get('content') or '')
+    return r, ''.join(parts)
 
 
 def providers():
@@ -28,7 +52,7 @@ def providers():
     e = os.environ.get
     out = []
     keys = [e(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if e(n)]
-    models = (e('NVIDIA_TEXT_MODEL') or 'nvidia/nemotron-3-ultra-550b-a55b,z-ai/glm-5.3-flash,minimaxai/minimax-m3.1-flash').split(',')
+    models = (e('NVIDIA_TEXT_MODEL') or ','.join(NVIDIA_MODELS)).split(',')
     for model in models:
         for i, key in enumerate(keys):
             out.append(('nvidia-key%d' % (i + 1), 'https://integrate.api.nvidia.com/v1/chat/completions', key, model.strip()))
@@ -59,7 +83,7 @@ def ask(prompt, check, size):
             if name.startswith('groq') and 'gpt-oss' in model:
                 body['reasoning_effort'] = 'low'
             try:
-                r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=body, timeout=150)
+                r, text = complete(url, key, body)
                 if r.status_code == 429:
                     errors.append(name + ' ' + model + ': rate limit')
                     wait = float(r.headers.get('retry-after') or 65)
@@ -75,14 +99,14 @@ def ask(prompt, check, size):
                         break
                     time.sleep(15)
                     continue
-                text = r.json()['choices'][0]['message']['content'] or ''
                 text = text.split('</think>')[-1]
                 result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
                 print('[auto] answer from', name, model, flush=True)
                 return result
             except requests.RequestException as ex:
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                DEAD.add((key, model))
+                # a model that does not answer is slow for every key, so skip it on all of them
+                DEAD.update((k, m) for _, _, k, m in providers() if m == model)
                 break
             except Exception as ex:  # noqa
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
@@ -140,8 +164,19 @@ def check_shots(count, looks, style):
     return check
 
 
+def show_models():
+    """Log what NVIDIA lists, so a failed run shows which model names exist. Never fails the run."""
+    try:
+        r = requests.get('https://integrate.api.nvidia.com/v1/models', timeout=30,
+                         headers={'Authorization': 'Bearer ' + os.environ.get('NVIDIA_API_KEY', '')})
+        print('[auto] NVIDIA lists:', ', '.join(m['id'] for m in r.json()['data']), flush=True)
+    except Exception as ex:  # noqa
+        print('[auto] could not list NVIDIA models:', str(ex)[:100], flush=True)
+
+
 def generate(out_path):
     cfg = load(CONFIG, {})
+    show_models()
     genre = random.choice(cfg['genres'])
     used = [h.get('title', '') for h in load(HISTORY, [])][-30:]
     gemini = cfg.get('image_mode') == 'gemini_paid'

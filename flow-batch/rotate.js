@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Drop-in for "node run_shorts_cloud.js": shares the pictures of a package between Flow accounts (accounts.js), runs
-// run_shorts_cloud.js once per account, hands missing scenes to the partner, and puts everything back under the real scene numbers.
+// Drop-in for "node run_shorts_cloud.js": cuts a package into random batches, and for EVERY batch either shares its pictures between
+// the two accounts of this run's pair or gives the whole batch to one while the other rests (accounts.js). run_shorts_cloud.js runs
+// once per part; missing scenes go to the partner; everything is put back under the real scene numbers.
 // FLOW_ROTATE=off or a non-Camoufox browser = plain run_shorts_cloud.js. FLOW_ROTATE_MODE=auto|solo|split.
 "use strict";
 const fs = require("fs");
@@ -22,7 +23,7 @@ const ls = (d) => { try { return fs.readdirSync(d).filter((f) => SCENE.test(f));
 const sceneNo = (f) => parseInt(SCENE.exec(f)[1], 10);
 const made = () => new Set(ls(MINE).map((f) => sceneNo(f) - 1));
 
-// leg numbering (scene_01..) -> package numbering
+// part numbering (scene_01..) -> package numbering
 function collect(idx) {
   for (const f of ls(KEEP)) {
     const g = idx[sceneNo(f) - 1];
@@ -73,15 +74,20 @@ async function main() {
   const budget = (parseFloat(process.env.SHORTS_BUDGET_MIN) || 205) * 60000;
   const started = Date.now();
   const l = A.ledger();
-  const p = A.plan(l, runId, prompts.length, { mode: process.env.FLOW_ROTATE_MODE });
-  const queue = A.shares(p, prompts.length);
-  const entry = { at: new Date().toISOString(), runId, package: crypto.createHash("sha1").update(text).digest("hex").slice(0, 10), scenes: prompts.length, pair: p.pair, mode: p.mode, legs: [] };
+  const p = A.pickPair(l, runId);
+  const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
+  const random = String(process.env.FLOW_RANDOM_BATCH || "on").trim().toLowerCase() !== "off";
+  const fixed = Math.max(1, Math.min(10, Math.round(num(process.env.SHORTS_CHUNK, 5))));
+  const min = random ? Math.max(1, Math.min(10, Math.round(num(process.env.FLOW_BATCH_MIN, 2)))) : fixed;
+  const max = random ? Math.max(min, Math.min(10, Math.round(num(process.env.FLOW_BATCH_MAX, 7)))) : fixed;
+  const sizes = A.batchSizes(prompts.length, min, max);
+  const entry = { at: new Date().toISOString(), runId, package: crypto.createHash("sha1").update(text).digest("hex").slice(0, 10), scenes: prompts.length, pair: p.pair, batches: [] };
   rm(MINE); fs.mkdirSync(MINE, { recursive: true });
-  console.log("ROTATION: pair " + A.PAIRS[p.pair].join("+") + ", " + p.mode + " -> " + (queue.map((q) => "account " + q.id + ": " + q.idx.length).join(", ") || "no account available"));
+  console.log("ROTATION: pair " + A.PAIRS[p.pair].join("+") + " (logged in: " + (p.ids.join(", ") || "none") + "), batches " + sizes.join(", "));
 
   const finish = () => {
     publish(KEEP); publish(FINAL);
-    fs.writeFileSync(path.join(FINAL, "manifest.json"), JSON.stringify({ made: made().size, legs: entry.legs }, null, 1));
+    fs.writeFileSync(path.join(FINAL, "manifest.json"), JSON.stringify({ made: made().size, batches: entry.batches }, null, 1));
     entry.made = made().size;
     entry.missing = prompts.map((_, i) => i + 1).filter((n) => !made().has(n - 1));
     l.runs.push(entry); A.save(l);
@@ -94,42 +100,64 @@ async function main() {
     setTimeout(() => { finish(); process.exit(1); }, 4000);
   });
 
-  let code = 0;
-  while (queue.length) {
-    const leg = queue.shift();
-    const idx = leg.idx.filter((i) => !made().has(i));
-    const left = budget - (Date.now() - started);
-    if (!idx.length) continue;
-    if (left < 12 * 60000) { console.log("::warning::ROTATION: no time left, other providers make the rest"); break; }
-    const waiting = queue.reduce((a, q) => a + q.idx.length, 0);
-    A.use(leg.id);
-    rm(KEEP_ROOT); rm(FINAL);
-    fs.writeFileSync(path.join(ROOT, LEG_FILE), JSON.stringify(idx.map((i) => prompts[i]), null, 1));
-    console.log("ROTATION: account " + leg.id + " makes scenes " + idx.map((i) => i + 1).join(","));
-    code = await runLeg(Object.assign({}, process.env, { PROMPTS_FILE: LEG_FILE, SHORTS_DRIVE_SUB: "", SHORTS_BUDGET_MIN: String(Math.floor(left * idx.length / (idx.length + waiting) / 60000)) }), idx, sub);
-    let batches = [];
-    try { batches = JSON.parse(fs.readFileSync(path.join(FINAL, "manifest.json"), "utf8")).batches || []; } catch (e) {}
-    const lastBatch = batches[batches.length - 1];
-    const blocked = !!(lastBatch && lastBatch.blocked && !lastBatch.made);
-    const got = idx.filter((i) => made().has(i)).length;
-    l.load[leg.id] = (l.load[leg.id] || 0) + got;
-    if (blocked) l.restUntil[leg.id] = Date.now() + A.REST_MS;
-    entry.legs.push({ account: leg.id, asked: idx.length, made: got, blocked, exit: code, recovery: !!leg.recovery });
-    upload(sub);
-    // recovery: what this account did not make goes to the partner (once)
-    const missing = idx.filter((i) => !made().has(i));
-    const partner = p.ids.find((id) => id !== leg.id && !(l.restUntil[id] > Date.now()));
-    if (missing.length && partner && !leg.recovery) {
-      const q = queue.find((x) => x.id === partner);
-      if (q) q.idx = q.idx.concat(missing);
-      else queue.push({ id: partner, idx: missing, recovery: true });
+  const sleep = (sec) => new Promise((res) => setTimeout(res, sec * 1000));
+  const left = () => budget - (Date.now() - started);
+  const bench = {};          // blocked for "unusual activity": sits out the next batch only
+  const dead = new Set();    // made nothing without a block (login or page problem): out for the rest of this run
+  let code = 0, lastSolo = 0, start = 0, empty = 0;
+  for (let b = 0; b < sizes.length; b++) {
+    const batch = [...Array(sizes[b]).keys()].map((k) => start + k);
+    start += sizes[b];
+    const alive = p.ids.filter((id) => !dead.has(id));
+    const fit = alive.filter((id) => !bench[id]);
+    const ids = fit.length ? fit : alive;
+    for (const id of Object.keys(bench)) if (--bench[id] <= 0) delete bench[id];
+    if (!ids.length || left() < 12 * 60000) { console.log("::warning::ROTATION: " + (ids.length ? "no time left" : "no working account") + ", other providers make the rest"); break; }
+    if (b > 0) {
+      const lo = num(process.env.SHORTS_PAUSE_MIN, 2), hi = Math.max(lo, num(process.env.SHORTS_PAUSE_MAX, 6));
+      const wait = Math.min((lo + Math.random() * (hi - lo)) * 60, Math.max(0, left() / 1000 - 12 * 60));
+      console.log("ROTATION: pause " + Math.round(wait / 6) / 10 + " min before the next batch");
+      await sleep(wait);
     }
+    const queue = A.splitBatch(batch, ids, l.load, lastSolo, { mode: process.env.FLOW_ROTATE_MODE });
+    lastSolo = queue.length === 1 ? queue[0].id : 0;
+    const how = queue.length === 1 ? "whole batch to one account" : "shared";
+    const rec = { batch: b + 1, size: batch.length, how, parts: [] };
+    entry.batches.push(rec);
+    console.log("ROTATION: batch " + (b + 1) + "/" + sizes.length + " " + how + " -> " + queue.map((q) => "account " + q.id + ": scenes " + q.idx.map((i) => i + 1).join(",")).join(" | "));
+    const before = made().size;
+    for (let n = 0; n < queue.length; n++) {
+      const part = queue[n];
+      const idx = part.idx.filter((i) => !made().has(i));
+      if (!idx.length || left() < 12 * 60000) continue;
+      if (n > 0) await sleep(num(process.env.FLOW_DELAY_MIN, 45));
+      A.use(part.id);
+      rm(KEEP_ROOT); rm(FINAL);
+      fs.writeFileSync(path.join(ROOT, LEG_FILE), JSON.stringify(idx.map((i) => prompts[i]), null, 1));
+      // one part = exactly one batch inside run_shorts_cloud.js
+      code = await runLeg(Object.assign({}, process.env, { PROMPTS_FILE: LEG_FILE, SHORTS_DRIVE_SUB: "", FLOW_RANDOM_BATCH: "off", SHORTS_CHUNK: "10", SHORTS_BUDGET_MIN: String(Math.floor(left() / 60000)) }), idx, sub);
+      let inner = [];
+      try { inner = JSON.parse(fs.readFileSync(path.join(FINAL, "manifest.json"), "utf8")).batches || []; } catch (e) {}
+      const blocked = inner.some((x) => x.blocked);
+      const got = idx.filter((i) => made().has(i)).length;
+      l.load[part.id] = (l.load[part.id] || 0) + got;
+      if (blocked) bench[part.id] = 1;
+      else if (!got) dead.add(part.id);
+      rec.parts.push({ account: part.id, asked: idx.length, made: got, blocked, exit: code, recovery: !!part.recovery });
+      upload(sub);
+      // recovery: what this account did not make goes to the partner (once)
+      const missing = idx.filter((i) => !made().has(i));
+      const partner = ids.find((id) => id !== part.id && !dead.has(id) && !bench[id]);
+      if (missing.length && partner && !part.recovery) queue.push({ id: partner, idx: missing, recovery: true });
+    }
+    empty = made().size === before ? empty + 1 : 0;
+    if (empty >= 2) { console.log("::warning::ROTATION: 2 batches in a row made nothing, stopping"); break; }
   }
   finish();
   if (uploading) await new Promise((r) => uploading.on("close", r));
   upload(sub);
   console.log("ROTATION: " + entry.made + " of " + prompts.length + " pictures made");
-  const none = entry.made < prompts.length && !entry.legs.length;
+  const none = entry.made < prompts.length && !entry.batches.length;
   if (none && process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, "flow_aborted=true\nflow_abort_reason=no Flow account available\n");
   process.exitCode = none ? 3 : (entry.made === prompts.length ? 0 : code);
 }

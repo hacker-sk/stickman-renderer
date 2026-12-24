@@ -1,4 +1,4 @@
-// 4 Flow accounts: storage, rotation plan and ledger. CLI: node accounts.js use <n> | status
+// 4 Flow accounts: storage, rotation and ledger. CLI: node accounts.js use <n> | status
 // session/ always holds the ACTIVE account (so no other script changes); the others are parked in session/accounts/<n>/.
 // Everything lives inside flow-batch/session, so the existing Flow Cloud session cache carries it between runs.
 "use strict";
@@ -12,7 +12,6 @@ const LEDGER = path.join(SESS, "rotation_ledger.json");
 const SHARED = new Set(["accounts", "active_account.json", "rotation_ledger.json"]);
 const COUNT = 4;
 const PAIRS = [[1, 2], [3, 4]];
-const REST_MS = 24 * 3600 * 1000; // rest after an "unusual activity" block
 
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 function writeJson(f, v) {
@@ -45,47 +44,62 @@ function use(id) {
 
 const dirOf = (id) => (id === active() ? SESS : path.join(PARK, String(id)));
 const hasLogin = (id) => fs.existsSync(path.join(dirOf(id), "cookies.json"));
-const ledger = () => Object.assign({ load: {}, restUntil: {}, runs: [] }, readJson(LEDGER, {}));
+const ledger = () => Object.assign({ load: {}, runs: [] }, readJson(LEDGER, {}));
 
 function save(l) {
   l.runs = l.runs.slice(-200);
   writeJson(LEDGER, l);
 }
 
-// Which accounts take part in this run, and how ("solo" = one takes all, "split" = the pair shares).
-function plan(l, runId, count, opts) {
-  const o = opts || {};
-  const rnd = o.random || Math.random;
-  const now = o.now || Date.now();
-  const ok = (id) => (o.hasLogin || hasLogin)(id) && !(l.restUntil[id] > now);
-  const load = (id) => l.load[id] || 0;
+// The pair that works in this run. Runs alternate 1+2 and 3+4; pass 2 of a run keeps its pair.
+function pickPair(l, runId, has) {
+  const ok = has || hasLogin;
   const last = l.runs[l.runs.length - 1];
   let p = 0;
-  if (last) p = last.runId === runId ? last.pair : 1 - last.pair; // pass 2 of a run keeps its pair
+  if (last) p = last.runId === runId ? last.pair : 1 - last.pair;
   if (!PAIRS[p].some(ok)) p = 1 - p;
-  const ids = PAIRS[p].filter(ok).sort((a, b) => load(a) - load(b) || a - b);
-  let mode = o.mode === "solo" || o.mode === "split" ? o.mode : (count <= 8 || rnd() < 0.4 ? "solo" : "split");
-  if (ids.length < 2 || count < 2) mode = "solo";
-  return { pair: p, mode, ids };
+  return { pair: p, ids: PAIRS[p].filter(ok) };
 }
 
-// Scene positions (0-based) for each leg.
-function shares(p, count, random) {
-  const all = [...Array(count).keys()];
-  if (!p.ids.length) return [];
-  if (p.mode === "solo") return [{ id: p.ids[0], idx: all }];
-  const jitter = Math.floor((random || Math.random)() * 3); // the less used account takes 0-2 more
-  const first = Math.min(count - 1, Math.ceil(count / 2) + jitter);
-  return [{ id: p.ids[0], idx: all.slice(0, first) }, { id: p.ids[1], idx: all.slice(first) }];
+// Random batch sizes, like run_shorts_cloud.js (the last one is not smaller than the minimum when that can be avoided).
+function batchSizes(count, min, max, random) {
+  const rnd = random || Math.random;
+  const out = [];
+  for (let left = count; left > 0;) {
+    let n = min + Math.floor(rnd() * (max - min + 1));
+    if (n >= left) n = left;
+    else if (left - n < min) n = left <= max ? left : Math.max(min, left - min);
+    out.push(n);
+    left -= n;
+  }
+  return out;
 }
 
-module.exports = { SESS, COUNT, PAIRS, REST_MS, use, active, hasLogin, ledger, save, plan, shares };
+// ONE batch: shared by both accounts, or given wholly to one while the other rests for this batch.
+// The same account never takes two whole batches in a row.
+function splitBatch(idx, ids, load, lastSolo, opts) {
+  const o = opts || {};
+  const rnd = o.random || Math.random;
+  if (!ids.length) return [];
+  if (ids.length === 1) return [{ id: ids[0], idx }];
+  const share = idx.length > 1 && o.mode !== "solo" && (o.mode === "split" || rnd() < 0.5);
+  const order = ids.slice().sort((a, b) => (load[a] || 0) - (load[b] || 0) || rnd() - 0.5);
+  if (!share) {
+    const pool = order.filter((id) => id !== lastSolo);
+    return [{ id: pool.length > 1 && rnd() < 0.3 ? pool[1] : pool[0], idx }];
+  }
+  const cut = 1 + Math.floor(rnd() * (idx.length - 1));
+  const big = Math.max(cut, idx.length - cut); // the less used account gets the bigger part
+  return [{ id: order[0], idx: idx.slice(0, big) }, { id: order[1], idx: idx.slice(big) }];
+}
+
+module.exports = { SESS, COUNT, PAIRS, use, active, hasLogin, ledger, save, pickPair, batchSizes, splitBatch };
 
 if (require.main === module) {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === "use") { use(parseInt(arg, 10)); console.log("Flow account " + arg + " is now active"); }
   else {
     const l = ledger();
-    for (let i = 1; i <= COUNT; i++) console.log("account " + i + (i === active() ? " (active)" : "") + ": login " + (hasLogin(i) ? "saved" : "MISSING") + ", images " + (l.load[i] || 0) + (l.restUntil[i] > Date.now() ? ", resting until " + new Date(l.restUntil[i]).toISOString() : ""));
+    for (let i = 1; i <= COUNT; i++) console.log("account " + i + (i === active() ? " (active)" : "") + ": login " + (hasLogin(i) ? "saved" : "MISSING") + ", images " + (l.load[i] || 0));
   }
 }

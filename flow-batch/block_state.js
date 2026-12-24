@@ -2,6 +2,8 @@
 // "unusual activity" blocks in a row, shared by every process of one workflow run (used by flow_guard.js and run_shorts_cloud.js).
 // Default (long landscape video): LIMIT blocks in a row stop the whole run.
 // FLOW_BLOCK_MODE=cooldown (Shorts, pass 1 and pass 2): no stop; a random FLOW_BLOCK_COOLDOWN (15-25) minute wait, then the count starts again.
+// FLOW_BLOCK_HANDOFF=1 (rotate.js, one folder and so one count per account): no wait inside the batch; the batch ends at the block and
+// rotate.js keeps this account waiting while the other one generates.
 const fs = require("fs");
 const path = require("path");
 
@@ -34,7 +36,9 @@ function saved() { const s = read().streak; if (s > 0 && (s < LIMIT || cooldownM
 
 // Shorts only. null = no cooldown due. room=false = the step (FLOW_STEP_DEADLINE) has no time left for it (the count stays).
 function takeCooldown() {
-  if (!cooldownMode() || read().streak < LIMIT) return null;
+  if (!cooldownMode()) return null;
+  if (process.env.FLOW_BLOCK_HANDOFF === "1") return { ms: 0, room: false };
+  if (read().streak < LIMIT) return null;
   const m = String(process.env.FLOW_BLOCK_COOLDOWN || "15-25").split("-").map(Number);
   const lo = m[0] > 0 ? m[0] : 15, hi = m[1] >= lo ? m[1] : lo;
   const ms = Math.round((lo + Math.random() * (hi - lo)) * 60000);
@@ -46,5 +50,6 @@ function takeCooldown() {
 }
 // Cooldown time that started after ts (the runner gives a batch that much longer before it kills it).
 const cooledSince = (ts) => (read().cooled || []).reduce((a, c) => a + (c.at >= ts ? c.ms : 0), 0);
+const streak = () => read().streak;
 
-module.exports = { stopped, hit, saved, takeCooldown, cooledSince };
+module.exports = { stopped, hit, saved, takeCooldown, cooledSince, streak };

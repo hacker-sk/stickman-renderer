@@ -2,6 +2,8 @@
 """Auto reels: a free LLM (Groq -> NVIDIA -> OpenRouter) picks a topic from jobs/auto_genres.json and writes a
 normal shorts package (see pipeline/package.py). Used only by .github/workflows/auto_reels.yml.
 
+Stages: topic brief -> script -> editor review -> picture plan -> picture check.
+
   python pipeline/auto_generate.py --out /tmp/package.json      make a package
   python pipeline/auto_generate.py --record /tmp/package.json   remember its title so it is not repeated
 """
@@ -18,7 +20,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 CONFIG = os.path.join(ROOT, 'jobs', 'auto_genres.json')
 RULES = os.path.join(ROOT, 'jobs', 'auto_script_rules.md')
-FORMATS = os.path.join(ROOT, 'jobs', 'auto_formats.json')
 HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 4   # scenes per image-prompt call: small requests fail less and fit small limits
@@ -139,6 +140,15 @@ def load(path, default):
         return default
 
 
+def check_brief(d):
+    for k in ('topic', 'question', 'why_watch', 'approach'):
+        if not str(d.get(k) or '').strip():
+            raise ValueError('missing ' + k)
+    if not isinstance(d.get('facts'), list) or not d['facts']:
+        raise ValueError('facts must be a non-empty list')
+    return d
+
+
 def check_story(gemini):
     def check(d):
         for k in ('title', 'description', 'hook', 'voice_style'):
@@ -221,6 +231,23 @@ VOICE_BRIEF = ('voice_style (English, 50 to 80 words, written for this exact scr
                'deep storyteller of a real science channel, never an advert or news reader)')
 
 
+def make_brief(genre, used, recent):
+    """Understand the topic before writing. Returns None if no provider answers, and the writer then works from the genre."""
+    try:
+        return ask(
+            'You plan short educational and entertainment videos. Area: %s.\nDo not repeat or closely resemble these titles: %s.\n'
+            'Think of several specific topics in this area and keep the one a viewer would most want to see. Then decide how this '
+            'particular subject is best told. There is no list of formats and no required structure: the approach must come from the '
+            'subject itself, and you may invent one. Approaches used recently, so choose something different: %s.\n'
+            'Return JSON with: topic, question (what the viewer will wonder), why_watch, facts (3 to 6 well established facts; leave '
+            'out anything you are unsure of), approach (a short name, then how the telling opens, moves and ends).'
+            % (genre, '; '.join(used) or 'none yet', '; '.join(recent) or 'none yet'),
+            check_brief, 2000)
+    except SystemExit as ex:
+        print('[auto] brief skipped |', str(ex)[:200], flush=True)
+        return None
+
+
 def review(story, gemini):
     """An editor pass improves the draft. gpt-oss-120b may review its own draft; other models are reviewed by a different one."""
     draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'format', 'hook', 'voice_style', 'lines', 'characters')}
@@ -228,7 +255,8 @@ def review(story, gemini):
         better = ask(
             'You are a strict editor of a Hindi science and entertainment channel.\n%s\nDraft:\n%s\n'
             'Check it line by line against the rules. Rewrite every line that is weak, bookish, disconnected, repeated or unsure, and make '
-            'the voice_style specific to this script (50 to 80 English words). Keep the idea; keep what is already strong.\n'
+            'the voice_style specific to this script (50 to 80 English words). Keep the idea and the approach the writer chose: do not '
+            'push it into a standard structure. Keep what is already strong.\n'
             'Return JSON with the same keys. lines and hook in Devanagari only, %s.'
             % (rules(), json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
             check_story(gemini), 3800, avoid=None if 'gpt-oss-120b' in LAST['model'] else LAST['model'])
@@ -245,20 +273,22 @@ def generate(out_path):
     genre = random.choice(cfg['genres'])
     history = load(HISTORY, [])
     used = [h.get('title', '') for h in history][-30:]
-    recent = [h.get('format') for h in history][-8:]
-    offer = random.sample([f for f in load(FORMATS, []) if f.split(':')[0] not in recent], 5)
+    recent = [h['format'] for h in history if h.get('format')][-8:]
     gemini = cfg.get('image_mode') == 'gemini_paid'
+    brief = make_brief(genre, used, recent)
     story = ask(
-        'Write a Hindi short video script for Instagram Reels and YouTube Shorts on a fresh, specific topic from this area: %s.\n'
+        'Write a Hindi short video script for Instagram Reels and YouTube Shorts. Area: %s.\n'
         'Do not repeat or closely resemble these: %s.\n%s\n'
-        'FORMAT: pick the one of these that suits the topic best. It is a shape, not fixed wording; bend it if the topic needs.\n- %s\n'
-        'Length: about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
-        'Return JSON with: title, description (ending with a line of hashtags), mood (%s), format (the chosen name), '
+        'TOPIC BRIEF: %s\n'
+        'You decide the structure, opening, order, tone and ending. Let this subject shape them; no template.\n'
+        'Length: what the idea needs, about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
+        'Return JSON with: title, description (ending with a line of hashtags), mood (%s), format (a short name for your approach), '
         'hook (short opening line), %s, lines (narration lines of 5 to 12 words, Devanagari only), '
         'characters (object: id -> one English sentence, at most 250 characters, fixing the look of each recurring person, animal or '
         'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
-        % (genre, '; '.join(used) or 'none yet', rules(), '\n- '.join(offer), ' Use exactly 9 or 18 lines.' if gemini else '',
-           '/'.join(MOODS), VOICE_BRIEF),
+        % (genre, '; '.join(used) or 'none yet', rules(),
+           json.dumps(brief, ensure_ascii=False) if brief else 'none, choose a fresh specific topic yourself',
+           ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(MOODS), VOICE_BRIEF),
         check_story(gemini), 4500)
     story = review(story, gemini)
     total = len(story['lines'])

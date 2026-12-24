@@ -44,6 +44,19 @@ function use(id) {
 
 const dirOf = (id) => (id === active() ? SESS : path.join(PARK, String(id)));
 const hasLogin = (id) => fs.existsSync(path.join(dirOf(id), "cookies.json"));
+
+// A private COPY of an account's session for its own browser folder; checkin copies it back. The stored one is never removed first.
+function copyEntries(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const n of fs.readdirSync(from)) {
+    if (SHARED.has(n)) continue;
+    fs.rmSync(path.join(to, n), { recursive: true, force: true });
+    fs.cpSync(path.join(from, n), path.join(to, n), { recursive: true });
+  }
+}
+function checkout(id, to) { fs.rmSync(to, { recursive: true, force: true }); copyEntries(dirOf(id), to); }
+function checkin(id, from) { if (fs.existsSync(path.join(from, "cookies.json"))) copyEntries(from, dirOf(id)); }
+
 const ledger = () => Object.assign({ load: {}, runs: [] }, readJson(LEDGER, {}));
 
 function save(l) {
@@ -93,7 +106,7 @@ function splitBatch(idx, ids, load, lastSolo, opts) {
   return [{ id: order[0], idx: idx.slice(0, big) }, { id: order[1], idx: idx.slice(big) }];
 }
 
-module.exports = { SESS, COUNT, PAIRS, use, active, hasLogin, ledger, save, pickPair, batchSizes, splitBatch };
+module.exports = { SESS, COUNT, PAIRS, use, active, hasLogin, checkout, checkin, ledger, save, pickPair, batchSizes, splitBatch };
 
 if (require.main === module) {
   const [cmd, arg] = process.argv.slice(2);

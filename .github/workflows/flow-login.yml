@@ -5,6 +5,8 @@ name: Flow Cloud Login Refresh
 # Pick chromium for the old Chromium login.
 # Input 'account' (1-4, for rotation, flow-batch/accounts.js): 1 uses FLOW_GOOGLE_EMAIL / _PASSWORD / _TOTP_SECRET, 2-4 the same names with _2, _3, _4.
 # Phone IP: with secret TS_AUTHKEY + variable TS_EXIT_NODE set, the Camoufox login goes through the phone (flow-batch/phone_exit.sh).
+# Two ways to start it: 'Run workflow' by hand, or push a change to triggers/flow_login.json
+# ({"account": "1", "browser": "camoufox", "requested": "any new text"}).
 on:
   workflow_dispatch:
     inputs:
@@ -24,26 +26,57 @@ on:
           - "3"
           - "4"
         default: "1"
+  push:
+    branches: [main]
+    paths:
+      - triggers/flow_login.json
 # One cloud login at a time (it writes the cloud session cache).
 concurrency:
   group: flow-cloud-session
   cancel-in-progress: false
 jobs:
+  params:
+    name: Read login settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      account: ${{ steps.read.outputs.account }}
+      browser: ${{ steps.read.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        env:
+          IN_ACCOUNT: ${{ inputs.account }}
+          IN_BROWSER: ${{ inputs.browser }}
+        run: |
+          account="$IN_ACCOUNT"
+          browser="$IN_BROWSER"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            account=$(jq -r '.account // "1"' triggers/flow_login.json)
+            browser=$(jq -r '.browser // "camoufox"' triggers/flow_login.json)
+          fi
+          account="${account:-1}"
+          browser="${browser:-camoufox}"
+          case "$account" in 1|2|3|4) ;; *) echo "::error::account must be 1-4"; exit 1 ;; esac
+          case "$browser" in camoufox|chromium) ;; *) echo "::error::browser must be camoufox or chromium"; exit 1 ;; esac
+          echo "account=$account" >> "$GITHUB_OUTPUT"
+          echo "browser=$browser" >> "$GITHUB_OUTPUT"
   login:
     name: Flow Cloud login (GitHub VM)
+    needs: params
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check configuration
         env:
-          EMAIL: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', inputs.account)] }}
-          PASSWORD: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', inputs.account)] }}
-          TOTP: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', inputs.account)] }}
+          EMAIL: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', needs.params.outputs.account)] }}
+          PASSWORD: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', needs.params.outputs.account)] }}
+          TOTP: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', needs.params.outputs.account)] }}
         run: |
           miss=""
           [ -z "$EMAIL" ] && miss="$miss FLOW_GOOGLE_EMAIL"
           [ -z "$PASSWORD" ] && miss="$miss FLOW_GOOGLE_PASSWORD"
-          if [ -n "$miss" ]; then echo "::error::Missing repository secrets for account ${{ inputs.account }}:$miss"; exit 1; fi
+          if [ -n "$miss" ]; then echo "::error::Missing repository secrets for account ${{ needs.params.outputs.account }}:$miss"; exit 1; fi
           [ -z "$TOTP" ] && echo "::notice::No TOTP secret - if Google sends a phone prompt, keep your phone ready and tap Yes when this job runs"
           echo "Configuration present"
       - uses: actions/checkout@v4
@@ -58,12 +91,12 @@ jobs:
             ~/.cache/ms-playwright
             ~/.cache/camoufox
             flow-batch/node_modules
-          key: flow-cloud-login-deps-${{ runner.os }}-${{ inputs.browser || 'camoufox' }}-${{ hashFiles('flow-batch/package.json') }}
+          key: flow-cloud-login-deps-${{ runner.os }}-${{ needs.params.outputs.browser }}-${{ hashFiles('flow-batch/package.json') }}
       - name: Install dependencies
         working-directory: flow-batch
         run: |
           npm install --no-audit --no-fund
-          if [ "${{ inputs.browser || 'camoufox' }}" = "camoufox" ]; then
+          if [ "${{ needs.params.outputs.browser }}" = "camoufox" ]; then
             npm install --no-save --no-audit --no-fund camoufox-js
             bash camoufox_fetch.sh
           else
@@ -83,9 +116,9 @@ jobs:
             flow-session-
       - name: Select the Flow account
         working-directory: flow-batch
-        run: node accounts.js use ${{ inputs.account }}
+        run: node accounts.js use ${{ needs.params.outputs.account }}
       - name: Route the browser through my phone (Tailscale exit node)
-        if: (inputs.browser || 'camoufox') == 'camoufox'
+        if: needs.params.outputs.browser == 'camoufox'
         env:
           TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
           TS_EXIT_NODE: ${{ vars.TS_EXIT_NODE }}
@@ -93,11 +126,11 @@ jobs:
       - name: Log in and save session
         working-directory: flow-batch
         env:
-          FLOW_GOOGLE_EMAIL: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', inputs.account)] }}
-          FLOW_GOOGLE_PASSWORD: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', inputs.account)] }}
-          FLOW_GOOGLE_TOTP_SECRET: ${{ secrets[inputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', inputs.account)] }}
+          FLOW_GOOGLE_EMAIL: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_EMAIL' || format('FLOW_GOOGLE_EMAIL_{0}', needs.params.outputs.account)] }}
+          FLOW_GOOGLE_PASSWORD: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_PASSWORD' || format('FLOW_GOOGLE_PASSWORD_{0}', needs.params.outputs.account)] }}
+          FLOW_GOOGLE_TOTP_SECRET: ${{ secrets[needs.params.outputs.account == '1' && 'FLOW_GOOGLE_TOTP_SECRET' || format('FLOW_GOOGLE_TOTP_SECRET_{0}', needs.params.outputs.account)] }}
           LOGIN_WAIT_SEC: "270"
-          LOGIN_SCRIPT: ${{ (inputs.browser || 'camoufox') == 'camoufox' && 'login_flow_camoufox.js' || 'login_flow.js' }}
+          LOGIN_SCRIPT: ${{ needs.params.outputs.browser == 'camoufox' && 'login_flow_camoufox.js' || 'login_flow.js' }}
         run: xvfb-run -a --server-args="-screen 0 1440x900x24" node "$LOGIN_SCRIPT"
       - name: Switch back to account 1 and show all accounts
         working-directory: flow-batch

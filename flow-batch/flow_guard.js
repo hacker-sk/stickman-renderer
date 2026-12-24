@@ -64,3 +64,6 @@ if (!global.__flowGuard) {
 // 2026-12-17: loud, detailed problem reports for the Flow direct engine (Hindi shorts AND the long landscape video, every process that gets this
 // guard). Unusual activity, not signed in, prompt box, settings, scenes without image: see direct_error_log.js. Never stops a run.
 try { require("./direct_error_log"); } catch (e) { console.log("::warning::direct_error_log.js not loaded (" + String(e && e.message).slice(0, 120) + ") - the detailed problem reports are off, the run is not affected"); }
+
+// sign-out stop and the Shorts features for the long landscape video (long_guard.js)
+try { require("./long_guard"); } catch (e) { console.log("::warning::long_guard.js not loaded (" + String(e && e.message).slice(0, 120) + ")"); }

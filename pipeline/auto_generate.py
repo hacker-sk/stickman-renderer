@@ -17,9 +17,11 @@ import requests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 CONFIG = os.path.join(ROOT, 'jobs', 'auto_genres.json')
+RULES = os.path.join(ROOT, 'jobs', 'auto_script_rules.md')
+FORMATS = os.path.join(ROOT, 'jobs', 'auto_formats.json')
 HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
-CHUNK = 3   # scenes per image-prompt call: small requests fail less and fit small limits
+CHUNK = 4   # scenes per image-prompt call: small requests fail less and fit small limits
 DEAD = set()   # (key, model) pairs that are unusable for the rest of this run
 LAST = {'model': ''}   # model that gave the latest accepted answer
 NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash',
@@ -79,19 +81,19 @@ def ask(prompt, check, size, avoid=None):
         if (key, model) in DEAD or model == avoid:
             continue
         note = ''
-        for attempt in (1, 2):
+        for attempt in (1, 2, 3):   # 3rd try only for Groq's per-minute limit
             # reasoning models spend answer tokens on thinking, so NVIDIA gets double room; Groq is kept small for its per-minute limit
             body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if name.startswith('nvidia') else size,
                     'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
                                  {'role': 'user', 'content': prompt + note}]}
             if name.startswith('groq') and 'gpt-oss' in model:
-                body['reasoning_effort'] = 'low'
+                body['reasoning_effort'] = 'medium' if size >= 3500 else 'low'   # more thought for scripts
             try:
                 r, text = complete(url, key, body)
                 if r.status_code == 429:
                     errors.append(name + ' ' + model + ': rate limit')
                     wait = float(r.headers.get('retry-after') or 65)
-                    if name.startswith('nvidia') or wait > 90 or attempt == 2:
+                    if name.startswith('nvidia') or wait > 90 or attempt == 3:
                         break
                     time.sleep(wait + 2)
                     continue
@@ -99,7 +101,7 @@ def ask(prompt, check, size, avoid=None):
                     errors.append('%s %s: HTTP %s %s' % (name, model, r.status_code, r.text[:150]))
                     if r.status_code in (401, 402, 403, 404, 410):
                         DEAD.add((key, model))
-                    if r.status_code < 500:
+                    if r.status_code < 500 or attempt > 1:
                         break
                     if name.startswith('nvidia'):
                         break
@@ -121,6 +123,8 @@ def ask(prompt, check, size, avoid=None):
                 break
             except Exception as ex:  # noqa
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
+                if attempt > 1:
+                    break
                 note = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
                 time.sleep(3)
         print('[auto] moving on from', name, model, '|', errors[-1] if errors else '', flush=True)
@@ -147,6 +151,10 @@ def check_story(gemini):
             raise ValueError('lines must have 8 to 22 items, got %d' % len(lines))
         if any(c.isascii() and c.isalpha() for x in lines for c in x):
             raise ValueError('lines must be pure Devanagari')
+        if any(c.isascii() and c.isalpha() for c in str(d['hook'])):
+            raise ValueError('hook must be in Devanagari')
+        if len(str(d['voice_style'])) < 200:
+            raise ValueError('voice_style is too short, describe the delivery in detail')
         if not isinstance(d.get('characters'), dict):
             raise ValueError('characters must be an object')
         d['lines'] = lines
@@ -175,6 +183,24 @@ def check_shots(count, looks, style):
     return check
 
 
+PICTURE_RULES = (
+    'PICTURE RULES: In "means" first write, in one English sentence, what is physically true in this line. Then describe only real, '
+    'visible things that show it. The image model is literal, so never write a metaphor or a term that names another object: a '
+    '"freshwater lens" is a pale layer of river water floating on dark blue salt water, not a glass lens. Show hidden things '
+    '(under sea, inside the body or earth) as a side cut-away view. One clear main subject. Fit the place and era; everyday scenes '
+    'look Indian. Vary camera distance and angle. who = list of visible character ids. Plain English, positive words only, no text, '
+    'letters, labels or signs, each field under 220 characters, each shot complete on its own.')
+
+
+def check_shots_raw(count):
+    def check(d):
+        shots = d.get('shots') or []
+        if len(shots) != count or not all(isinstance(s, dict) and s.get('action') and s.get('setting') for s in shots):
+            raise ValueError('shots must have exactly %d items, each with action and setting' % count)
+        return shots
+    return check
+
+
 def show_models():
     """Log what NVIDIA lists, so a failed run shows which model names exist. Never fails the run."""
     try:
@@ -185,19 +211,29 @@ def show_models():
         print('[auto] could not list NVIDIA models:', str(ex)[:100], flush=True)
 
 
+def rules():
+    with open(RULES, encoding='utf-8') as fh:
+        return fh.read()
+
+
+VOICE_BRIEF = ('voice_style (English, 50 to 80 words, written for this exact script: the feeling of the opening, how the emotion builds and '
+               'turns, where to slow down or pause, which moments get weight, wonder or tension, and how the last line lands; a warm, '
+               'deep storyteller of a real science channel, never an advert or news reader)')
+
+
 def review(story, gemini):
     """An editor pass improves the draft. gpt-oss-120b may review its own draft; other models are reviewed by a different one."""
-    draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'hook', 'voice_style', 'lines', 'characters')}
+    draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'format', 'hook', 'voice_style', 'lines', 'characters')}
     try:
-        return ask(
-            'You are a tough editor of short Hindi videos. Here is a draft:\n%s\n'
-            'Judge it as a viewer who can swipe away at any moment: is the opening impossible to skip, does every line earn its place, '
-            'does it sound like natural spoken Hindi, is the ending worth the wait, and is every fact well established? '
-            'Rewrite whatever is weak. Keep the idea and the form that the writer chose: do not push it into a template or a standard '
-            'structure. If it is already strong, change little.\n'
-            'Return JSON with the same keys. lines stay Devanagari only, no Latin letters or digits, %s.'
-            % (json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
-            check_story(gemini), 4000, avoid=None if 'gpt-oss-120b' in LAST['model'] else LAST['model'])
+        better = ask(
+            'You are a strict editor of a Hindi science and entertainment channel.\n%s\nDraft:\n%s\n'
+            'Check it line by line against the rules. Rewrite every line that is weak, bookish, disconnected, repeated or unsure, and make '
+            'the voice_style specific to this script (50 to 80 English words). Keep the idea; keep what is already strong.\n'
+            'Return JSON with the same keys. lines and hook in Devanagari only, %s.'
+            % (rules(), json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
+            check_story(gemini), 3800, avoid=None if 'gpt-oss-120b' in LAST['model'] else LAST['model'])
+        better['format'] = better.get('format') or story.get('format')
+        return better
     except SystemExit as ex:
         print('[auto] review skipped, keeping the draft |', str(ex)[:200], flush=True)
         return story
@@ -207,41 +243,48 @@ def generate(out_path):
     cfg = load(CONFIG, {})
     show_models()
     genre = random.choice(cfg['genres'])
-    used = [h.get('title', '') for h in load(HISTORY, [])][-30:]
+    history = load(HISTORY, [])
+    used = [h.get('title', '') for h in history][-30:]
+    recent = [h.get('format') for h in history][-8:]
+    offer = random.sample([f for f in load(FORMATS, []) if f.split(':')[0] not in recent], 5)
     gemini = cfg.get('image_mode') == 'gemini_paid'
     story = ask(
         'Write a Hindi short video script for Instagram Reels and YouTube Shorts on a fresh, specific topic from this area: %s.\n'
-        'Do not repeat or closely resemble these: %s.\n'
-        'There is NO fixed format, structure or type of script. Let this particular topic decide its own form, voice, point of view, '
-        'order and ending; it may or may not be a story, and you may invent a form nobody has used. The only goal is that a viewer '
-        'cannot stop watching and feels the time was well spent. Before writing, think of at least three very different ways to '
-        'open and tell it, then use the strongest. Use only well established, true facts; leave out anything you are unsure of.\n'
-        'Choose the length the idea needs: about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
-        'Return JSON with: title, description (ending with a line of hashtags), mood (%s), hook (short Hindi opening line), '
-        'voice_style (2 to 3 English lines on how the narrator should sound for this script), '
-        'lines (short Hindi narration lines of 5 to 12 words, Devanagari only, no Latin letters or digits), '
+        'Do not repeat or closely resemble these: %s.\n%s\n'
+        'FORMAT: pick the one of these that suits the topic best. It is a shape, not fixed wording; bend it if the topic needs.\n- %s\n'
+        'Length: about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
+        'Return JSON with: title, description (ending with a line of hashtags), mood (%s), format (the chosen name), '
+        'hook (short opening line), %s, lines (narration lines of 5 to 12 words, Devanagari only), '
         'characters (object: id -> one English sentence, at most 250 characters, fixing the look of each recurring person, animal or '
         'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
-        % (genre, '; '.join(used) or 'none yet', ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(MOODS)),
-        check_story(gemini), 4000)
+        % (genre, '; '.join(used) or 'none yet', rules(), '\n- '.join(offer), ' Use exactly 9 or 18 lines.' if gemini else '',
+           '/'.join(MOODS), VOICE_BRIEF),
+        check_story(gemini), 4500)
     story = review(story, gemini)
     total = len(story['lines'])
     looks = story['characters']
     images = []
     for start in range(0, total, CHUNK):
         part = story['lines'][start:start + CHUNK]
-        images += ask(
-            'Story: %s\nCharacters: %s\nPlan one square picture for each of these %d narration lines, showing exactly what the line says, '
-            'in settings that truly fit the line (space, wild nature, the past); everyday scenes look Indian. Direct each shot like a '
-            'film director: pick the camera distance and angle that serve that moment, and do not repeat the same view in a row:\n%s\n'
-            'Return JSON {"shots": [...]} in the same order. Each shot: who (list of character ids visible), '
-            'framing, action (poses, hands, faces), setting (foreground, background, objects, colors), light, mood. Plain English, '
-            'positive words only, no text or signs in the picture, each field under 250 characters, each shot complete on its own.'
-            % (' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part),
-               '\n'.join('%d. %s' % (i + 1, x) for i, x in enumerate(part))),
-            check_shots(len(part), looks, cfg['art_style']), 2500)
+        numbered = '\n'.join('%d. %s' % (i + 1, x) for i, x in enumerate(part))
+        draft = ask(
+            'Topic: %s\nFull script: %s\nCharacters: %s\nPlan one square picture for each of these %d narration lines:\n%s\n'
+            '%s\nReturn JSON {"shots": [...]} in the same order. Each shot: means, who, framing, action, setting, light, mood.'
+            % (story['title'], ' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part), numbered, PICTURE_RULES),
+            check_shots_raw(len(part)), 2500)
+        try:
+            images += ask(
+                'You check picture plans for an image model that draws every word literally.\nTopic: %s\nNarration lines:\n%s\n'
+                'Plans:\n%s\n%s\nFor each shot, ask: would a viewer with the sound off understand this line? Does any word name a '
+                'thing that is only a comparison? Rewrite the wrong ones, keep the right ones.\n'
+                'Return JSON {"shots": [...]} with the same %d shots and keys.'
+                % (story['title'], numbered, json.dumps(draft, ensure_ascii=False), PICTURE_RULES, len(part)),
+                check_shots(len(part), looks, cfg['art_style']), 2500)
+        except SystemExit as ex:
+            print('[auto] picture check skipped |', str(ex)[:200], flush=True)
+            images += check_shots(len(part), looks, cfg['art_style'])({'shots': draft})
     mood = str(story.get('mood') or '').lower()
-    pkg = {'title': story['title'], 'description': story['description'], 'hook': story['hook'],
+    pkg = {'format': str(story.get('format') or '').split(':')[0], 'title': story['title'], 'description': story['description'], 'hook': story['hook'],
            'mood': mood if mood in MOODS else 'emotional', 'voice_style': story['voice_style'],
            'art_style': 'auto reel', 'bgm': False, 'image_mode': cfg.get('image_mode') or 'cloudflare',
            'scenes': [{'narration': n, 'image': i} for n, i in zip(story['lines'], images)]}
@@ -257,7 +300,8 @@ def generate(out_path):
 
 def record(path):
     hist = load(HISTORY, [])
-    hist.append({'title': load(path, {}).get('title', ''), 'at': time.strftime('%Y-%m-%d')})
+    pkg = load(path, {})
+    hist.append({'title': pkg.get('title', ''), 'format': pkg.get('format', ''), 'at': time.strftime('%Y-%m-%d')})
     with open(HISTORY, 'w', encoding='utf-8') as fh:
         json.dump(hist[-200:], fh, ensure_ascii=False, indent=1)
 

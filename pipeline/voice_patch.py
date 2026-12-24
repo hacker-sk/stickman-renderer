@@ -13,6 +13,8 @@ or saved timing that does not fit), it tries FORCED alignment of the known scrip
 WhisperX transcription timing. Prepare already does forced alignment first by itself, so it does not use this patch.
 """
 
+import os
+
 NAME = 'Deep warm Hindi baritone narrator v4'     # the old designed voice, unused now
 VOICE_NAME = 'Puck'                                 # Gemini prebuilt voice (the user's permanent choice)
 DESC = ('A charismatic, mid-20s Indian male narrator speaking natural, conversational Hindi with a modern urban Indian accent. '
@@ -26,6 +28,8 @@ STYLE = ('Adapt emotional delivery naturally to match the script\u2014inspiring 
          'Maintain a steady pace through continuous, unpunctuated Devanagari, using only brief micro-pauses between complete thoughts. '
          'Emphasize key feelings and words through vocal projection and pitch shifts without slowing down.')
 
+# Another channel (Auto Reels) can bring its own narrator description; unset everywhere else, so the voice above stays.
+DESC = os.environ.get('VOICE_DESC') or DESC
 
 def style_for(script_style=''):
     """Voice description + the delivery style written for this script (or the default style)."""

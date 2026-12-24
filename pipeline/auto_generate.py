@@ -56,7 +56,8 @@ def providers():
     if e('GROQ_API_KEY'):
         url = 'https://api.groq.com/openai/v1/chat/completions'
         out.append(('groq', url, e('GROQ_API_KEY'), e('GROQ_MODEL') or 'openai/gpt-oss-120b'))
-        out.append(('groq-small', url, e('GROQ_API_KEY'), e('GROQ_MODEL_2') or 'openai/gpt-oss-20b'))
+        if e('GROQ_MODEL_2'):
+            out.append(('groq-2', url, e('GROQ_API_KEY'), e('GROQ_MODEL_2')))
     keys = [e(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if e(n)]
     models = (e('NVIDIA_TEXT_MODEL') or ','.join(NVIDIA_MODELS)).split(',')
     for model in models:
@@ -185,7 +186,7 @@ def show_models():
 
 
 def review(story, gemini):
-    """A second model criticises the draft and improves it. The draft is kept if no model can."""
+    """An editor pass improves the draft. gpt-oss-120b may review its own draft; other models are reviewed by a different one."""
     draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'hook', 'voice_style', 'lines', 'characters')}
     try:
         return ask(
@@ -196,7 +197,7 @@ def review(story, gemini):
             'structure. If it is already strong, change little.\n'
             'Return JSON with the same keys. lines stay Devanagari only, no Latin letters or digits, %s.'
             % (json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
-            check_story(gemini), 4000, avoid=LAST['model'])
+            check_story(gemini), 4000, avoid=None if 'gpt-oss-120b' in LAST['model'] else LAST['model'])
     except SystemExit as ex:
         print('[auto] review skipped, keeping the draft |', str(ex)[:200], flush=True)
         return story

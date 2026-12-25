@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Entry point of the code reels workflow: code_reel.py plus the quality contract, tolerant reading of model answers and
-Nemotron first on NVIDIA. The other workflows are not touched.
+a director pipeline for 2D (storyboard, code, visual review), strongest NVIDIA models first. The other workflows are not touched.
 
   python pipeline/code_reel_run.py --out DIR
 """
 import json
 import os
+import random
 import re
 import sys
+import time
 
 FENCE = re.compile(r'```[a-zA-Z]*[ \t]*\n(.*?)```', re.S)
 
@@ -55,11 +57,172 @@ def tidy(text):
     return json.dumps(best, ensure_ascii=False)
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+KITDIR = os.path.join(os.path.dirname(HERE), 'jobs', 'code_reel')
+# strongest first; matched by substring against auto_generate.NVIDIA_MODELS
+STRONG = ('ultra', 'kimi', 'minimax', 'glm', 'super')
+VISION = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
+BUDGET = 75 * 60   # after this many seconds the visual review is skipped, so the job ends inside its timeout
+
+TOON_API = """
+const T=H.T gives the animation toolkit. USE IT instead of building everything from rectangles:
+T.seg(p,a,b) 0..1 progress of one beat between p=a and p=b; T.ease(k) smooth; T.back(k) overshoot pop
+T.at(x,y,scale,rot,()=>{...}) draw a group moved/scaled/rotated; T.cam(zoom,focusX,focusY,shake) camera, call right after the background
+T.guy(x,feetY,scale,{pose,pose2,k,face,color,flip}) jointed character; pose: stand walk run point think cheer shock sit carry
+  (pose turns into pose2 as k goes 0..1); face: happy sad wow angry
+T.draw([[x,y],...],k,color,width) line that draws itself; T.arrow(x1,y1,x2,y2,k,color,width); T.burst(x,y,k,color,count,radius)
+T.particles('bubbles'|'sparks'|'rain'|'dust',count,color); T.waves(y,color,amp); T.hills(y,color,amp,shift)
+T.mesh(x,y,radius1,radius2,direction,angle,color1,color2) two meshing gears; T.label(text,x,y,k,color,background) popping tag
+T.wipe(p,color) circle transition, call last"""
+
+CRAFT = """You are an animation director making a 2D explainer film. Every scene is a small story, never a static object:
+beat 1 sets up the place, beat 2 is a visible cause, beat 3 is its effect or surprise. Show mechanisms working (cutaway, before
+and after, journey of one object, comparison of size or time), with a character reacting where it helps. Depth: background,
+middle, large foreground focus. The camera moves with purpose. Draw real recognisable things from many parts, never a plain
+circle or box standing in for an object."""
+
+
+def text_field(name, low):
+    def check(d):
+        if not d.get(name) or len(json.dumps(d.get(name), ensure_ascii=False)) < low:
+            raise ValueError('%s is missing or far too short; be specific and detailed' % name)
+        return d[name]
+    return check
+
+
+def check_board(count):
+    def check(d):
+        shots = d.get('shots')
+        if not isinstance(shots, list) or len(shots) != count:
+            raise ValueError('shots must have exactly %d items' % count)
+        for s in shots:
+            if not isinstance(s, dict) or not isinstance(s.get('beats'), list) or len(s['beats']) < 3:
+                raise ValueError('every shot needs idea, shot, camera and at least 3 beats')
+        return shots
+    return check
+
+
+def review_picture(ag, sheet, line, shot):
+    """A vision model looks at 3 rendered moments and says what is wrong. None if no answer."""
+    prompt = ('Three moments (start, middle, end) of one animated scene, left to right. Narration: %s\nIntended: %s\n'
+              'Judge as a strict animation director. Captions are added later, ignore their absence. Check: can a viewer '
+              'understand the idea without sound, are objects recognisable, overlaps or things off screen, empty space, clear change '
+              'between moments. Return JSON {"score": 1-10, "fixes": [up to 5 concrete drawing changes]}.'
+              % (line, json.dumps(shot, ensure_ascii=False)))
+    for key in [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3')]:
+        if not key:
+            continue
+        try:
+            r, text = ag.complete('https://integrate.api.nvidia.com/v1/chat/completions', key, {
+                'model': VISION, 'max_tokens': 4000, 'temperature': 0.2,
+                'messages': [{'role': 'user', 'content': [{'type': 'text', 'text': prompt},
+                                                         {'type': 'image_url', 'image_url': {'url': sheet}}]}]})
+            if r.status_code < 400:
+                d = json.loads(text)
+                return float(d['score']), [str(f) for f in d.get('fixes') or []][:5]
+            print('[code_reel] reviewer HTTP', r.status_code, flush=True)
+        except Exception as ex:  # noqa
+            print('[code_reel] reviewer failed |', str(ex)[:150], flush=True)
+    return None
+
+
+def direct_2d(ag, cr, out):
+    """script -> visual bible -> storyboard -> per scene: code, run test, look at the picture, improve."""
+    start = time.time()
+    style = 'cartoon-2d'
+    genre = random.choice(ag.load(ag.CONFIG, {})['genres'])
+    history = ag.load(ag.HISTORY, [])
+    used = [h.get('title', '') for h in history][-30:]
+    brief = ag.make_brief(genre, used, [h['format'] for h in history if h.get('format')][-8:])
+    story = ag.ask(
+        'Write a Hindi short video script for Reels. Area: %s.\nDo not repeat: %s.\n%s\n%s\nTOPIC BRIEF: %s\n'
+        'Build a chain of cause and effect: a puzzle, how it really works step by step, a twist, a payoff. Every line must be '
+        'something that can be SHOWN. Return JSON with: title, description (ending with hashtags), mood, format, hook, %s, '
+        'lines (9 to 12 lines of 6 to 14 words, Hindi in Devanagari, English words in Latin letters), characters (object).'
+        % (genre, '; '.join(used) or 'none yet', ag.rules(), ag.examples(),
+           json.dumps(brief, ensure_ascii=False), ag.VOICE_BRIEF), ag.check_story(False), 6000)
+    story = ag.review(story, False)
+    lines = story['lines']
+    numbered = '\n'.join('%d. %s' % (i + 1, v) for i, v in enumerate(lines))
+    bible = ag.ask(
+        '%s\nTopic: %s\nNarration:\n%s\nWrite the visual bible: one visual thread that evolves through the film, the recurring '
+        'characters and objects (exact shapes and colors), palette of 6 hex colors. Return JSON {"bible": {...}}.'
+        % (CRAFT, story['title'], numbered), text_field('bible', 200), 4000)
+    bible = json.dumps(bible, ensure_ascii=False)[:2500]
+    board = ag.ask(
+        '%s\nBible: %s\nNarration:\n%s\nStoryboard every line. Screen is 1080 wide, use y 240..1390. For each give: idea (what '
+        'the viewer must understand), shot (layout with positions and sizes), camera, beats (at least 3 of {"from":0..1,'
+        '"to":0..1,"what":...}), link (how it connects to the previous shot). Neighbouring shots must differ in layout and scale.\n'
+        'Return JSON {"shots": [...]} with exactly %d items.' % (CRAFT, bible, numbered, len(lines)), check_board(len(lines)), 8000)
+    with open(os.path.join(KITDIR, 'example_2d.js'), encoding='utf-8') as fh:
+        example = fh.read()
+    api = cr.API_2D + TOON_API
+    browser = cr.Browser('2d', style)
+    try:
+        kit = ag.ask(
+            'You write JavaScript for an animated reel.\n%s\nBible: %s\nStoryboard: %s\nWrite only the body of function(x,H) that '
+            'returns an object of detailed drawing functions (x,y,scale,...) for the recurring characters and objects, each made '
+            'of many shapes with outline and shading. Return JSON {"code": "..."}. No while loops, no Math.random, no comments.'
+            % (api, bible, json.dumps(board, ensure_ascii=False)[:5000]), cr.check_code(browser), 8000)
+    except SystemExit as ex:
+        print('[code_reel] no shared kit |', str(ex)[:200], flush=True)
+        kit = 'return {}'
+    scenes, failed = [], 0
+    for i, line in enumerate(lines):
+        task = (
+            'You write JavaScript for scene %d of %d.\n%s\nBible: %s\nShared kit K (source): %s\nNarration: %s\nStoryboard: %s\n'
+            'EXAMPLE of the wanted craft (different topic, do not copy its objects):\n%s\n'
+            'First work out the layout with coordinates and the timing of every beat, then write the code. Drive every beat with '
+            'T.seg(p,from,to). 60 to 120 lines is normal.\nReturn JSON {"code": "..."}: only the body of function(x,H,t,p,K). '
+            'No while loops, no Math.random, no comments.'
+            % (i + 1, len(lines), api, bible, kit[:6000], line, json.dumps(board[i], ensure_ascii=False), example))
+        try:
+            code = ag.ask(task, cr.check_code(browser, kit), 8000)
+        except SystemExit as ex:
+            print('[code_reel] scene %d failed |' % (i + 1), str(ex)[:200], flush=True)
+            failed += 1
+            scenes.append(None)
+            continue
+        if time.time() - start < BUDGET:
+            try:
+                sheet = browser.page.evaluate('([k,c]) => window.__sheet(k,c)', [kit, code])
+                verdict = review_picture(ag, sheet, line, board[i])
+                if verdict:
+                    print('[code_reel] scene %d score %s | %s' % (i + 1, verdict[0], '; '.join(verdict[1])[:300]), flush=True)
+                if verdict and verdict[0] < 8 and verdict[1]:
+                    better = ag.ask(task + '\n\nYOUR CURRENT CODE:\n' + code + '\n\nA director saw the rendered frames. Apply '
+                                    'these fixes, keep what works:\n- ' + '\n- '.join(verdict[1]), cr.check_code(browser, kit), 8000)
+                    again = review_picture(ag, browser.page.evaluate('([k,c]) => window.__sheet(k,c)', [kit, better]), line, board[i])
+                    if not again or again[0] >= verdict[0]:
+                        code = better
+            except (SystemExit, Exception) as ex:  # noqa
+                print('[code_reel] scene %d kept without review |' % (i + 1), str(ex)[:200], flush=True)
+        scenes.append(code)
+    if failed * 4 > len(scenes):
+        raise SystemExit('Too many scenes failed (%d of %d)' % (failed, len(scenes)))
+    good = next(s for s in scenes if s)
+    for i, s in enumerate(scenes):
+        good = s or good
+        scenes[i] = good
+    os.makedirs(out, exist_ok=True)
+    data = {'mode': '2d', 'style': style, 'hook': story['hook'], 'lines': lines, 'kit': kit, 'scenes': scenes}
+    files = {'index.html': cr.build(data),
+             'video.json': json.dumps({'width': 1080, 'height': 1920, 'fps': 30, 'duration': 60, 'tts': {'language': 'hi-IN'}}),
+             'post.json': json.dumps({'title': story['title'], 'description': story['description']}, ensure_ascii=False),
+             'package.json': json.dumps({'name': 'video', 'private': True, 'dependencies': {}}),
+             'story.json': json.dumps({'title': story['title'], 'format': str(story.get('format') or '').split(':')[0]},
+                                      ensure_ascii=False)}
+    for name, text in files.items():
+        with open(os.path.join(out, name), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+    print('[code_reel] ready: cartoon-2d |', genre, '|', story['title'])
+
+
 def main():
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, HERE)
     import auto_generate as ag
     import code_reel
-    original, ask = ag.complete, ag.ask
+    original, ask, order, build = ag.complete, ag.ask, ag.providers, code_reel.build
 
     def complete(url, key, body):
         r, text = original(url, key, body)
@@ -67,18 +230,34 @@ def main():
 
     def better_ask(prompt, check, size, avoid=None):
         if prompt.startswith('Plan the visuals'):
-            prompt, size = prompt + BRAINSTORM, 5000
-        elif prompt.startswith('You write JavaScript'):
+            prompt, size = prompt + BRAINSTORM, 6000
+        elif prompt.startswith('You write JavaScript') and 'function(THREE' in prompt:
             prompt = prompt.replace('return {scene, camera, update(t,p){...}}', 'return {subject, background, update(t,p){...}}')
-            size = 5500
+            size = 8000
         return ask(prompt, check, size, avoid)
 
-    ag.complete, ag.ask = complete, better_ask
+    def strongest_first():
+        """NVIDIA's large reasoning models (with room to think), then OpenRouter; Groq's small per-minute limit goes last."""
+        def rank(p):
+            if not p[0].startswith('nvidia'):
+                return (2 if p[0].startswith('groq') else 1, 0)
+            return (0, next((n for n, m in enumerate(STRONG) if m in p[3]), len(STRONG)))
+        return sorted(order(), key=rank)
+
+    def build_with_toon(data):
+        with open(os.path.join(KITDIR, 'toon.js'), encoding='utf-8') as fh:
+            toon = fh.read()
+        return build(data).replace('const makeKit=', toon + 'const makeKit=', 1)
+
+    ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, strongest_first, build_with_toon
+    ag.TOTAL_LIMIT = 420
     code_reel.API_3D = API_3D
     code_reel.API_2D += QUALITY_2D
-    # Nemotron models first on NVIDIA, the others stay as fallbacks (the NVIDIA_TEXT_MODEL variable still overrides this)
-    ag.NVIDIA_MODELS = tuple(sorted(ag.NVIDIA_MODELS, key=lambda m: 'nemotron' not in m))
-    code_reel.generate(sys.argv[sys.argv.index('--out') + 1])
+    out = sys.argv[sys.argv.index('--out') + 1]
+    if os.environ.get('STYLE', '').strip() in ('', 'auto', 'cartoon-2d'):
+        direct_2d(ag, code_reel, out)
+    else:
+        code_reel.generate(out)
 
 
 if __name__ == '__main__':

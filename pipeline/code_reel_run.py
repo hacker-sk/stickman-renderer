@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Entry point of the code reels workflow: code_reel.py plus the quality contract, tolerant reading of model answers and
-a director pipeline for 2D (storyboard, code, visual review), strongest NVIDIA models first. The other workflows are not touched.
+a director pipeline for 2D (storyboard, code, visual review). Groq first, then NVIDIA (Nemotron 120B first). The other workflows are not touched.
 
   python pipeline/code_reel_run.py --out DIR
 """
@@ -59,8 +59,8 @@ def tidy(text):
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KITDIR = os.path.join(os.path.dirname(HERE), 'jobs', 'code_reel')
-# strongest first; matched by substring against auto_generate.NVIDIA_MODELS
-STRONG = ('ultra', 'kimi', 'minimax', 'glm', 'super')
+# NVIDIA order; matched by substring against auto_generate.NVIDIA_MODELS
+NVIDIA_ORDER = ('nemotron-3.5-super', 'ultra', 'kimi', 'minimax', 'glm')
 VISION = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
 BUDGET = 75 * 60   # after this many seconds the visual review is skipped, so the job ends inside its timeout
 
@@ -148,7 +148,7 @@ def direct_2d(ag, cr, out):
         '%s\nTopic: %s\nNarration:\n%s\nWrite the visual bible: one visual thread that evolves through the film, the recurring '
         'characters and objects (exact shapes and colors), palette of 6 hex colors. Return JSON {"bible": {...}}.'
         % (CRAFT, story['title'], numbered), text_field('bible', 200), 4000)
-    bible = json.dumps(bible, ensure_ascii=False)[:2500]
+    bible = json.dumps(bible, ensure_ascii=False)[:1200]   # prompts stay small: Groq allows 8000 tokens a minute
     board = ag.ask(
         '%s\nBible: %s\nNarration:\n%s\nStoryboard every line. Screen is 1080 wide, use y 240..1390. For each give: idea (what '
         'the viewer must understand), shot (layout with positions and sizes), camera, beats (at least 3 of {"from":0..1,'
@@ -163,19 +163,23 @@ def direct_2d(ag, cr, out):
             'You write JavaScript for an animated reel.\n%s\nBible: %s\nStoryboard: %s\nWrite only the body of function(x,H) that '
             'returns an object of detailed drawing functions (x,y,scale,...) for the recurring characters and objects, each made '
             'of many shapes with outline and shading. Return JSON {"code": "..."}. No while loops, no Math.random, no comments.'
-            % (api, bible, json.dumps(board, ensure_ascii=False)[:5000]), cr.check_code(browser), 8000)
+            % (api, bible, json.dumps(board, ensure_ascii=False)[:2500]), cr.check_code(browser), 8000)
     except SystemExit as ex:
         print('[code_reel] no shared kit |', str(ex)[:200], flush=True)
         kit = 'return {}'
+    # scenes get only the names and arguments of the shared helpers, not their long source
+    helpers = browser.page.evaluate(
+        "c => Object.entries(new Function('x','H',c)(document.getElementById('c').getContext('2d'),{}) || {})"
+        ".map(([n,f]) => 'K.' + n + String(f).split(/=>|\\{/)[0].replace(/^[^(]*/, '')).join('; ')", kit)
     scenes, failed = [], 0
     for i, line in enumerate(lines):
         task = (
-            'You write JavaScript for scene %d of %d.\n%s\nBible: %s\nShared kit K (source): %s\nNarration: %s\nStoryboard: %s\n'
+            'You write JavaScript for scene %d of %d.\n%s\nBible: %s\nShared helpers: %s\nNarration: %s\nStoryboard: %s\n'
             'EXAMPLE of the wanted craft (different topic, do not copy its objects):\n%s\n'
             'First work out the layout with coordinates and the timing of every beat, then write the code. Drive every beat with '
-            'T.seg(p,from,to). 60 to 120 lines is normal.\nReturn JSON {"code": "..."}: only the body of function(x,H,t,p,K). '
+            'T.seg(p,from,to). About 50 to 70 compact lines.\nReturn JSON {"code": "..."}: only the body of function(x,H,t,p,K). '
             'No while loops, no Math.random, no comments.'
-            % (i + 1, len(lines), api, bible, kit[:6000], line, json.dumps(board[i], ensure_ascii=False), example))
+            % (i + 1, len(lines), api, bible, helpers[:700], line, json.dumps(board[i], ensure_ascii=False)[:1200], example))
         try:
             code = ag.ask(task, cr.check_code(browser, kit), 8000)
         except SystemExit as ex:
@@ -236,12 +240,14 @@ def main():
             size = 8000
         return ask(prompt, check, size, avoid)
 
-    def strongest_first():
-        """NVIDIA's large reasoning models (with room to think), then OpenRouter; Groq's small per-minute limit goes last."""
+    def groq_then_nvidia():
+        """Groq first, then NVIDIA with Nemotron 120B ahead of the others, OpenRouter last."""
         def rank(p):
-            if not p[0].startswith('nvidia'):
-                return (2 if p[0].startswith('groq') else 1, 0)
-            return (0, next((n for n, m in enumerate(STRONG) if m in p[3]), len(STRONG)))
+            if p[0].startswith('groq'):
+                return (0, 0)
+            if p[0].startswith('nvidia'):
+                return (1, next((n for n, m in enumerate(NVIDIA_ORDER) if m in p[3]), len(NVIDIA_ORDER)))
+            return (2, 0)
         return sorted(order(), key=rank)
 
     def build_with_toon(data):
@@ -249,7 +255,7 @@ def main():
             toon = fh.read()
         return build(data).replace('const makeKit=', toon + 'const makeKit=', 1)
 
-    ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, strongest_first, build_with_toon
+    ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, groq_then_nvidia, build_with_toon
     ag.TOTAL_LIMIT = 420
     code_reel.API_3D = API_3D
     code_reel.API_2D += QUALITY_2D

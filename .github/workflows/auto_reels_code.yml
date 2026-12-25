@@ -1,16 +1,17 @@
 name: Auto Reels with Code Video Shorts
 
-# Free models write the script and the drawing code (pipeline/code_reel.py); the public repo hacker-sk/code-video-shorts
-# voices, renders and publishes it. Posts to the AUTO_BUFFER_* accounts. No schedule: run it by hand.
+# Free models write the whole reel package (pipeline/code_reel.py), which is pushed to hacker-sk/code-video-shorts.
+# Its Make Reel workflow voices, renders, and uploads it. Needs the secret CVS_TOKEN: a fine-grained GitHub token for
+# code-video-shorts with "Contents: read and write". No schedule: run it by hand.
 
 on:
   push:
     paths:
-      - "jobs/auto_code_run.json"   # test run: makes one reel, never posts
+      - "jobs/auto_code_run.json"   # test run: renders one reel there, never posts
   workflow_dispatch:
     inputs:
       post:
-        description: "Post to the other accounts (off = only make the video)"
+        description: "Upload the video (off = code-video-shorts only renders it)"
         type: boolean
         default: false
 
@@ -24,29 +25,33 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
-      REEL: ${{ github.workspace }}/cvs/reels/auto-code
+      POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
     steps:
       - uses: actions/checkout@v4
+
+      # first, so that a missing or wrong token fails before any model is called
       - uses: actions/checkout@v4
         with:
           repository: hacker-sk/code-video-shorts
+          token: ${{ secrets.CVS_TOKEN }}
           path: cvs
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install ffmpeg and browsers
+      - name: Install the test browser and Three.js
         run: |
-          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
           sudo apt-get install -y fonts-noto-core || true
           pip install requests playwright
           python -m playwright install --with-deps chromium
+          npm i --no-save three@0.160.0
 
-      - name: Write the script and drawing code (free text models)
+      - name: Write the reel package (free text models)
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -57,49 +62,38 @@ jobs:
           GROQ_MODEL_2: ${{ vars.GROQ_MODEL_2 }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
           NVIDIA_TEXT_MODEL: ${{ vars.NVIDIA_TEXT_MODEL }}
-        run: python pipeline/code_reel.py --out "$REEL"
+        run: python pipeline/code_reel.py --out /tmp/reel
 
-      - name: Voice and render (code-video-shorts scripts)
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
-          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
-          GEMINI_VOICE: Iapetus
-        run: |
-          set -e
-          cd "$REEL"
-          export GEMINI_TTS_STYLE="$(python -c 'import json;print(json.load(open("story.json"))["voice_style"])')"
-          echo '{"name":"video","private":true}' > package.json
-          npm i playwright
-          npx playwright install chromium
-          node ../../skills/code-video/scripts/tts.mjs index.html voice.wav timing.json
-          node ../../skills/code-video/scripts/render.mjs index.html video.mp4 --audio voice.wav
-
-      - name: Keep the video
+      - name: Keep the package
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: auto-code-reel
-          path: |
-            cvs/reels/auto-code/video.mp4
-            cvs/reels/auto-code/index.html
+          name: code-reel-package
+          path: /tmp/reel
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Publish
-        if: github.event_name == 'workflow_dispatch' && inputs.post
-        env:
-          BUFFER_API_KEY: ${{ secrets.AUTO_BUFFER_TOKEN }}
-          BUFFER_CHANNEL_ID: ${{ vars.AUTO_BUFFER_YOUTUBE_CHANNEL_ID }}
-          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.AUTO_BUFFER_INSTAGRAM_CHANNEL_ID }}
-        run: node cvs/skills/code-video/scripts/publish.mjs auto-code "$REEL/video.mp4"
+      - name: Send the package to code-video-shorts (starts Make Reel)
+        run: |
+          set -e
+          NAME="auto-code-${{ github.run_number }}-${{ github.run_attempt }}"
+          DIR="cvs/reels/$NAME"
+          mkdir -p "$DIR"
+          cp /tmp/reel/index.html /tmp/reel/video.json /tmp/reel/post.json /tmp/reel/package.json "$DIR/"
+          if [ "$POST" != "true" ]; then echo "test run, do not upload" > "$DIR/nopost"; fi
+          cd cvs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "reels/$NAME"
+          git commit -m "Auto code reel $NAME"
+          git pull --rebase
+          git push
+          echo "Sent $NAME. Follow it in code-video-shorts > Actions > Make Reel." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remember the topic
-        if: success() && github.event_name == 'workflow_dispatch' && inputs.post
+        if: success() && env.POST == 'true'
         run: |
-          python pipeline/code_reel.py --record "$REEL"
+          python pipeline/code_reel.py --record /tmp/reel
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add state/auto_code_history.json

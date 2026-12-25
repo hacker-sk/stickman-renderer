@@ -53,7 +53,16 @@ The background song is chosen by the renderer, never by Claude from memory. `mus
 
 ## NARRATION AND LENGTH
 
-Devanagari only, no Latin letters (English words are written in Devanagari). The story is decided fresh for every package. An idea-only request gets a script of about 45 to 60 seconds (about 150 to 170 spoken words); a request for an N-second reel gets about 2.8 spoken words per second (10 seconds = about 28 words); a script the user supplies is used word for word.
+Devanagari only, no Latin letters (English words are written in Devanagari). The story is decided fresh for every package. An idea-only request gets a script of 15 to 45 seconds (about 40 to 125 spoken words); a request for an N-second reel gets about 2.8 spoken words per second (10 seconds = about 28 words); a script the user supplies is used word for word (when it runs longer than 45 seconds, say so in the reply and do not cut it unasked).
+
+## REACH: HOOK, TITLE, TOPIC, ONE UPLOAD
+
+These come from the channel's own Shorts analytics.
+
+1. HOOK: the first 2 seconds carry the most emotional or surprising line of the story, with no greeting or slow set-up before it. In a user-supplied script keep the words as they are and make the first picture and voice_style carry the hook.
+2. TITLE: a short Hindi title of at most 6 to 7 words that creates curiosity or emotion at a glance; never a long sentence or two titles joined by '|'.
+3. TOPIC (when the user leaves it open): prefer relatable family moments, relationship truths and crisp Mahabharata or Krishna stories.
+4. ONE UPLOAD PER STORY: before writing, check `reels/posted` and `jobs/done` for the same story, and tell the user if it is there. Push one final version of a story once; do not push or rerun it again unless the user asks, because each run can upload another copy that splits the views.
 
 ## SCENE PLANNING
 

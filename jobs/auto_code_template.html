@@ -26,6 +26,9 @@ const H={
  ellipse(a,b,rx,ry,c,rot=0){x.fillStyle=c;x.beginPath();x.ellipse(a,b,Math.max(0,rx),Math.max(0,ry),rot,0,2*PI);x.fill();ink()},
  line(a,b,c,d,col,w=8){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},
  poly(pts,c){x.fillStyle=c;path(pts);x.closePath();x.fill();ink()},
+ gear(a,b,r,teeth=18,angle=0,c='#c9a227'){const n=Math.max(6,Math.round(teeth)),pts=[];for(let i=0;i<n;i++)[[0,.86],[.2,1],[.5,1],[.7,.86]].forEach(([f,k])=>{const v=angle+(i+f)/n*2*PI;pts.push([a+Math.cos(v)*r*k,b+Math.sin(v)*r*k])});
+  H.poly(pts,c);for(let i=0;i<5;i++){const v=angle+i/5*2*PI;H.circle(a+Math.cos(v)*r*.46,b+Math.sin(v)*r*.46,r*.16,'#0007')}H.circle(a,b,r*.14,'#3b2f1a')},
+ glow(a,b,r,c='#ffd27a'){const g=x.createRadialGradient(a,b,0,a,b,Math.max(1,r));g.addColorStop(0,c);g.addColorStop(1,'transparent');x.save();x.globalCompositeOperation='lighter';x.fillStyle=g;x.fillRect(a-r,b-r,2*r,2*r);x.restore()},
  text(s,a,b,size=56,c='#fff'){x.fillStyle=c;x.font='800 '+size+'px '+FONT;x.textAlign='center';x.fillText(s,a,b,960)},
  // Indian person, (a,b) = feet, s=1 is about 420px tall
  person(a,b,s=1,o={}){const wear=o.wear||'kurta',c=o.color||'#e8772e',skin=o.skin||'#b9784a',t=o.t||0,arm=o.pose==='point'?-70:o.pose==='raise'?-130:o.pose==='walk'?Math.sin(t*8)*35:0;
@@ -56,15 +59,45 @@ const finish=()=>{x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeO
 window.TXT=DATA.lines;
 const TXT=DATA.lines,is3d=DATA.mode==='3d';
 let THREE=null,GL=null,K={};
-if(is3d){THREE=await import('./node_modules/three/build/three.module.js');GL=new THREE.WebGLRenderer({canvas:document.getElementById('g'),antialias:true,preserveDrawingBuffer:true});GL.setSize(1080,1920,false)}
+if(is3d){THREE=await import('./node_modules/three/build/three.module.js');GL=new THREE.WebGLRenderer({canvas:document.getElementById('g'),antialias:true,preserveDrawingBuffer:true});GL.setSize(1080,1920,false);
+ GL.shadowMap.enabled=true;GL.shadowMap.type=THREE.PCFSoftShadowMap;GL.toneMapping=THREE.ACESFilmicToneMapping;GL.toneMappingExposure=1.1}
+// ---- 3D stage: the page owns camera, lights and background, so the subject is always framed, lit and moving ----
+const mat=(color,o={})=>new THREE.MeshStandardMaterial({color,metalness:o.metal??.15,roughness:o.rough??.55,emissive:o.glow?color:0,emissiveIntensity:o.glow||0,flatShading:DATA.style==='low-poly-3d'});
+const gear=(r=1,teeth=18,depth=.25,color='#c9a227')=>{const s=new THREE.Shape(),n=Math.max(6,Math.round(teeth));
+ for(let i=0;i<n;i++){const a=i/n*2*PI,w=2*PI/n;[[0,.86],[.2,1],[.5,1],[.7,.86]].forEach(([f,k],j)=>{const v=a+f*w;i||j?s.lineTo(Math.cos(v)*r*k,Math.sin(v)*r*k):s.moveTo(Math.cos(v)*r*k,Math.sin(v)*r*k)})}
+ for(let i=0;i<5;i++){const h=new THREE.Path(),a=i/5*2*PI;h.absarc(Math.cos(a)*r*.46,Math.sin(a)*r*.46,r*.17,0,2*PI,true);s.holes.push(h)}
+ const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSize:r*.015,bevelThickness:r*.015,bevelSegments:2,curveSegments:16});g.center();
+ const m=new THREE.Group(),wheel=new THREE.Mesh(g,mat(color,{metal:.75,rough:.3})),hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.14,r*.14,depth*1.8,24),mat('#5b4a2a',{metal:.6}));hub.rotation.x=PI/2;m.add(wheel,hub);return m};
+globalThis.G={mat,gear};
+const stage=s=>{const scene=new THREE.Scene(),bg=document.createElement('canvas');bg.width=64;bg.height=512;const q=bg.getContext('2d'),g=q.createLinearGradient(0,0,0,512),c=Array.isArray(s.background)?s.background:['#1b2a4a','#05070f'];
+ g.addColorStop(0,c[0]);g.addColorStop(1,c[1]||c[0]);q.fillStyle=g;q.fillRect(0,0,64,512);scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+ scene.add(s.subject);const box=new THREE.Box3();for(const p of[0,.5,1]){s.update(p*4,p);s.subject.updateMatrixWorld(true);box.union(new THREE.Box3().setFromObject(s.subject))}
+ const ball=box.getBoundingSphere(new THREE.Sphere()),r=ball.radius>0&&isFinite(ball.radius)?ball.radius:1,mid=ball.center;
+ s.subject.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});
+ const key=new THREE.DirectionalLight('#fff1dc',2.6),rim=new THREE.DirectionalLight('#7fb4ff',1.8);key.position.set(mid.x+r*2,mid.y+r*3,mid.z+r*2);key.target.position.copy(mid);rim.position.set(mid.x-r*3,mid.y+r,mid.z-r*2);rim.target.position.copy(mid);
+ key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-r*1.5,right:r*1.5,top:r*1.5,bottom:-r*1.5,near:r*.1,far:r*8});key.shadow.bias=-.0005;
+ scene.add(new THREE.HemisphereLight('#cfe0ff','#3a2a20',1.1),key,key.target,rim,rim.target);
+ const dots=new Float32Array(900);for(let i=0;i<900;i++)dots[i]=(H.R(i+3)-.5)*r*6;const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dots,3));
+ const dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#ffe9b0',size:r*.018,transparent:true,opacity:.6}));dust.position.copy(mid);scene.add(dust);
+ const camera=new THREE.PerspectiveCamera(35,1080/1920,r*.05,r*40);camera.setViewOffset(1080,1920,0,140,1080,1920);
+ return{subject:s.subject,draw(t,p){s.update(t,p);const a=-.45+t*.13,d=r*5.2*(1.08-.14*p),e=.3+Math.sin(t*.5)*.05;
+  camera.position.set(mid.x+Math.sin(a)*Math.cos(e)*d,mid.y+Math.sin(e)*d,mid.z+Math.cos(a)*Math.cos(e)*d);camera.lookAt(mid);dust.rotation.y=t*.06;GL.render(scene,camera)}}};
 const makeKit=code=>{reseed(11);return(is3d?new Function('THREE',code)(THREE):new Function('x','H',code)(x,H))||{}};
 const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{NOW=t;reseed(12345);x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore();finish()}}
- reseed(777);const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.scene||!s.camera||!s.update)throw new Error('return {scene, camera, update}');
- return(t,p)=>{reseed(12345);s.update(t,p);GL.render(s.scene,s.camera)}};
+ reseed(777);const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.subject||!s.update)throw new Error('return {subject, background, update}');
+ const st=stage(s),draw=(t,p)=>{reseed(12345);st.draw(t,p)};draw.subject=st.subject;return draw};
+// share of pixels that differ clearly between two small pictures
+const differ=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)n++;return n/(a.length/4)};
+const snap=()=>{const c=document.createElement('canvas');c.width=108;c.height=192;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(document.getElementById(is3d?'g':'c'),0,0,108,192);return q.getImageData(0,24,108,115).data};
+const inspect=d=>{for(const p of[0,.17,.5,.83,1]){x.clearRect(0,0,1080,1920);d(p*5,p)}
+ const shot=p=>{x.clearRect(0,0,1080,1920);d(p*5,p);return snap()},a=shot(.15),where=()=>{const m=[];d.subject&&d.subject.traverse(o=>{if(o.isMesh){o.updateWorldMatrix(true,false);m.push(o.matrixWorld.elements.map(v=>v.toFixed(3)).join())}});return m},wa=where(),b=shot(.85),wb=where();
+ if(d.subject){d.subject.visible=false;const empty=shot(.85);d.subject.visible=true;if(differ(b,empty)<.07)return 'the subject is hardly visible: make it compact (no ground, floor, island or far away objects) and use colors that stand out';
+  if(wb.length<8)return 'too simple: build the subject from at least 8 meshes with real detail';if(wb.filter((v,i)=>v!==wa[i]).length<3)return 'too static: at least 3 parts must move, rotate or grow on their own inside update(t,p)'}
+ else{const seen=new Set();let edges=0;for(let i=0;i<b.length;i+=4){seen.add((b[i]>>4)+','+(b[i+1]>>4)+','+(b[i+2]>>4));if(Math.abs(b[i]-b[i+4])+Math.abs(b[i+1]-b[i+5])+Math.abs(b[i+2]-b[i+6])>30)edges++}
+  if(seen.size<6||edges/(b.length/4)<.025)return 'too plain: draw a detailed background, middle and foreground with many shapes and several colors';if(differ(a,b)<.035)return 'too static: several large parts must move, turn, grow or appear over time using t and p'}
+ return ''};
 // used while the package is written: runs one piece of model code and reports what is wrong with it
-window.__try=(kit,code)=>{try{const k=makeKit(kit);if(code===null)return '';const d=makeScene(code,k),probe=document.createElement('canvas');probe.width=108;probe.height=192;const q=probe.getContext('2d');
- for(const p of[0,.17,.5,.83,1]){x.clearRect(0,0,1080,1920);d(p*5,p)}q.drawImage(document.getElementById(is3d?'g':'c'),0,0,108,192);
- const px=q.getImageData(0,24,108,115).data,seen=new Set();for(let i=0;i<px.length;i+=52)seen.add((px[i]>>3)+','+(px[i+1]>>3)+','+(px[i+2]>>3));return seen.size<4?'the picture is almost empty (check camera position, lights and object sizes)':''}catch(e){return String(e)}};
+window.__try=(kit,code)=>{try{const k=makeKit(kit);if(code===null)return '';return inspect(makeScene(code,k))}catch(e){return String(e)}};
 try{K=makeKit(DATA.kit)}catch(e){console.error(e.message)}
 const cache=[];
 const TIM=Array.isArray(window.__TIMING)&&window.__TIMING.length===TXT.length?window.__TIMING:TXT.map(()=>3);

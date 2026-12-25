@@ -12,6 +12,8 @@ import re
 import sys
 import time
 
+import requests
+
 FENCE = re.compile(r'```[a-zA-Z]*[ \t]*\n(.*?)```', re.S)
 
 API_3D = '''Three.js 0.160 is given as THREE (no imports, loaders, texture files or TextGeometry).
@@ -67,6 +69,30 @@ VISION = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
 FIRST = ('moonshotai/kimi-k3.1-pro', 'deepseek-ai/deepseek-v4.1-flash')
 REVIEWERS = (FIRST[1], VISION)   # picture review: DeepSeek, then Nemotron
 BUDGET = 75 * 60   # after this many seconds the visual review is skipped, so the job ends inside its timeout
+SILENCE = 300   # seconds without any new text or thinking before a model counts as not answering; no total limit
+
+
+def stream(url, key, body):
+    """Streamed chat call with no total time limit: it goes on as long as the model keeps sending. Errors return at once."""
+    r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=dict(body, stream=True), timeout=SILENCE, stream=True)
+    if r.status_code >= 400:
+        return r, ''
+    last = time.time()
+    parts = []
+    for line in r.iter_lines():
+        if line.startswith(b'data:'):
+            data = line[5:].strip()
+            if data == b'[DONE]':
+                break
+            for c in json.loads(data).get('choices') or []:
+                delta = c.get('delta') or {}
+                if delta.get('content') or delta.get('reasoning_content') or delta.get('reasoning'):
+                    last = time.time()
+                parts.append(delta.get('content') or '')
+        if time.time() - last > SILENCE:   # only keep-alive or empty lines for too long
+            raise requests.Timeout('no output for %d seconds' % SILENCE)
+    return r, ''.join(parts)
+
 
 TOON_API = """
 const T=H.T gives the animation toolkit. USE IT instead of building everything from rectangles:
@@ -231,10 +257,10 @@ def main():
     sys.path.insert(0, HERE)
     import auto_generate as ag
     import code_reel
-    original, ask, order, build = ag.complete, ag.ask, ag.providers, code_reel.build
+    ask, order, build = ag.ask, ag.providers, code_reel.build
 
     def complete(url, key, body):
-        r, text = original(url, key, body)
+        r, text = stream(url, key, body)
         return r, (tidy(text) if r.status_code < 400 else text)
 
     def better_ask(prompt, check, size, avoid=None):
@@ -271,7 +297,6 @@ def main():
         return build(data).replace('const makeKit=', toon + 'const makeKit=', 1)
 
     ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, first_then_groq, build_with_toon
-    ag.TOTAL_LIMIT = 420
     code_reel.API_3D = API_3D
     code_reel.API_2D += QUALITY_2D
     out = sys.argv[sys.argv.index('--out') + 1]

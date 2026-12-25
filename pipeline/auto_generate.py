@@ -20,7 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 CONFIG = os.path.join(ROOT, 'jobs', 'auto_genres.json')
 RULES = os.path.join(ROOT, 'jobs', 'auto_script_rules.md')
-EXAMPLES = os.path.join(ROOT, 'jobs', 'auto_script_examples.md')
+PICTURES = os.path.join(ROOT, 'jobs', 'auto_picture_rules.md')
+EXAMPLES = [os.path.join(ROOT, 'jobs', n) for n in ('auto_script_examples.md', 'auto_script_examples_2.md')]
 HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 4   # scenes per image-prompt call: small requests fail less and fit small limits
@@ -197,13 +198,9 @@ def check_shots(count, looks, style):
     return check
 
 
-PICTURE_RULES = (
-    'PICTURE RULES: In "means" first write, in one English sentence, what is physically true in this line. Then describe only real, '
-    'visible things that show it. The image model is literal, so never write a metaphor or a term that names another object: a '
-    '"freshwater lens" is a pale layer of river water floating on dark blue salt water, not a glass lens. Show hidden things '
-    '(under sea, inside the body or earth) as a side cut-away view. One clear main subject. Fit the place and era; everyday scenes '
-    'look Indian. Vary camera distance and angle. who = list of visible character ids. Plain English, positive words only, no text, '
-    'letters, labels or signs, each field under 220 characters, each shot complete on its own.')
+def picture_rules():
+    with open(PICTURES, encoding='utf-8') as fh:
+        return fh.read()
 
 
 def check_shots_raw(count):
@@ -232,11 +229,13 @@ def rules():
 
 def examples(count=2):
     """A few random sample scripts, to show the writer different ways of telling. Never fails the run."""
-    try:
-        with open(EXAMPLES, encoding='utf-8') as fh:
-            parts = ['## ' + p.strip() for p in fh.read().split('\n## ')[1:]]
-    except OSError:
-        return ''
+    parts = []
+    for path in EXAMPLES:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                parts += ['## ' + p.strip() for p in fh.read().split('\n## ')[1:]]
+        except OSError:
+            pass
     if not parts:
         return ''
     return ('EXAMPLES of good storytelling. Learn their clarity and variety; do not copy their topic, opening, structure or ending. '
@@ -317,16 +316,17 @@ def generate(out_path):
         numbered = '\n'.join('%d. %s' % (i + 1, x) for i, x in enumerate(part))
         draft = ask(
             'Topic: %s\nFull script: %s\nCharacters: %s\nPlan one square picture for each of these %d narration lines:\n%s\n'
-            '%s\nReturn JSON {"shots": [...]} in the same order. Each shot: means, who, framing, action, setting, light, mood.'
-            % (story['title'], ' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part), numbered, PICTURE_RULES),
+            '%s\nReturn JSON {"shots": [...]} in the same order. Each shot: means (the idea of the line in one sentence), who, '
+            'framing, action (the main subject and its arrangement), setting, light (with colour palette), mood.'
+            % (story['title'], ' '.join(story['lines']), json.dumps(looks, ensure_ascii=False), len(part), numbered, picture_rules()),
             check_shots_raw(len(part)), 2500)
         try:
             images += ask(
-                'You check picture plans for an image model that draws every word literally.\nTopic: %s\nNarration lines:\n%s\n'
-                'Plans:\n%s\n%s\nFor each shot, ask: would a viewer with the sound off understand this line? Does any word name a '
-                'thing that is only a comparison? Rewrite the wrong ones, keep the right ones.\n'
+                'You check picture plans for a small image model that draws every word literally.\nTopic: %s\nNarration lines:\n%s\n'
+                'Plans:\n%s\n%s\nRewrite any shot that is too complex to render, unrelated to its idea, scientifically wrong, worded as '
+                'a figure of speech, or too similar to its neighbour. Keep the good ones.\n'
                 'Return JSON {"shots": [...]} with the same %d shots and keys.'
-                % (story['title'], numbered, json.dumps(draft, ensure_ascii=False), PICTURE_RULES, len(part)),
+                % (story['title'], numbered, json.dumps(draft, ensure_ascii=False), picture_rules(), len(part)),
                 check_shots(len(part), looks, cfg['art_style']), 2500)
         except SystemExit as ex:
             print('[auto] picture check skipped |', str(ex)[:200], flush=True)

@@ -1,0 +1,107 @@
+name: Auto Reels with Code Video Shorts
+
+# Free models write the script and the drawing code (pipeline/code_reel.py); the public repo hacker-sk/code-video-shorts
+# voices, renders and publishes it. Posts to the AUTO_BUFFER_* accounts. No schedule: run it by hand.
+
+on:
+  push:
+    paths:
+      - "jobs/auto_code_run.json"   # test run: makes one reel, never posts
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Post to the other accounts (off = only make the video)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-reels-code
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REEL: ${{ github.workspace }}/cvs/reels/auto-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: hacker-sk/code-video-shorts
+          path: cvs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install ffmpeg and browsers
+        run: |
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          sudo apt-get install -y fonts-noto-core || true
+          pip install requests playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Write the script and drawing code (free text models)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
+          NVIDIA_API_KEY_3: ${{ secrets.NVIDIA_API_KEY_3 }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_MODEL_2: ${{ vars.GROQ_MODEL_2 }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          NVIDIA_TEXT_MODEL: ${{ vars.NVIDIA_TEXT_MODEL }}
+        run: python pipeline/code_reel.py --out "$REEL"
+
+      - name: Voice and render (code-video-shorts scripts)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_VOICE: Iapetus
+        run: |
+          set -e
+          cd "$REEL"
+          export GEMINI_TTS_STYLE="$(python -c 'import json;print(json.load(open("story.json"))["voice_style"])')"
+          echo '{"name":"video","private":true}' > package.json
+          npm i playwright
+          npx playwright install chromium
+          node ../../skills/code-video/scripts/tts.mjs index.html voice.wav timing.json
+          node ../../skills/code-video/scripts/render.mjs index.html video.mp4 --audio voice.wav
+
+      - name: Keep the video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-code-reel
+          path: |
+            cvs/reels/auto-code/video.mp4
+            cvs/reels/auto-code/index.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish
+        if: github.event_name == 'workflow_dispatch' && inputs.post
+        env:
+          BUFFER_API_KEY: ${{ secrets.AUTO_BUFFER_TOKEN }}
+          BUFFER_CHANNEL_ID: ${{ vars.AUTO_BUFFER_YOUTUBE_CHANNEL_ID }}
+          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.AUTO_BUFFER_INSTAGRAM_CHANNEL_ID }}
+        run: node cvs/skills/code-video/scripts/publish.mjs auto-code "$REEL/video.mp4"
+
+      - name: Remember the topic
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.post
+        run: |
+          python pipeline/code_reel.py --record "$REEL"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/auto_code_history.json
+          git commit -m "Auto code reels history [skip ci]" || exit 0
+          git pull --rebase --autostash origin main && git push origin HEAD:main

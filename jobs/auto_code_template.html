@@ -1,0 +1,53 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>auto code reel</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@700;800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const DATA=/*DATA*/null;
+const x=document.getElementById('c').getContext('2d'),PI=Math.PI;
+const FONT='"Noto Sans Devanagari",sans-serif';
+const path=(pts)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]))};
+const H={
+ R:i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)},
+ clamp:(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),
+ lerp:(a,b,k)=>a+(b-a)*k,
+ sky(top,bottom){const g=x.createLinearGradient(0,0,0,1400);g.addColorStop(0,top);g.addColorStop(1,bottom);x.fillStyle=g;x.fillRect(0,0,1080,1920)},
+ rect(a,b,w,h,c,r=0){x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()},
+ circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,Math.max(0,r),0,2*PI);x.fill()},
+ ellipse(a,b,rx,ry,c,rot=0){x.fillStyle=c;x.beginPath();x.ellipse(a,b,Math.max(0,rx),Math.max(0,ry),rot,0,2*PI);x.fill()},
+ line(a,b,c,d,col,w=8){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},
+ poly(pts,c){x.fillStyle=c;path(pts);x.closePath();x.fill()},
+ text(s,a,b,size=56,c='#fff'){x.fillStyle=c;x.font='800 '+size+'px '+FONT;x.textAlign='center';x.fillText(s,a,b,960)},
+ // Indian person, (a,b) = feet, s=1 is about 420px tall
+ person(a,b,s=1,o={}){const wear=o.wear||'kurta',c=o.color||'#e8772e',skin=o.skin||'#b9784a',t=o.t||0,arm=o.pose==='point'?-70:o.pose==='raise'?-130:o.pose==='walk'?Math.sin(t*8)*35:0;
+  x.save();x.translate(a,b);x.scale(s,s);
+  const step=o.pose==='walk'?Math.sin(t*8)*28:0;
+  H.line(-22,-150,-30-step,-8,wear==='dhoti'?'#f4efe2':'#4a3b52',30);H.line(22,-150,30+step,-8,wear==='dhoti'?'#f4efe2':'#4a3b52',30);
+  H.line(-48,-260,-90,-160,skin,24);H.line(48,-260,95,-170+arm,skin,24);
+  H.poly([[-52,-285],[52,-285],[wear==='saree'?95:66,wear==='saree'?-12:-120],[wear==='saree'?-95:-66,wear==='saree'?-12:-120]],c);
+  if(wear==='saree')H.line(-45,-278,55,-150,'#f2c14e',20);else H.line(0,-275,0,-190,'#f2c14e',6);
+  H.ellipse(0,-345,52,60,skin);H.ellipse(0,-385,58,32,'#1c120d');
+  if(wear==='saree'){H.circle(46,-375,30,'#1c120d');H.circle(0,-368,6,'#c1121f')}
+  H.circle(-18,-345,6,'#1c120d');H.circle(18,-345,6,'#1c120d');
+  x.strokeStyle='#5a2418';x.lineWidth=5;x.beginPath();if(o.face==='sad')x.arc(0,-305,16,PI*1.15,PI*1.85);else if(o.face==='wow')x.arc(0,-315,9,0,2*PI);else x.arc(0,-328,18,PI*.2,PI*.8);x.stroke();
+  x.restore()},
+ tree(a,b,s=1){H.rect(a-18*s,b-190*s,36*s,190*s,'#6b4226');[[0,-260,110],[-75,-200,75],[75,-200,75]].forEach(p=>H.circle(a+p[0]*s,b+p[1]*s,p[2]*s,'#2f7d4a'))},
+ house(a,b,s=1,c='#d98e5a'){H.rect(a-140*s,b-200*s,280*s,200*s,c);H.poly([[a-170*s,b-200*s],[a,b-320*s],[a+170*s,b-200*s]],'#8c3b2a');H.rect(a-35*s,b-110*s,70*s,110*s,'#4b2a1a',30*s)},
+ diya(a,b,s=1,t=0){x.fillStyle='#a8552f';x.beginPath();x.arc(a,b,45*s,0,PI);x.fill();H.ellipse(a+Math.sin(t*7)*4*s,b-28*s,14*s,30*s,'#ffb627')},
+ stars(n=60,t=0){for(let i=0;i<n;i++)H.circle(H.R(i)*1080,H.R(i+99)*900,2+H.R(i+7)*3*(.7+.3*Math.sin(t*3+i)),'#fff8dc')},
+ cloud(a,b,s=1){[[0,0,60],[-65,20,42],[65,20,45],[20,-30,48]].forEach(p=>H.circle(a+p[0]*s,b+p[1]*s,p[2]*s,'#ffffffdd'))}
+};
+const TXT=DATA.lines;
+const FN=DATA.scenes.map(code=>new Function('x','H','t','p',code));
+const TIM=Array.isArray(window.__TIMING)&&window.__TIMING.length===TXT.length?window.__TIMING:TXT.map(()=>3);
+const START=[.5];TIM.forEach(d=>START.push(START[START.length-1]+d));
+function draw(i,t,p){x.save();H.sky('#1d2b53','#7e5a78');try{FN[i](x,H,t,p)}catch(e){console.error(e.message)}x.restore()}
+function wrap(s,y,size){x.font='800 '+size+'px '+FONT;const out=[];let l='';s.split(' ').forEach(w=>{const n=l?l+' '+w:w;if(l&&x.measureText(n).width>940){out.push(l);l=w}else l=n});out.push(l);
+ out.forEach((v,k)=>H.text(v,540,y+k*size*1.45,size,'#fff'))}
+window.DURATION=START[START.length-1];
+window.render=function(r){r=H.clamp(r,0,window.DURATION-.001);let i=0;while(i<TXT.length-1&&r>=START[i+1])i++;
+ const t=Math.max(0,r-START[i]);x.clearRect(0,0,1080,1920);draw(i,t,H.clamp(t/TIM[i]));
+ x.fillStyle='#000c';x.fillRect(0,0,1080,230);x.fillRect(0,1400,1080,520);wrap(DATA.hook,105,52);wrap(TXT[i],1520,58)};
+Promise.race([document.fonts.load('800 58px "Noto Sans Devanagari"','क a').catch(()=>{}),new Promise(r=>setTimeout(r,8000))]).then(()=>{window.render(0);window.__ready=true});
+</script></body></html>

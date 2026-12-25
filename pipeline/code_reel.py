@@ -66,8 +66,13 @@ class Browser:
 
 
 def build(data):
+    def js(value):
+        return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
     with open(TEMPLATE, encoding='utf-8') as fh:
-        return fh.read().replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('<', '\\u003c'), 1)
+        html = fh.read()
+    # the lines must stand literally after 'const TXT=': code-video-shorts' mix.mjs reads them from the source for music and effects
+    html = html.replace('const TXT=DATA.lines,', 'const TXT=%s,' % js(data['lines']), 1)
+    return html.replace('/*DATA*/null', js(data), 1)
 
 
 def check_code(browser, kit=None):

@@ -8,16 +8,21 @@ const DATA=/*DATA*/null;
 const x=document.getElementById('c').getContext('2d'),PI=Math.PI;
 const FONT='"Noto Sans Devanagari",sans-serif';
 const path=(pts)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]))};
+const SKETCH=DATA.style==='hand-drawn',PIXEL=DATA.style==='pixel'||DATA.style==='retro-arcade';
+let NOW=0;
+const small=document.createElement('canvas');small.width=135;small.height=240;const sq=small.getContext('2d',{willReadFrequently:true});
+// hand-drawn: a slightly shaking ink outline around the current shape, redrawn 8 times a second
+const ink=()=>{if(!SKETCH)return;const k=Math.floor(NOW*8),n=Math.sin(k*91.7)*3,m=Math.cos(k*47.3)*3;x.save();x.translate(n,m);x.strokeStyle='#2b2019';x.lineWidth=5;x.stroke();x.restore()};
 const H={
  R:i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)},
  clamp:(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),
  lerp:(a,b,k)=>a+(b-a)*k,
  sky(top,bottom){const g=x.createLinearGradient(0,0,0,1400);g.addColorStop(0,top);g.addColorStop(1,bottom);x.fillStyle=g;x.fillRect(0,0,1080,1920)},
- rect(a,b,w,h,c,r=0){x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()},
- circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,Math.max(0,r),0,2*PI);x.fill()},
- ellipse(a,b,rx,ry,c,rot=0){x.fillStyle=c;x.beginPath();x.ellipse(a,b,Math.max(0,rx),Math.max(0,ry),rot,0,2*PI);x.fill()},
+ rect(a,b,w,h,c,r=0){x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill();ink()},
+ circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,Math.max(0,r),0,2*PI);x.fill();ink()},
+ ellipse(a,b,rx,ry,c,rot=0){x.fillStyle=c;x.beginPath();x.ellipse(a,b,Math.max(0,rx),Math.max(0,ry),rot,0,2*PI);x.fill();ink()},
  line(a,b,c,d,col,w=8){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},
- poly(pts,c){x.fillStyle=c;path(pts);x.closePath();x.fill()},
+ poly(pts,c){x.fillStyle=c;path(pts);x.closePath();x.fill();ink()},
  text(s,a,b,size=56,c='#fff'){x.fillStyle=c;x.font='800 '+size+'px '+FONT;x.textAlign='center';x.fillText(s,a,b,960)},
  // Indian person, (a,b) = feet, s=1 is about 420px tall
  person(a,b,s=1,o={}){const wear=o.wear||'kurta',c=o.color||'#e8772e',skin=o.skin||'#b9784a',t=o.t||0,arm=o.pose==='point'?-70:o.pose==='raise'?-130:o.pose==='walk'?Math.sin(t*8)*35:0;
@@ -38,12 +43,19 @@ const H={
  stars(n=60,t=0){for(let i=0;i<n;i++)H.circle(H.R(i)*1080,H.R(i+99)*900,2+H.R(i+7)*3*(.7+.3*Math.sin(t*3+i)),'#fff8dc')},
  cloud(a,b,s=1){[[0,0,60],[-65,20,42],[65,20,45],[20,-30,48]].forEach(p=>H.circle(a+p[0]*s,b+p[1]*s,p[2]*s,'#ffffffdd'))}
 };
+// finishing pass of a look: big square pixels with few colours, scanlines, or paper grain
+const finish=()=>{x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';
+ if(PIXEL){sq.imageSmoothingEnabled=false;sq.clearRect(0,0,135,240);sq.drawImage(x.canvas,0,0,135,240);const im=sq.getImageData(0,0,135,240),d=im.data;
+  for(let i=0;i<d.length;i++)if(i%4!==3)d[i]=Math.round(d[i]/51)*51;sq.putImageData(im,0,0);
+  x.imageSmoothingEnabled=false;x.clearRect(0,0,1080,1920);x.drawImage(small,0,0,1080,1920);x.imageSmoothingEnabled=true}
+ if(DATA.style==='retro-arcade'){x.fillStyle='#0004';for(let y=0;y<1920;y+=8)x.fillRect(0,y,1080,3)}
+ if(SKETCH){x.fillStyle='#3b2a1a22';for(let i=0;i<900;i++)x.fillRect(H.R(i)*1080,H.R(i+500)*1920,3,3)}};
 window.TXT=DATA.lines;
 const TXT=DATA.lines,is3d=DATA.mode==='3d';
 let THREE=null,GL=null,K={};
 if(is3d){THREE=await import('./node_modules/three/build/three.module.js');GL=new THREE.WebGLRenderer({canvas:document.getElementById('g'),antialias:true,preserveDrawingBuffer:true});GL.setSize(1080,1920,false)}
 const makeKit=code=>(is3d?new Function('THREE',code)(THREE):new Function('x','H',code)(x,H))||{};
-const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore()}}
+const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{NOW=t;x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore();finish()}}
  const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.scene||!s.camera||!s.update)throw new Error('return {scene, camera, update}');
  return(t,p)=>{s.update(t,p);GL.render(s.scene,s.camera)}};
 // used while the package is written: runs one piece of model code and reports what is wrong with it

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Auto reels drawn with code (no image model). Free LLMs (same order and retries as auto_generate.py) write the whole reel
 package in pieces: script, visual plan, shared code, then one scene per line (2D canvas or Three.js), each tested in Chromium.
+The look is one of jobs/code_reel/styles.json (env STYLE, empty or 'auto' picks one at random).
 jobs/auto_code_template.html holds only the player and captions. The package is pushed to code-video-shorts, whose Make Reel
 workflow voices, renders and publishes it. Used only by .github/workflows/auto_reels_code.yml.
 
@@ -41,12 +42,12 @@ update(t,p) must set positions from t and p (no accumulating, no clock) and some
 class Browser:
     """Runs model-written code in headless Chromium (sandboxed, no secrets there) with the real page, to find errors."""
 
-    def __init__(self, mode):
+    def __init__(self, mode, style):
         from playwright.sync_api import sync_playwright
         self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(args=['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         self.page = self.browser.new_page()
-        self.html = build({'mode': mode, 'hook': 'a', 'lines': ['a'], 'kit': '', 'scenes': ['']})
+        self.html = build({'mode': mode, 'style': style, 'hook': 'a', 'lines': ['a'], 'kit': '', 'scenes': ['']})
         self.page.route('**/*', self.serve)
         self.page.goto('http://reel.local/index.html')
         self.page.wait_for_function('window.__ready === true', timeout=60000)
@@ -85,8 +86,19 @@ def check_code(browser, kit=None):
     return check
 
 
-def guide():
-    """The user's rules and one random example from jobs/code_reel/ (files added there are picked up automatically)."""
+def pick_style():
+    """(name, {mode, guide}) from styles.json: env STYLE, or a random one."""
+    styles = ag.load(os.path.join(GUIDE, 'styles.json'), {})
+    if not styles:
+        raise SystemExit('jobs/code_reel/styles.json is missing or broken')
+    name = os.environ.get('STYLE', '').strip()
+    if name not in styles:
+        name = random.choice(list(styles))
+    return name, styles[name]
+
+
+def guide(style):
+    """The user's rules, one random example from jobs/code_reel/ (files added there are picked up automatically) and the look."""
     text, samples = '', []
     try:
         with open(os.path.join(GUIDE, 'rules.md'), encoding='utf-8') as fh:
@@ -100,11 +112,13 @@ def guide():
         pass
     if samples:
         text += '\nEXAMPLE of the wanted quality and structure (learn from it, do not copy its topic):\n' + random.choice(samples)
-    return text
+    return text + '\nART STYLE (this wins over the look of any example): ' + style['guide']
 
 
-def check_plan(count):
+def check_plan(count, fixed_mode):
     def check(d):
+        if fixed_mode:
+            d['mode'] = fixed_mode
         if d.get('mode') not in ('2d', '3d'):
             raise ValueError('mode must be 2d or 3d')
         if not str(d.get('look') or '').strip():
@@ -116,6 +130,8 @@ def check_plan(count):
 
 
 def generate(out):
+    style_name, style = pick_style()
+    print('[code_reel] style:', style_name, flush=True)
     genre = random.choice(ag.load(ag.CONFIG, {})['genres'])
     history = ag.load(ag.HISTORY, [])
     used = [h.get('title', '') for h in history][-30:]
@@ -132,22 +148,26 @@ def generate(out):
     story = ag.review(story, False)
     lines = story['lines']
     numbered = '\n'.join('%d. %s' % (i + 1, v) for i, v in enumerate(lines))
+    fixed = style.get('mode')
+    choose = ('Use mode "%s".' % fixed if fixed else
+              'Choose mode "3d" (Three.js: space, earth, machines, scale, inside objects) or "2d" (canvas illustration: people, '
+              'stories, history, everyday life).')
     plan = ag.ask(
         'Plan the visuals of a vertical reel that is drawn entirely with code.\n%s\nTopic: %s\nNarration lines:\n%s\nCharacters: %s\n'
-        'Choose mode "3d" (Three.js: space, earth, machines, scale, inside objects) or "2d" (canvas illustration: people, stories, '
-        'history, everyday life). Return JSON {"mode": "2d" or "3d", "look": art direction and color palette, "kit": the objects and '
+        '%s Return JSON {"mode": "2d" or "3d", "look": art direction and color palette within the ART STYLE, "kit": the objects and '
         'characters that several scenes share, "scenes": [one English description per line: place, objects, camera, what moves]}.'
-        % (guide(), story['title'], numbered, json.dumps(story['characters'], ensure_ascii=False)),
-        check_plan(len(lines)), 3500)
+        % (guide(style), story['title'], numbered, json.dumps(story['characters'], ensure_ascii=False), choose),
+        check_plan(len(lines), fixed), 3500)
     mode = plan['mode']
     api = API_3D if mode == '3d' else API_2D
-    browser = Browser(mode)
+    browser = Browser(mode, style_name)
     signature = 'function(THREE)' if mode == '3d' else 'function(x,H)'
     try:
         kit = ag.ask(
-            'You write JavaScript for a reel.\n%s\nLook: %s\nShared objects needed: %s\nWrite only the body of %s that returns an '
-            'object of small reusable builder functions for these (each scene receives it as K).\nReturn JSON {"code": "..."}. '
-            'No while loops, no Math.random, no comments.' % (api, plan['look'], json.dumps(plan.get('kit'), ensure_ascii=False), signature),
+            'You write JavaScript for a reel.\n%s\nArt style: %s\nLook: %s\nShared objects needed: %s\nWrite only the body of %s that '
+            'returns an object of small reusable builder functions for these (each scene receives it as K).\nReturn JSON '
+            '{"code": "..."}. No while loops, no Math.random, no comments.'
+            % (api, style['guide'], plan['look'], json.dumps(plan.get('kit'), ensure_ascii=False), signature),
             check_code(browser), 4000)
     except SystemExit as ex:
         print('[code_reel] no shared kit |', str(ex)[:200], flush=True)
@@ -164,7 +184,7 @@ def generate(out):
                 'You write JavaScript for one scene of a Hindi reel.\n%s\n%s\nTopic: %s\nLook: %s\nShared kit K (source): %s\n'
                 'Narration line %d of %d: %s\nScene plan: %s\nShow exactly what the line says, detailed, large and clear.\n'
                 'Return JSON {"code": "..."} where code is %s. No while loops, no Math.random, no comments.'
-                % (api, guide(), story['title'], plan['look'], kit[:2500], i + 1, len(lines), line,
+                % (api, guide(style), story['title'], plan['look'], kit[:2500], i + 1, len(lines), line,
                    json.dumps(plan['scenes'][i], ensure_ascii=False), task),
                 check_code(browser, kit), 4000))
         except SystemExit as ex:
@@ -183,12 +203,12 @@ def generate(out):
         with open(os.path.join(out, name), 'w', encoding='utf-8') as fh:
             fh.write(text)
 
-    write('index.html', build({'mode': mode, 'hook': story['hook'], 'lines': lines, 'kit': kit, 'scenes': scenes}))
+    write('index.html', build({'mode': mode, 'style': style_name, 'hook': story['hook'], 'lines': lines, 'kit': kit, 'scenes': scenes}))
     write('video.json', json.dumps({'width': 1080, 'height': 1920, 'fps': 30, 'duration': 60, 'tts': {'language': 'hi-IN'}}))
     write('post.json', json.dumps({'title': story['title'], 'description': story['description']}, ensure_ascii=False))
     write('package.json', json.dumps({'name': 'video', 'private': True, 'dependencies': {'three': '0.160.0'} if mode == '3d' else {}}))
     write('story.json', json.dumps({'title': story['title'], 'format': str(story.get('format') or '').split(':')[0]}, ensure_ascii=False))
-    print('[code_reel] ready:', mode, '|', genre, '|', story['title'])
+    print('[code_reel] ready:', style_name, '|', mode, '|', genre, '|', story['title'])
 
 
 if __name__ == '__main__':

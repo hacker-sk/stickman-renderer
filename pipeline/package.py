@@ -22,7 +22,7 @@ The package carries everything the renderer needs, so no topic, script or image-
 }
 
 STORY. No fixed story format and no fixed story rules: the story, its shape, its length and its tone are decided freshly for every
-package, because nobody knows in advance what will work. Narration is Devanagari only.
+package, because nobody knows in advance what will work. Narration is Devanagari only ("allow_latin": true, set by Auto Reels, permits English words).
 
 SCENES. Cut often: one scene per sentence or clause, a new picture about every 2 to 4 seconds (roughly 5 to 12 spoken words), so an
 80 second story has 25 to 35 scenes. Never fewer than about 4 spoken words in a scene (the renderer holds a picture at least 0.8 s).
@@ -159,7 +159,7 @@ def parse(raw):
         p = image_fields.merge(fields) if fields else _s(s.get('image_prompt'))
         if not n:
             raise RuntimeError('package: scene %d has no narration' % (i + 1))
-        if script._has_latin([{'narration': n}]):
+        if not _flag(b.get('allow_latin')) and script._has_latin([{'narration': n}]):
             raise RuntimeError('package: scene %d narration has Latin letters; write English words in Devanagari' % (i + 1))
         if len(p) < 40:
             raise RuntimeError('package: scene %d has no usable image description (image fields or image_prompt)' % (i + 1))

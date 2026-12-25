@@ -32,6 +32,7 @@ NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-
                  'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b')
 IDLE_LIMIT = 180   # seconds with no data at all before giving up on a model
 TOTAL_LIMIT = 900  # seconds for one whole answer
+GROQ_TRIES = 6     # Groq only: more tries and longer waits than the other providers
 
 
 def complete(url, key, body):
@@ -84,7 +85,10 @@ def ask(prompt, check, size, avoid=None):
         if (key, model) in DEAD or model == avoid:
             continue
         note = ''
-        for attempt in (1, 2, 3):   # 3rd try only for Groq's per-minute limit
+        groq = name.startswith('groq')
+        tries = GROQ_TRIES if groq else 3   # others: the 3rd try is only for a per-minute limit
+        retries = GROQ_TRIES if groq else 2   # tries for server errors, no reply and rejected answers
+        for attempt in range(1, tries + 1):
             # reasoning models spend answer tokens on thinking, so NVIDIA gets double room; Groq is kept small for its per-minute limit
             body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if name.startswith('nvidia') else size,
                     'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
@@ -98,20 +102,20 @@ def ask(prompt, check, size, avoid=None):
                 r, text = complete(url, key, body)
                 if r.status_code == 429:
                     errors.append(name + ' ' + model + ': rate limit')
-                    wait = float(r.headers.get('retry-after') or 65)
-                    if name.startswith('nvidia') or wait > 90 or attempt == 3:
+                    wait = float(r.headers.get('retry-after') or (90 if groq else 65))
+                    if name.startswith('nvidia') or wait > (300 if groq else 90) or attempt == tries:
                         break
-                    time.sleep(wait + 2)
+                    time.sleep(wait + (15 if groq else 2))
                     continue
                 if r.status_code >= 400:
                     errors.append('%s %s: HTTP %s %s' % (name, model, r.status_code, r.text[:150]))
                     if r.status_code in (401, 402, 403, 404, 410):
                         DEAD.add((key, model))
-                    if r.status_code < 500 or attempt > 1:
+                    if r.status_code < 500 or attempt >= retries:
                         break
                     if name.startswith('nvidia'):
                         break
-                    time.sleep(15)
+                    time.sleep(45 if groq else 15)
                     continue
                 text = text.split('</think>')[-1]
                 result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
@@ -120,19 +124,19 @@ def ask(prompt, check, size, avoid=None):
                 return result
             except requests.RequestException as ex:
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                if attempt == 1 and not name.startswith('nvidia'):
-                    print('[auto] no reply yet, trying once more:', name, model, flush=True)
-                    time.sleep(30)
+                if attempt < retries and not name.startswith('nvidia'):
+                    print('[auto] no reply yet, trying again:', name, model, flush=True)
+                    time.sleep(60 if groq else 30)
                     continue
                 # no reply: it is slow for every key, so skip it on all of them
                 DEAD.update((k, m) for _, _, k, m in providers() if m == model)
                 break
             except Exception as ex:  # noqa
                 errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                if attempt > 1:
+                if attempt >= retries:
                     break
                 note = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
-                time.sleep(3)
+                time.sleep(15 if groq else 3)
         print('[auto] moving on from', name, model, '|', errors[-1] if errors else '', flush=True)
     raise SystemExit('Every text provider failed: ' + ' | '.join(errors[-8:]))
 
@@ -164,10 +168,6 @@ def check_story(gemini):
             raise ValueError('lines must have exactly 9 or 18 items, got %d' % len(lines))
         if not 8 <= len(lines) <= 22:
             raise ValueError('lines must have 8 to 22 items, got %d' % len(lines))
-        if any(c.isascii() and c.isalpha() for x in lines for c in x):
-            raise ValueError('lines must be pure Devanagari')
-        if any(c.isascii() and c.isalpha() for c in str(d['hook'])):
-            raise ValueError('hook must be in Devanagari')
         if len(str(d['voice_style'])) < 200:
             raise ValueError('voice_style is too short, describe the delivery in detail')
         if not isinstance(d.get('characters'), dict):
@@ -334,7 +334,7 @@ def generate(out_path):
     mood = str(story.get('mood') or '').lower()
     pkg = {'format': str(story.get('format') or '').split(':')[0], 'title': story['title'], 'description': story['description'], 'hook': story['hook'],
            'mood': mood if mood in MOODS else 'emotional', 'voice_style': story['voice_style'],
-           'art_style': 'auto reel', 'bgm': False, 'image_mode': cfg.get('image_mode') or 'cloudflare',
+           'art_style': 'auto reel', 'bgm': False, 'image_mode': cfg.get('image_mode') or 'cloudflare', 'allow_latin': True,
            'scenes': [{'narration': n, 'image': i} for n, i in zip(story['lines'], images)]}
     if pkg['image_mode'] == 'gemini_paid':
         pkg.update({'gemini_grid': 9, 'gemini_ratio': '1:1', 'gemini_mode': 'now'})

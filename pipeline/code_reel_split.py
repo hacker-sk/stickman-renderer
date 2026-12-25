@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Code reels with shared work and small chunks, on top of code_reel_run.py. Groq writes the script, visual bible and
-storyboard (4 lines at a time); Nemotron 120B writes the drawing code (helpers in 2 parts, each scene as set + action).
-Each role falls back to the other providers.
+"""Code reels with shared work and small chunks, on top of code_reel_run.py. The storyboard comes 4 lines at a time and the
+drawing code in small parts (helpers in 2 parts, each scene as set + action). Model order: see code_reel_run.py.
 
   python pipeline/code_reel_split.py --out DIR
 """
@@ -45,21 +44,6 @@ def join(a, b):
 
 def direct(ag, cr, out):
     start = time.time()
-    everyone = ag.providers
-    role = ['plan']
-
-    def by_role():
-        """plan: Groq, Nemotron 120B, the rest. code: Nemotron 120B, other NVIDIA, Groq, OpenRouter."""
-        def rank(p):
-            nvidia = p[0].startswith('nvidia')
-            nemotron = nvidia and 'nemotron-3.5-super' in p[3]
-            if role[0] == 'code':
-                return 0 if nemotron else 1 if nvidia else 2 if p[0].startswith('groq') else 3
-            return 0 if p[0].startswith('groq') else 1 if nemotron else 2 if nvidia else 3
-        return sorted(everyone(), key=rank)
-
-    ag.providers = by_role
-
     genre = random.choice(ag.load(ag.CONFIG, {})['genres'])
     history = ag.load(ag.HISTORY, [])
     used = [h.get('title', '') for h in history][-30:]
@@ -92,7 +76,6 @@ def direct(ag, cr, out):
             % (base.CRAFT, bible, numbered, json.dumps(board[-1] if board else 'none', ensure_ascii=False)[:600],
                first + 1, first + len(part), len(part)), base.check_board(len(part)), 5000)
 
-    role[0] = 'code'
     api = cr.API_2D + base.TOON_API
     browser = cr.Browser('2d', 'cartoon-2d')
     halves = []

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Entry point of the code reels workflow: code_reel.py plus the quality contract, tolerant reading of model answers and
-a director pipeline for 2D (storyboard, code, visual review). Groq first, then NVIDIA (Nemotron 120B first). The other workflows are not touched.
+a director pipeline for 2D (storyboard, code, visual review). Order: Kimi K3.1 Pro, DeepSeek V4.1 Flash (both NVIDIA), Groq, Nemotron 120B, other NVIDIA,
+OpenRouter. The other workflows are not touched.
 
   python pipeline/code_reel_run.py --out DIR
 """
@@ -62,6 +63,9 @@ KITDIR = os.path.join(os.path.dirname(HERE), 'jobs', 'code_reel')
 # NVIDIA order; matched by substring against auto_generate.NVIDIA_MODELS
 NVIDIA_ORDER = ('nemotron-3.5-super', 'ultra', 'kimi', 'minimax', 'glm')
 VISION = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
+# tried before Groq, on every NVIDIA key; check_models.py shows in the run log whether the key can use them
+FIRST = ('moonshotai/kimi-k3.1-pro', 'deepseek-ai/deepseek-v4.1-flash')
+REVIEWERS = (FIRST[1], VISION)   # picture review: DeepSeek, then Nemotron
 BUDGET = 75 * 60   # after this many seconds the visual review is skipped, so the job ends inside its timeout
 
 TOON_API = """
@@ -109,20 +113,21 @@ def review_picture(ag, sheet, line, shot):
               'understand the idea without sound, are objects recognisable, overlaps or things off screen, empty space, clear change '
               'between moments. Return JSON {"score": 1-10, "fixes": [up to 5 concrete drawing changes]}.'
               % (line, json.dumps(shot, ensure_ascii=False)))
-    for key in [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3')]:
+    keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3')]
+    for model, key in [(m, k) for m in REVIEWERS for k in keys]:
         if not key:
             continue
         try:
             r, text = ag.complete('https://integrate.api.nvidia.com/v1/chat/completions', key, {
-                'model': VISION, 'max_tokens': 4000, 'temperature': 0.2,
+                'model': model, 'max_tokens': 4000, 'temperature': 0.2,
                 'messages': [{'role': 'user', 'content': [{'type': 'text', 'text': prompt},
                                                          {'type': 'image_url', 'image_url': {'url': sheet}}]}]})
             if r.status_code < 400:
                 d = json.loads(text)
                 return float(d['score']), [str(f) for f in d.get('fixes') or []][:5]
-            print('[code_reel] reviewer HTTP', r.status_code, flush=True)
+            print('[code_reel] reviewer HTTP', r.status_code, model, flush=True)
         except Exception as ex:  # noqa
-            print('[code_reel] reviewer failed |', str(ex)[:150], flush=True)
+            print('[code_reel] reviewer failed |', model, str(ex)[:150], flush=True)
     return None
 
 
@@ -240,22 +245,32 @@ def main():
             size = 8000
         return ask(prompt, check, size, avoid)
 
-    def groq_then_nvidia():
-        """Groq first, then NVIDIA with Nemotron 120B ahead of the others, OpenRouter last."""
+    def first_then_groq():
+        """The FIRST models, Groq, Nemotron 120B, other NVIDIA, OpenRouter."""
+        out = order()
+        # add a FIRST model that the NVIDIA_TEXT_MODEL variable left out
+        keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if os.environ.get(n)]
+        for model in FIRST:
+            if not any(p[3] == model for p in out):
+                out += [('nvidia-key%d' % (i + 1), 'https://integrate.api.nvidia.com/v1/chat/completions', k, model)
+                        for i, k in enumerate(keys)]
+
         def rank(p):
+            if p[3] in FIRST:
+                return (0, FIRST.index(p[3]))
             if p[0].startswith('groq'):
-                return (0, 0)
+                return (1, 0)
             if p[0].startswith('nvidia'):
-                return (1, next((n for n, m in enumerate(NVIDIA_ORDER) if m in p[3]), len(NVIDIA_ORDER)))
-            return (2, 0)
-        return sorted(order(), key=rank)
+                return (2, next((n for n, m in enumerate(NVIDIA_ORDER) if m in p[3]), len(NVIDIA_ORDER)))
+            return (3, 0)
+        return sorted(out, key=rank)
 
     def build_with_toon(data):
         with open(os.path.join(KITDIR, 'toon.js'), encoding='utf-8') as fh:
             toon = fh.read()
         return build(data).replace('const makeKit=', toon + 'const makeKit=', 1)
 
-    ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, groq_then_nvidia, build_with_toon
+    ag.complete, ag.ask, ag.providers, code_reel.build = complete, better_ask, first_then_groq, build_with_toon
     ag.TOTAL_LIMIT = 420
     code_reel.API_3D = API_3D
     code_reel.API_2D += QUALITY_2D

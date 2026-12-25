@@ -11,4 +11,4 @@ LANGUAGE RULES
 - Everyday spoken Hindi mixed with the English words urban Indians really use (science, ocean, planet, energy, pressure, actually, simple).
 - Never bookish or Sanskrit-heavy Hindi: say "science" not "vigyan", "planet" not "grah", "pressure" not "daab", "reason" not "kaaran".
 - About 1 in 4 words may be English; grammar stays Hindi.
-- Write EVERY word in Devanagari, English words too (साइंस, ओशन, प्लैनेट). No Latin letters or digits.
+- Write Hindi words in Devanagari and English words in Latin letters (science, ocean, planet), freely mixed in the same line. No digits.

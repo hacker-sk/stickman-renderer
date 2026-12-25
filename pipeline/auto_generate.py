@@ -239,7 +239,7 @@ def examples(count=2):
     if not parts:
         return ''
     return ('EXAMPLES of good storytelling. Learn their clarity and variety; do not copy their topic, opening, structure or ending. '
-            'The rules above win on language: your lines stay in Devanagari with no Latin letters or digits.\n'
+            'The rules above win on language: write English words in Latin letters even where an example uses Devanagari for them.\n'
             + '\n\n'.join(random.sample(parts, min(count, len(parts)))))
 
 
@@ -274,7 +274,7 @@ def review(story, gemini):
             'Check it line by line against the rules. Rewrite every line that is weak, bookish, disconnected, repeated or unsure, and make '
             'the voice_style specific to this script (50 to 80 English words). Keep the idea and the approach the writer chose: do not '
             'push it into a standard structure. Keep what is already strong.\n'
-            'Return JSON with the same keys. lines and hook in Devanagari only, %s.'
+            'Return JSON with the same keys. In lines and hook write Hindi words in Devanagari and English words in Latin letters, %s.'
             % (rules(), json.dumps(draft, ensure_ascii=False), 'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
             check_story(gemini), 3800, avoid=None if 'gpt-oss-120b' in LAST['model'] else LAST['model'])
         better['format'] = better.get('format') or story.get('format')
@@ -300,7 +300,7 @@ def generate(out_path):
         'You decide the structure, opening, order, tone and ending. Let this subject shape them; no template.\n'
         'Length: what the idea needs, about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
         'Return JSON with: title, description (ending with a line of hashtags), mood (%s), format (a short name for your approach), '
-        'hook (short opening line), %s, lines (narration lines of 5 to 12 words, Devanagari only), '
+        'hook (short opening line), %s, lines (narration lines of 5 to 12 words, Hindi words in Devanagari, English words in Latin letters), '
         'characters (object: id -> one English sentence, at most 250 characters, fixing the look of each recurring person, animal or '
         'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
         % (genre, '; '.join(used) or 'none yet', rules(), examples(),

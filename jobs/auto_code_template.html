@@ -9,7 +9,10 @@ const x=document.getElementById('c').getContext('2d'),PI=Math.PI;
 const FONT='"Noto Sans Devanagari",sans-serif';
 const path=(pts)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]))};
 const SKETCH=DATA.style==='hand-drawn',PIXEL=DATA.style==='pixel'||DATA.style==='retro-arcade';
-let NOW=0;
+let NOW=0,SEED=12345;
+// seeded random for scene code: restarted before every frame, so scattered things stay where they are
+const reseed=n=>{SEED=n};
+globalThis.RND=()=>{SEED=(SEED*16807)%2147483647;return SEED/2147483647};
 const small=document.createElement('canvas');small.width=135;small.height=240;const sq=small.getContext('2d',{willReadFrequently:true});
 // hand-drawn: a slightly shaking ink outline around the current shape, redrawn 8 times a second
 const ink=()=>{if(!SKETCH)return;const k=Math.floor(NOW*8),n=Math.sin(k*91.7)*3,m=Math.cos(k*47.3)*3;x.save();x.translate(n,m);x.strokeStyle='#2b2019';x.lineWidth=5;x.stroke();x.restore()};
@@ -18,7 +21,7 @@ const H={
  clamp:(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),
  lerp:(a,b,k)=>a+(b-a)*k,
  sky(top,bottom){const g=x.createLinearGradient(0,0,0,1400);g.addColorStop(0,top);g.addColorStop(1,bottom);x.fillStyle=g;x.fillRect(0,0,1080,1920)},
- rect(a,b,w,h,c,r=0){x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill();ink()},
+ rect(a,b,w,h,c,r=0){x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,Math.max(0,r)||0);x.fill();ink()},
  circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,Math.max(0,r),0,2*PI);x.fill();ink()},
  ellipse(a,b,rx,ry,c,rot=0){x.fillStyle=c;x.beginPath();x.ellipse(a,b,Math.max(0,rx),Math.max(0,ry),rot,0,2*PI);x.fill();ink()},
  line(a,b,c,d,col,w=8){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()},
@@ -54,13 +57,13 @@ window.TXT=DATA.lines;
 const TXT=DATA.lines,is3d=DATA.mode==='3d';
 let THREE=null,GL=null,K={};
 if(is3d){THREE=await import('./node_modules/three/build/three.module.js');GL=new THREE.WebGLRenderer({canvas:document.getElementById('g'),antialias:true,preserveDrawingBuffer:true});GL.setSize(1080,1920,false)}
-const makeKit=code=>(is3d?new Function('THREE',code)(THREE):new Function('x','H',code)(x,H))||{};
-const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{NOW=t;x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore();finish()}}
- const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.scene||!s.camera||!s.update)throw new Error('return {scene, camera, update}');
- return(t,p)=>{s.update(t,p);GL.render(s.scene,s.camera)}};
+const makeKit=code=>{reseed(11);return(is3d?new Function('THREE',code)(THREE):new Function('x','H',code)(x,H))||{}};
+const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{NOW=t;reseed(12345);x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore();finish()}}
+ reseed(777);const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.scene||!s.camera||!s.update)throw new Error('return {scene, camera, update}');
+ return(t,p)=>{reseed(12345);s.update(t,p);GL.render(s.scene,s.camera)}};
 // used while the package is written: runs one piece of model code and reports what is wrong with it
 window.__try=(kit,code)=>{try{const k=makeKit(kit);if(code===null)return '';const d=makeScene(code,k),probe=document.createElement('canvas');probe.width=108;probe.height=192;const q=probe.getContext('2d');
- for(const p of[0,.5,1]){x.clearRect(0,0,1080,1920);d(p*3,p)}q.drawImage(document.getElementById(is3d?'g':'c'),0,0,108,192);
+ for(const p of[0,.17,.5,.83,1]){x.clearRect(0,0,1080,1920);d(p*5,p)}q.drawImage(document.getElementById(is3d?'g':'c'),0,0,108,192);
  const px=q.getImageData(0,24,108,115).data,seen=new Set();for(let i=0;i<px.length;i+=52)seen.add((px[i]>>3)+','+(px[i+1]>>3)+','+(px[i+2]>>3));return seen.size<4?'the picture is almost empty (check camera position, lights and object sizes)':''}catch(e){return String(e)}};
 try{K=makeKit(DATA.kit)}catch(e){console.error(e.message)}
 const cache=[];

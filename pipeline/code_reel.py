@@ -21,7 +21,9 @@ import auto_generate as ag  # noqa: E402
 TEMPLATE = os.path.join(ag.ROOT, 'jobs', 'auto_code_template.html')
 GUIDE = os.path.join(ag.ROOT, 'jobs', 'code_reel')
 ag.HISTORY = os.path.join(ag.ROOT, 'state', 'auto_code_history.json')   # own history
-BANNED = re.compile(r'\b(while|import|fetch|window|document|eval|Function|XMLHttpRequest|WebSocket|setTimeout|setInterval)\b|Math\.random|</')
+BANNED = re.compile(r'\b(while|import|fetch|window|document|eval|Function|XMLHttpRequest|WebSocket|setTimeout|setInterval)\b')
+# comments and string literals in JavaScript
+TOKEN = re.compile(r'''//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`''', re.S)
 API_2D = '''x is a 2D canvas context, 1080 wide. Draw only between y=240 and y=1390 (captions are drawn outside it). The ground is usually near y=1250.
 t = seconds since this line started, p = 0..1 progress through the line. Animate with them: something must move all the time.
 H helpers:
@@ -30,13 +32,27 @@ H.rect(x,y,w,h,color,radius) H.circle(x,y,r,color) H.ellipse(x,y,rx,ry,color,rot
 H.text(string,x,y,size,color) only for a short number or label
 H.person(x,feetY,scale,{wear:'kurta'|'saree'|'dhoti',color,face:'happy'|'sad'|'wow',pose:'stand'|'walk'|'point'|'raise',t:t})
 H.tree(x,baseY,scale) H.house(x,baseY,scale,color) H.diya(x,y,scale,t) H.stars(count,t) H.cloud(x,y,scale)
-H.R(i) fixed random 0..1, H.clamp(v,a,b), H.lerp(a,b,k)'''
+H.R(i) fixed random 0..1, H.clamp(v,a,b), H.lerp(a,b,k)
+For random numbers use H.R(i) or RND(), never Math.random.'''
 
 
 API_3D = '''Three.js 0.160 is given as THREE (no imports, no loaders, no textures from files, no TextGeometry). The picture is 1080x1920 portrait; captions cover
 the top 12% and the bottom 27%, so keep the subject in the middle. Use PerspectiveCamera(45, 1080/1920, 0.1, 2000), set scene.background,
 add lights (HemisphereLight and DirectionalLight), MeshStandardMaterial, groups of primitive shapes, Points for stars or particles.
-update(t,p) must set positions from t and p (no accumulating, no clock) and something must move all the time.'''
+update(t,p) must set positions from t and p (no accumulating, no clock) and something must move all the time.
+For random numbers use RND() (0..1, same in every frame), never Math.random.'''
+
+
+def clean(code):
+    """Repairs the usual slips of free models, so a good answer is not thrown away."""
+    code = str(code or '').strip()
+    code = re.sub(r'^```[a-zA-Z]*\s*|\s*```$', '', code).strip()                 # markdown fences
+    wrapped = re.match(r'^(?:function\s*\([^)]*\)|\([^()]*\)\s*=>)\s*\{(.*)\}\s*;?$', code, re.S)
+    if wrapped:                                                                  # the whole function instead of its body
+        code = wrapped.group(1).strip()
+    code = TOKEN.sub(lambda m: '' if m.group(0)[:2] in ('//', '/*') else m.group(0), code)
+    code = re.sub(r'\bMath\s*\.\s*random\b', 'RND', code)                        # the page's seeded random
+    return re.sub(r'\bwindow\b', 'win_', code)                                   # a house's window is not the browser's
 
 
 class Browser:
@@ -45,9 +61,12 @@ class Browser:
     def __init__(self, mode, style):
         from playwright.sync_api import sync_playwright
         self.pw = sync_playwright().start()
+        self.html = build({'mode': mode, 'style': style, 'hook': 'a', 'lines': ['a'], 'kit': '', 'scenes': ['']})
+        self.open()
+
+    def open(self):
         self.browser = self.pw.chromium.launch(args=['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         self.page = self.browser.new_page()
-        self.html = build({'mode': mode, 'style': style, 'hook': 'a', 'lines': ['a'], 'kit': '', 'scenes': ['']})
         self.page.route('**/*', self.serve)
         self.page.goto('http://reel.local/index.html')
         self.page.wait_for_function('window.__ready === true', timeout=60000)
@@ -62,7 +81,14 @@ class Browser:
         return route.abort()
 
     def error(self, kit, code=None):
-        return self.page.evaluate('([k, c]) => window.__try(k, c)', [kit, code])
+        from playwright.sync_api import TimeoutError as Slow
+        try:
+            done = self.page.wait_for_function('([k, c]) => ({e: window.__try(k, c)})', arg=[kit, code], timeout=30000)
+            return done.json_value()['e']
+        except Slow:                              # an endless loop hangs the page: start a new browser
+            self.browser.close()
+            self.open()
+            return 'the code takes too long to run (endless or huge loop); make it much lighter'
 
 
 def build(data):
@@ -78,10 +104,11 @@ def build(data):
 def check_code(browser, kit=None):
     """kit=None: the answer is the shared kit itself. Otherwise it is one scene that uses that kit."""
     def check(d):
-        code = str(d.get('code') or '').strip()
-        if not 100 <= len(code) <= 9000:
-            raise ValueError('code must be 100 to 9000 characters')
-        bad = BANNED.search(code)
+        code = clean(d.get('code'))
+        if not 100 <= len(code) <= 12000:
+            raise ValueError('code must be 100 to 12000 characters')
+        bare = TOKEN.sub(lambda m: m.group(0) if m.group(0)[0] == '`' else ' ', code)   # a word inside a string is fine
+        bad = BANNED.search(bare)
         if bad:
             raise ValueError('code must not use ' + bad.group(0))
         err = browser.error(code) if kit is None else browser.error(kit, code)
@@ -120,16 +147,19 @@ def guide(style):
     return text + '\nART STYLE (this wins over the look of any example): ' + style['guide']
 
 
-def check_plan(count, fixed_mode):
+def check_plan(lines, fixed_mode):
     def check(d):
         if fixed_mode:
             d['mode'] = fixed_mode
-        if d.get('mode') not in ('2d', '3d'):
+        d['mode'] = str(d.get('mode') or '').lower().strip()
+        if d['mode'] not in ('2d', '3d'):
             raise ValueError('mode must be 2d or 3d')
         if not str(d.get('look') or '').strip():
             raise ValueError('missing look')
-        if not isinstance(d.get('scenes'), list) or len(d['scenes']) != count:
-            raise ValueError('scenes must have exactly %d items' % count)
+        scenes = d.get('scenes')
+        if not isinstance(scenes, list) or len(scenes) * 4 < len(lines) * 3:
+            raise ValueError('scenes must have exactly %d items' % len(lines))
+        d['scenes'] = (scenes + lines[len(scenes):])[:len(lines)]     # a few missing or extra: fill from the line or cut
         return d
     return check
 
@@ -162,7 +192,7 @@ def generate(out):
         '%s Return JSON {"mode": "2d" or "3d", "look": art direction and color palette within the ART STYLE, "kit": the objects and '
         'characters that several scenes share, "scenes": [one English description per line: place, objects, camera, what moves]}.'
         % (guide(style), story['title'], numbered, json.dumps(story['characters'], ensure_ascii=False), choose),
-        check_plan(len(lines), fixed), 3500)
+        check_plan(lines, fixed), 3500)
     mode = plan['mode']
     api = API_3D if mode == '3d' else API_2D
     browser = Browser(mode, style_name)

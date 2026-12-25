@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 CONFIG = os.path.join(ROOT, 'jobs', 'auto_genres.json')
 RULES = os.path.join(ROOT, 'jobs', 'auto_script_rules.md')
+EXAMPLES = os.path.join(ROOT, 'jobs', 'auto_script_examples.md')
 HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 4   # scenes per image-prompt call: small requests fail less and fit small limits
@@ -87,6 +88,9 @@ def ask(prompt, check, size, avoid=None):
             body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if name.startswith('nvidia') else size,
                     'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
                                  {'role': 'user', 'content': prompt + note}]}
+            if name.startswith('groq'):
+                # Groq counts prompt + answer room against 8000 tokens a minute, so a long prompt leaves less room
+                body['max_tokens'] = min(size, max(2500, 7800 - len(prompt + note) // 3))
             if name.startswith('groq') and 'gpt-oss' in model:
                 body['reasoning_effort'] = 'medium' if size >= 3500 else 'low'   # more thought for scripts
             try:
@@ -226,6 +230,20 @@ def rules():
         return fh.read()
 
 
+def examples(count=2):
+    """A few random sample scripts, to show the writer different ways of telling. Never fails the run."""
+    try:
+        with open(EXAMPLES, encoding='utf-8') as fh:
+            parts = ['## ' + p.strip() for p in fh.read().split('\n## ')[1:]]
+    except OSError:
+        return ''
+    if not parts:
+        return ''
+    return ('EXAMPLES of good storytelling. Learn their clarity and variety; do not copy their topic, opening, structure or ending. '
+            'The rules above win on language: your lines stay in Devanagari with no Latin letters or digits.\n'
+            + '\n\n'.join(random.sample(parts, min(count, len(parts)))))
+
+
 VOICE_BRIEF = ('voice_style (English, 50 to 80 words, written for this exact script: the feeling of the opening, how the emotion builds and '
                'turns, where to slow down or pause, which moments get weight, wonder or tension, and how the last line lands; a warm, '
                'deep storyteller of a real science channel, never an advert or news reader)')
@@ -278,7 +296,7 @@ def generate(out_path):
     brief = make_brief(genre, used, recent)
     story = ask(
         'Write a Hindi short video script for Instagram Reels and YouTube Shorts. Area: %s.\n'
-        'Do not repeat or closely resemble these: %s.\n%s\n'
+        'Do not repeat or closely resemble these: %s.\n%s\n%s\n'
         'TOPIC BRIEF: %s\n'
         'You decide the structure, opening, order, tone and ending. Let this subject shape them; no template.\n'
         'Length: what the idea needs, about 30 seconds (8 to 11 lines), 45 seconds (12 to 16) or 60 seconds (17 to 22).%s\n'
@@ -286,7 +304,7 @@ def generate(out_path):
         'hook (short opening line), %s, lines (narration lines of 5 to 12 words, Devanagari only), '
         'characters (object: id -> one English sentence, at most 250 characters, fixing the look of each recurring person, animal or '
         'thing; people have Indian looks unless the topic needs others; at most 3; empty object if none).'
-        % (genre, '; '.join(used) or 'none yet', rules(),
+        % (genre, '; '.join(used) or 'none yet', rules(), examples(),
            json.dumps(brief, ensure_ascii=False) if brief else 'none, choose a fresh specific topic yourself',
            ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(MOODS), VOICE_BRIEF),
         check_story(gemini), 4500)

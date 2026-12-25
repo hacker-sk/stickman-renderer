@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entry point of the code reels workflow: code_reel.py with tolerant reading of model answers.
+"""Entry point of the code reels workflow: code_reel.py with tolerant reading of model answers and Nemotron first on NVIDIA.
 auto_generate.py stops with 'substring not found' when an answer has no JSON; here the answer is repaired or the model
 is told what was wrong. The other workflows are not touched.
 
@@ -48,6 +48,8 @@ def main():
         return r, (tidy(text) if r.status_code < 400 else text)
 
     ag.complete = complete
+    # Nemotron models first on NVIDIA, the others stay as fallbacks (the NVIDIA_TEXT_MODEL variable still overrides this)
+    ag.NVIDIA_MODELS = tuple(sorted(ag.NVIDIA_MODELS, key=lambda m: 'nemotron' not in m))
     code_reel.generate(sys.argv[sys.argv.index('--out') + 1])
 
 

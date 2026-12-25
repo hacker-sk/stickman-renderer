@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Auto reels: a free LLM (Groq -> NVIDIA -> OpenRouter) picks a topic from jobs/auto_genres.json and writes a
-normal shorts package (see pipeline/package.py). Used only by .github/workflows/auto_reels.yml.
+normal shorts package (see pipeline/package.py). Used by .github/workflows/auto_reels.yml; pipeline/code_reel.py reuses its model calls.
 
 Stages: topic brief -> script -> editor review -> picture plan -> picture check.
 
@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import time
 
@@ -26,13 +27,16 @@ HISTORY = os.path.join(ROOT, 'state', 'auto_history.json')
 MOODS = ('motivational', 'emotional', 'neutral')
 CHUNK = 4   # scenes per image-prompt call: small requests fail less and fit small limits
 DEAD = set()   # (key, model) pairs that are unusable for the rest of this run
+COOL = {}   # (key, model) -> time until which it is not called (rate limit or a passing server error)
 LAST = {'model': ''}   # model that gave the latest accepted answer
 NVIDIA_MODELS = ('moonshotai/kimi-k3.1-pro', 'minimaxai/minimax-m3.1-flash', 'z-ai/glm-5.3-flash',
                  'nvidia/nemotron-3.5-super-vl-120b-a12b', 'stepfun-ai/step-5-preview',
                  'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3-ultra-550b-a55b')
-IDLE_LIMIT = 180   # seconds with no data at all before giving up on a model
-TOTAL_LIMIT = 900  # seconds for one whole answer
-GROQ_TRIES = 6     # Groq only: more tries and longer waits than the other providers
+IDLE_LIMIT = 75    # seconds with no data at all before giving up on a model
+TOTAL_LIMIT = 420  # seconds for one whole answer
+MAX_WAIT = 300     # most seconds one request may sleep, only when every provider is cooling down
+GROQ_TRIES = 6     # failed tries one request allows Groq; other providers get 2
+DAILY = re.compile(r'per[ _-]?day|daily|\b[RT]PD\b|insufficient|credits', re.I)   # a limit that will not clear during this run
 
 
 def complete(url, key, body):
@@ -77,67 +81,98 @@ def providers():
     return out
 
 
+def bench(key=None, model=None, seconds=None):
+    """Set aside every provider matching key and/or model: for the rest of the run, or for some seconds."""
+    for _, _, k, m in providers():
+        if (key is None or k == key) and (model is None or m == model):
+            if seconds is None:
+                DEAD.add((k, m))
+            else:
+                COOL[(k, m)] = max(COOL.get((k, m), 0), time.time() + seconds)
+
+
 def ask(prompt, check, size, avoid=None):
     """Return check(parsed JSON) from the first provider that gives a usable answer. size = answer token limit.
-    avoid = a model to skip, so that a review comes from a different model than the draft."""
-    errors = []
-    for name, url, key, model in providers():
-        if (key, model) in DEAD or model == avoid:
+    avoid = a model to skip, so that a review comes from a different model than the draft.
+    A limited, silent or failing provider is set aside and the next one is used at once. The run only sleeps when
+    every usable provider is cooling down."""
+    errors, notes, fails, limits, waited = [], {}, {}, {}, 0.0
+    while True:
+        now = time.time()
+        alive = [p for p in providers() if (p[2], p[3]) not in DEAD and p[3] != avoid
+                 and fails.get((p[2], p[3]), 0) < (GROQ_TRIES if p[0].startswith('groq') else 2) and limits.get((p[2], p[3]), 0) < 6]
+        if not alive:
+            break
+        ready = [p for p in alive if COOL.get((p[2], p[3]), 0) <= now]
+        if not ready:
+            wait = min(COOL[(p[2], p[3])] for p in alive) - now + 1
+            if waited + wait > MAX_WAIT:
+                errors.append('every provider is rate limited')
+                break
+            print('[auto] all providers cooling down, waiting %d seconds' % wait, flush=True)
+            time.sleep(wait)
+            waited += wait
             continue
-        note = ''
-        groq = name.startswith('groq')
-        tries = GROQ_TRIES if groq else 3   # others: the 3rd try is only for a per-minute limit
-        retries = GROQ_TRIES if groq else 2   # tries for server errors, no reply and rejected answers
-        for attempt in range(1, tries + 1):
-            # reasoning models spend answer tokens on thinking, so NVIDIA gets double room; Groq is kept small for its per-minute limit
-            body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if name.startswith('nvidia') else size,
-                    'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
-                                 {'role': 'user', 'content': prompt + note}]}
-            if name.startswith('groq'):
-                # Groq counts prompt + answer room against 8000 tokens a minute, so a long prompt leaves less room
-                body['max_tokens'] = min(size, max(2500, 7800 - len(prompt + note) // 3))
-            if name.startswith('groq') and 'gpt-oss' in model:
-                body['reasoning_effort'] = 'medium' if size >= 3500 else 'low'   # more thought for scripts
-            try:
-                r, text = complete(url, key, body)
-                if r.status_code == 429:
-                    errors.append(name + ' ' + model + ': rate limit')
-                    wait = float(r.headers.get('retry-after') or (90 if groq else 65))
-                    if name.startswith('nvidia') or wait > (300 if groq else 90) or attempt == tries:
-                        break
-                    time.sleep(wait + (15 if groq else 2))
-                    continue
-                if r.status_code >= 400:
-                    errors.append('%s %s: HTTP %s %s' % (name, model, r.status_code, r.text[:150]))
-                    if r.status_code in (401, 402, 403, 404, 410):
-                        DEAD.add((key, model))
-                    if r.status_code < 500 or attempt >= retries:
-                        break
-                    if name.startswith('nvidia'):
-                        break
-                    time.sleep(45 if groq else 15)
-                    continue
+        name, url, key, model = ready[0]
+        pair = (key, model)
+        groq, nvidia = name.startswith('groq'), name.startswith('nvidia')
+        note = notes.get(pair, '')
+        # reasoning models spend answer tokens on thinking, so NVIDIA gets double room; Groq is kept small for its per-minute limit
+        body = {'model': model, 'temperature': 0.8, 'max_tokens': size * 2 if nvidia else size,
+                'messages': [{'role': 'system', 'content': 'Reply with one JSON object only.'},
+                             {'role': 'user', 'content': prompt + note}]}
+        if groq:
+            # Groq counts prompt + answer room against 8000 tokens a minute, so a long prompt leaves less room
+            body['max_tokens'] = min(size, max(2500, 7800 - len(prompt + note) // 3))
+        if groq and 'gpt-oss' in model:
+            body['reasoning_effort'] = 'medium' if size >= 3500 else 'low'   # more thought for scripts
+        try:
+            r, text = complete(url, key, body)
+            if r.status_code == 429:
+                limits[pair] = limits.get(pair, 0) + 1
+                try:
+                    wait = float(r.headers.get('retry-after') or 60)
+                except ValueError:
+                    wait = 60.0
+                if DAILY.search(r.text) or wait > 900:
+                    errors.append(name + ' ' + model + ': daily quota used up, not used again in this run')
+                    bench(key, None if name == 'openrouter' else model)
+                else:
+                    errors.append(name + ' ' + model + ': rate limit, set aside for %d seconds' % wait)
+                    bench(key, None if nvidia else model, max(wait, 5) + 2)   # NVIDIA limits the whole key
+            elif r.status_code >= 400:
+                errors.append('%s %s: HTTP %s %s' % (name, model, r.status_code, r.text[:150]))
+                if r.status_code in (401, 402):
+                    bench(key)   # bad key or no credit left
+                elif r.status_code in (404, 410):
+                    bench(None, model)
+                elif r.status_code == 403:
+                    bench(key, model)
+                elif r.status_code >= 500 and groq:
+                    fails[pair] = fails.get(pair, 0) + 1
+                    bench(key, model, 20)
+                else:
+                    fails[pair] = 99   # this request does not work here
+                    if r.status_code >= 500:
+                        bench(key, model, 120)
+            else:
                 text = text.split('</think>')[-1]
                 result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
                 print('[auto] answer from', name, model, flush=True)
                 LAST['model'] = model
                 return result
-            except requests.RequestException as ex:
-                errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                if attempt < retries and not name.startswith('nvidia'):
-                    print('[auto] no reply yet, trying again:', name, model, flush=True)
-                    time.sleep(60 if groq else 30)
-                    continue
-                # no reply: it is slow for every key, so skip it on all of them
-                DEAD.update((k, m) for _, _, k, m in providers() if m == model)
-                break
-            except Exception as ex:  # noqa
-                errors.append(name + ' ' + model + ': ' + str(ex)[:150])
-                if attempt >= retries:
-                    break
-                note = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
-                time.sleep(15 if groq else 3)
-        print('[auto] moving on from', name, model, '|', errors[-1] if errors else '', flush=True)
+        except requests.RequestException as ex:
+            errors.append(name + ' ' + model + ': no reply: ' + str(ex)[:150])
+            if groq:
+                fails[pair] = fails.get(pair, 0) + 1
+                bench(key, model, 20)
+            else:
+                bench(None, model)   # it is slow for every key, so skip it on all of them
+        except Exception as ex:  # noqa
+            errors.append(name + ' ' + model + ': ' + str(ex)[:150])
+            fails[pair] = fails.get(pair, 0) + 1
+            notes[pair] = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
+        print('[auto]', errors[-1][:250], flush=True)
     raise SystemExit('Every text provider failed: ' + ' | '.join(errors[-8:]))
 
 

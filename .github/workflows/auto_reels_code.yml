@@ -1,8 +1,9 @@
 name: Auto Reels with Code Video Shorts
 
 # Free models write the whole reel package (pipeline/code_reel.py), which is pushed to hacker-sk/code-video-shorts.
-# Its Make Reel workflow voices, renders, and uploads it. Needs the secret CVS_TOKEN: a fine-grained GitHub token for
-# code-video-shorts with "Contents: read and write". No schedule: run it by hand.
+# Its Make Reel workflow voices and renders it, and its Zernio Post workflow posts it. Needs the secret CVS_TOKEN: a
+# fine-grained GitHub token for code-video-shorts with "Contents: read and write".
+# Run by hand, or on a random timer by auto_reels_code_schedule.yml.
 
 on:
   push:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       post:
-        description: "Upload the video (off = code-video-shorts only renders it)"
+        description: "Post the video through Zernio (off = code-video-shorts only renders it)"
         type: boolean
         default: false
       send_unreviewed:
@@ -106,7 +107,9 @@ jobs:
           mkdir -p "$DIR"
           cp /tmp/reel/index.html /tmp/reel/video.json /tmp/reel/post.json /tmp/reel/package.json "$DIR/"
           if [ -f /tmp/reel/audio.json ]; then cp /tmp/reel/audio.json "$DIR/"; fi
-          if [ "$POST" != "true" ]; then echo "test run, do not upload" > "$DIR/nopost"; fi
+          # nopost keeps Make Reel from posting to Buffer; the zernio file makes Zernio Post publish it
+          echo "not posted by Make Reel" > "$DIR/nopost"
+          if [ "$POST" = "true" ]; then echo "post through Zernio" > "$DIR/zernio"; fi
           cd cvs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -114,7 +117,7 @@ jobs:
           git commit -m "Auto code reel $NAME"
           git pull --rebase
           git push
-          echo "Sent $NAME. Follow it in code-video-shorts > Actions > Make Reel." >> "$GITHUB_STEP_SUMMARY"
+          echo "Sent $NAME. Follow it in code-video-shorts > Actions > Make Reel, then Zernio Post." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remember the topic
         if: success() && env.POST == 'true'

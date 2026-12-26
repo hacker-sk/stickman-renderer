@@ -1,6 +1,8 @@
 """Plugs the shared asset library (code-video-shorts/library, checked out at cvs/) into 2D code reels: every *.js there is
-inlined into the reel page and its item names and options are added to the model prompts. Groq gets a shorter list, only
-what the request mentions. If the library is missing or broken, nothing changes."""
+inlined into the reel page and its item names and options are added to the model prompts. The writers are asked to prefer
+it but stay free to draw anything themselves. In the test browser a wrong pose, face, time, camera move or option name is
+an error, so the model is asked again. Groq gets a shorter list, only what the request mentions. If the library is missing
+or broken, nothing changes."""
 import json
 import os
 import re
@@ -13,6 +15,8 @@ CALLS = (('bg', 'A.bg(name,{time:"day|night|dusk|dawn|monsoon|sepia"})'), ('who'
          ('animal', 'A.animal(name,x,y,scale,opts)'), ('thing', 'A.thing(name,x,y,scale,opts)'), ('fx', 'A.fx(name,opts)'))
 POSES = 'stand walk run point think cheer shock sit namaste wave carry read'   # as in people.js
 FACES = 'happy sad angry wow laugh think'
+TIMES = 'dawn day dusk night monsoon sepia'    # as in core.js
+MOVES = 'push pull left right up tilt shake'
 HOW = ('Options. k is progress 0..1: use k=A.step(p,from,to) to animate. A.who opts {pose,pose2,k,face,flip}, k moves pose '
        'into pose2; pose: %s; face: %s. A.animal and A.thing also take {color,flip}; auto, bus, train, bicycle, cart take '
        '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big '
@@ -24,6 +28,14 @@ CORE_FX = ('say', 'tag', 'arrow', 'burst')   # always in the short list
 LIST = '''const [args,files]=JSON.parse(require('fs').readFileSync(0,'utf8')),lib={},H={clamp:v=>v,R:()=>0,lerp:a=>a},good=[];
 for(const [name,src] of files){try{new Function(...args,src)({},H,Math.PI,'serif',()=>0,lib);good.push(name)}catch(e){console.error(name+': '+e.message)}}
 console.log(JSON.stringify([good,lib.index()]))'''
+# wraps the loaded library; acts only where window.__strict is set (the test browser), never in the finished video
+STRICT = '''{const A=globalThis.A,[known,poses,faces,times,moves]=%s,
+must=(what,v,ok)=>{if(v!=null&&!ok.includes(v))throw new Error('unknown '+what+' "'+v+'". Use one of: '+ok.join(' '))},
+keys=(call,o)=>{for(const k in o)if(!known.includes(k))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
+for(const [name,at,check] of [['who',4,o=>{must('pose',o.pose,poses);must('pose',o.pose2,poses);must('face',o.face,faces)}],['animal',4],['thing',4],['bg',1,o=>must('time',o.time,times)],['fx',1]]){
+const plain=A&&A[name];if(plain)A[name]=(...a)=>{if(window.__strict){const o=a[at]||{};keys('A.'+name,o);if(check)check(o)}return plain(...a)}}
+const cam=A&&A.cam;if(cam)A.cam=(...a)=>{if(window.__strict)must('camera move',a[0],moves);return cam(...a)}}
+'''
 
 
 def load():
@@ -41,11 +53,21 @@ def load():
     return [f for f in files if f[0] in good], index
 
 
+def known_options(files):
+    """Every option name the library reads or documents. Deliberately generous: a valid call must never be refused."""
+    source = '\n'.join(src for _, src in files)
+    found = set(re.findall(r'\.([A-Za-z_]\w*)', source)) | {'alpha', 'rot', 'flip', 'seed', 'tint'}
+    for group in re.findall(r'\{([\w\s,:.]*)\}', source):   # destructuring and the {..} in item notes
+        found.update(part.split(':')[0].strip() for part in group.split(','))
+    return sorted(n for n in found if n)
+
+
 def script(files):
     def js(value):
         return json.dumps(value).replace('<', '\\u003c')
-    return ('const __lib={};for(const [n,s] of %s){try{new Function(...%s,s)(x,H,PI,FONT,()=>NOW,__lib)}'
-            'catch(e){console.error("library "+n+": "+e.message)}}\n' % (js(files), js(ARGS)))
+    loader = ('const __lib={};for(const [n,s] of %s){try{new Function(...%s,s)(x,H,PI,FONT,()=>NOW,__lib)}'
+              'catch(e){console.error("library "+n+": "+e.message)}}\n' % (js(files), js(ARGS)))
+    return loader + STRICT % js([known_options(files), POSES.split(), FACES.split(), TIMES.split(), MOVES.split()])
 
 
 def options(index):
@@ -72,12 +94,15 @@ def prompt(index, text=None):
                  for kind, items in index.items()}
     lines = ['%s: %s' % (call, ' '.join(n + ('*' if '(centre)' in note else '') for n, note in index[kind].items()))
              for kind, call in CALLS if index.get(kind)]
-    intro = ('\nREADY-MADE LIBRARY (object A, already loaded). When an item fits, call it instead of drawing your own, in the '
-             'shared kit too: never redraw a listed item. Use only these names. Origin is the bottom centre (* = centre), about '
+    intro = ('\nREADY-MADE LIBRARY (object A, already loaded). Prefer it: use a library item wherever one fits (background, '
+             'characters, animals, objects, effects), in the shared kit too. It is a help, not a limit: when the story needs '
+             'something the list does not have, or an action or detail an item cannot show, draw and animate it yourself in '
+             'code, and mix both freely. Call only these library names. Origin is the bottom centre (* = centre), about '
              '200px tall at scale 1. Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
              if text is None else
-             '\nLIBRARY (object A, loaded): call these instead of drawing them, only these names. Origin bottom centre '
-             '(* = centre), 200px at scale 1. A.bg first, then A.cam("push"|"pull"|"left"|"right",p).\n')
+             '\nLIBRARY (object A, loaded): prefer these wherever one fits, and draw anything else yourself. Only these '
+             'library names. Origin bottom centre (* = centre), 200px at scale 1. A.bg first, then '
+             'A.cam("push"|"pull"|"left"|"right",p).\n')
     return intro + '\n'.join(lines) + '\n' + (HOW if text is None else SHORT_HOW) + '\n' + options(index)
 
 
@@ -97,6 +122,17 @@ def lighten(url, body, full, index):
     return body
 
 
+def strict_browser(cr):
+    """Every test browser, also a reopened one, refuses wrong names."""
+    plain = cr.Browser.open
+
+    def opened(self):
+        plain(self)
+        self.page.evaluate('window.__strict=true')
+
+    cr.Browser.open = opened
+
+
 def attach(cr):
     try:
         files, index = load()
@@ -112,6 +148,7 @@ def attach(cr):
         return html if data.get('mode') == '3d' else html.replace('const makeKit=', code + 'const makeKit=', 1)
 
     cr.build = build
+    strict_browser(cr)
     full = prompt(index)
     cr.API_2D += full
     import code_reel_run as base

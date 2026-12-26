@@ -14,6 +14,10 @@ on:
         description: "Upload the video (off = code-video-shorts only renders it)"
         type: boolean
         default: false
+      send_unreviewed:
+        description: "Send the reel even if the picture review could not run"
+        type: boolean
+        default: false
       style:
         description: "Art style (auto = 2D cartoon)"
         type: choice
@@ -39,9 +43,10 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-24.04
-    timeout-minutes: 210   # OpenRouter may use 60; the other providers need room after it
+    timeout-minutes: 240   # OpenRouter may use 90; the other providers and the last review need room after it
     env:
       POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
+      SEND_UNREVIEWED: ${{ github.event_name == 'workflow_dispatch' && inputs.send_unreviewed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +97,10 @@ jobs:
       - name: Send the package to code-video-shorts (starts Make Reel)
         run: |
           set -e
+          if [ -f /tmp/reel/review_held ] && [ "$SEND_UNREVIEWED" != "true" ]; then
+            echo "::error::Reel not sent: $(cat /tmp/reel/review_held). The package is kept in this run's artifacts."
+            exit 1
+          fi
           NAME="auto-code-${{ github.run_number }}-${{ github.run_attempt }}"
           DIR="cvs/reels/$NAME"
           mkdir -p "$DIR"

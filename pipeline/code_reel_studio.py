@@ -236,7 +236,9 @@ def make(out):
                 found = inpage('([k,c]) => window.__audit(k,c)', [kit, code]) if mode == '2d' else []
             except Exception as ex:  # noqa
                 found = ['it fails at some moments: ' + str(ex).split('\n')[0][:200]]
-            if code.count('\n') < 40:
+            # a library call draws a whole item, so a scene that uses the library is rightly shorter
+            used = sum(code.count('A.%s(' % k) for k in ('bg', 'who', 'animal', 'thing', 'fx'))
+            if code.count('\n') + 8 * used < 40:
                 found.append('only %d lines: add the missing detail, depth and beats (60 to 90 lines)' % (code.count('\n') + 1))
             return found
 

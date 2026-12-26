@@ -1,5 +1,5 @@
 """One memory of failed and limited models for every request of the code reel (writer, picture review, OpenRouter steps).
-Also repairs the usual animation toolkit slips in model-written code."""
+Also repairs the usual toolkit and shared kit slips in model-written code."""
 import re
 import sys
 import time
@@ -10,6 +10,7 @@ import requests
 WRONG_HELPER = re.compile(r'(?<![\w.$])T\.(lerp|clamp|R)\s*\(')
 USES_T = re.compile(r'(?<![\w.$])T\.(seg|ease|back|at|cam|guy|draw|arrow|burst|particles|waves|hills|mesh|label|wipe)\s*\(')
 HAS_T = re.compile(r'(?:\b(?:const|let|var)\s+|,\s*)T\s*=(?!=)')
+BARE_DRAW = re.compile(r'(?<![\w.$])(draw[A-Z_]\w*)\s*\(')
 
 
 def with_toolkit(code):
@@ -20,10 +21,30 @@ def with_toolkit(code):
     return code
 
 
+def with_kit_calls(code, kit):
+    """drawTree(...) in a scene, where drawTree is in the shared kit, becomes K.drawTree(...). A name that is nowhere
+    stays as it is, so the model is told and asked again."""
+    for name in set(BARE_DRAW.findall(code)):
+        n = re.escape(name)
+        own = re.search(r'\b(?:function|const|let|var)\s+%s\b|\{[^{}]*\b%s\b[^{}]*\}\s*=\s*K\b|(?<![\w.$])%s\s*=(?!=)'
+                        % (n, n, n), code)
+        if not own and re.search(r'\b%s\b' % n, kit):
+            code = re.sub(r'(?<![\w.$])%s(?=\s*\()' % n, 'K.' + name, code)
+    return code
+
+
 def install(base, ag):
     import code_reel
-    clean = code_reel.clean
+    clean, plain = code_reel.clean, code_reel.check_code
     code_reel.clean = lambda code: with_toolkit(clean(code))
+
+    def check_code(browser, kit=None):
+        run = plain(browser, kit)
+        if kit is None:
+            return run
+        return lambda d: run(dict(d, code=with_kit_calls(str(d.get('code') or ''), kit)))
+
+    code_reel.check_code = check_code
 
     send = base.stream
     base.raw_stream = send   # for the last review, which keeps its own memory of failures

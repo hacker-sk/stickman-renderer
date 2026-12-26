@@ -1,11 +1,30 @@
-"""One memory of failed and limited models for every request of the code reel (writer, picture review, OpenRouter steps)."""
+"""One memory of failed and limited models for every request of the code reel (writer, picture review, OpenRouter steps).
+Also repairs the usual animation toolkit slips in model-written code."""
+import re
 import sys
 import time
 
 import requests
 
+# maths helpers live on H, not on T
+WRONG_HELPER = re.compile(r'(?<![\w.$])T\.(lerp|clamp|R)\s*\(')
+USES_T = re.compile(r'(?<![\w.$])T\.(seg|ease|back|at|cam|guy|draw|arrow|burst|particles|waves|hills|mesh|label|wipe)\s*\(')
+HAS_T = re.compile(r'(?:\b(?:const|let|var)\s+|,\s*)T\s*=(?!=)')
+
+
+def with_toolkit(code):
+    """A scene that uses T without declaring it would fail to run: declare it."""
+    code = WRONG_HELPER.sub(r'H.\1(', code)
+    if USES_T.search(code) and not HAS_T.search(code):
+        code = 'const T=H.T;\n' + code
+    return code
+
 
 def install(base, ag):
+    import code_reel
+    clean = code_reel.clean
+    code_reel.clean = lambda code: with_toolkit(clean(code))
+
     send = base.stream
     base.raw_stream = send   # for the last review, which keeps its own memory of failures
     bad = set()   # (key, model, is_picture) not to be asked again in this run

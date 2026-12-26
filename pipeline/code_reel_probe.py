@@ -20,6 +20,7 @@ import code_reel  # noqa: E402
 import code_reel_chain  # noqa: E402
 import code_reel_guard  # noqa: E402
 import code_reel_quality  # noqa: E402
+import code_reel_review  # noqa: E402
 import code_reel_split  # noqa: E402,F401  (sets base.direct_2d)
 import code_reel_run as base  # noqa: E402
 
@@ -99,6 +100,7 @@ def main():
     code_library.attach(code_reel)
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)
+    code_reel_review.install(base, ag)
     full_screen()
     base.main()
 

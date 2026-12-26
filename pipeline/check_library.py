@@ -33,6 +33,22 @@ def test(call):
             'if(p===.5&&!n)throw new Error("draws nothing")' % call)
 
 
+def check_groq(index):
+    """Groq must get a shorter list that keeps what the request mentions; other providers the full one."""
+    full = lib.prompt(index)
+    ask = 'A peacock by the river at night with a lantern.'
+    body = {'max_tokens': 3000, 'messages': [{'role': 'user', 'content': ask + full}]}
+    short = lib.lighten('https://api.groq.com/openai/v1/chat/completions', body, full, index)['messages'][0]['content']
+    note('library text: %d characters, for Groq %d' % (len(full), len(short) - len(ask)))
+    if len(short) - len(ask) > len(full) * 0.7:
+        FAILS.append('the Groq list is not much shorter')
+    for word in ('peacock', 'lantern', 'river'):
+        if word not in short[len(ask):]:
+            FAILS.append('the Groq list lacks ' + word)
+    if lib.lighten('https://openrouter.ai/api/v1/chat/completions', body, full, index) is not body:
+        FAILS.append('the request to another provider was changed')
+
+
 def run():
     files, index = lib.load()
     note('files: ' + ', '.join(f[0] for f in files))
@@ -42,10 +58,13 @@ def run():
         for name in names:
             if cr.clean('"%s"' % name) != '"%s"' % name:
                 FAILS.append('%s %s: the code cleaner changes this name' % (kind, name))
+    missing = [n for n in sorted(os.listdir(lib.FOLDER)) if n.endswith('.js') and n not in [f[0] for f in files]]
+    FAILS.extend('%s: the file does not load' % n for n in missing)
     size = len(cr.API_2D)
     lib.attach(cr)
     note('prompt grows by %d characters' % (len(cr.API_2D) - size))
     note('options listed: ' + lib.options(index))
+    check_groq(index)
 
     with open(os.path.join(base.KITDIR, 'toon.js'), encoding='utf-8') as fh:
         toon = fh.read()

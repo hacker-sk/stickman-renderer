@@ -1,6 +1,6 @@
 """Plugs the shared asset library (code-video-shorts/library, checked out at cvs/) into 2D code reels: every *.js there is
-inlined into the reel page and its item names and options are added to the model prompts. If the library is missing or
-broken, nothing changes."""
+inlined into the reel page and its item names and options are added to the model prompts. Groq gets a shorter list, only
+what the request mentions. If the library is missing or broken, nothing changes."""
 import json
 import os
 import re
@@ -16,6 +16,8 @@ FACES = 'happy sad angry wow laugh think'
 HOW = ('Options. k is progress 0..1: use k=A.step(p,from,to) to animate. A.who opts {pose,pose2,k,face,flip}, k moves pose '
        'into pose2; pose: %s; face: %s. A.animal and A.thing also take {color,flip}; auto, bus, train, bicycle, cart take '
        '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}.' % (POSES, FACES))
+SHORT_HOW = 'k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s.' % (POSES, FACES)
+CORE_FX = ('say', 'tag', 'arrow', 'burst')   # always in the short list
 # runs the files without drawing, only to collect the item names
 LIST = '''const [args,files]=JSON.parse(require('fs').readFileSync(0,'utf8')),lib={},H={clamp:v=>v,R:()=>0,lerp:a=>a},good=[];
 for(const [name,src] of files){try{new Function(...args,src)({},H,Math.PI,'serif',()=>0,lib);good.push(name)}catch(e){console.error(name+': '+e.message)}}
@@ -55,14 +57,42 @@ def options(index):
     return ' '.join(found)
 
 
-def prompt(index):
-    """Names and options only, to keep requests small. * marks an item whose origin is its centre."""
+def mentioned(name, text):
+    return re.search(r'\b%s(?:e?s)?\b' % name.replace('_', '[ _]'), text, re.I) is not None
+
+
+def prompt(index, text=None):
+    """Names and options only. * marks an item whose origin is its centre. With text (for Groq): every background and
+    character, but only the animals, objects and effects that the text mentions."""
+    if text is not None:
+        index = {kind: items if kind in ('bg', 'who') else
+                 {n: note for n, note in items.items() if mentioned(n, text) or (kind == 'fx' and n in CORE_FX)}
+                 for kind, items in index.items()}
     lines = ['%s: %s' % (call, ' '.join(n + ('*' if '(centre)' in note else '') for n, note in index[kind].items()))
              for kind, call in CALLS if index.get(kind)]
-    return ('\nREADY-MADE LIBRARY (object A, already loaded). When an item fits, call it instead of drawing your own, in the '
-            'shared kit too: never redraw a listed item. Use only these names. Origin is the bottom centre (* = centre), about '
-            '200px tall at scale 1. Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
-            + '\n'.join(lines) + '\n' + HOW + '\n' + options(index))
+    intro = ('\nREADY-MADE LIBRARY (object A, already loaded). When an item fits, call it instead of drawing your own, in the '
+             'shared kit too: never redraw a listed item. Use only these names. Origin is the bottom centre (* = centre), about '
+             '200px tall at scale 1. Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
+             if text is None else
+             '\nLIBRARY (object A, loaded): call these instead of drawing them, only these names. Origin bottom centre '
+             '(* = centre), 200px at scale 1. A.bg first, then A.cam("push"|"pull"|"left"|"right",p).\n')
+    return intro + '\n'.join(lines) + '\n' + (HOW if text is None else SHORT_HOW) + '\n' + options(index)
+
+
+def lighten(url, body, full, index):
+    """Groq counts prompt plus answer against a small per-minute limit: it gets the short list."""
+    if 'api.groq.com' not in url:
+        return body
+    body = dict(body, messages=list(body['messages']))
+    for i, message in enumerate(body['messages']):
+        text = message['content']
+        if isinstance(text, str) and full in text:
+            new = text.replace(full, prompt(index, text.replace(full, '')))
+            body['messages'][i] = dict(message, content=new)
+            # if the long prompt had cut the answer room (auto_generate.ask), give that room back
+            if body.get('max_tokens') == max(2500, 7800 - len(text) // 3):
+                body['max_tokens'] = max(2500, 7800 - len(new) // 3)
+    return body
 
 
 def attach(cr):
@@ -80,5 +110,9 @@ def attach(cr):
         return html if data.get('mode') == '3d' else html.replace('const makeKit=', code + 'const makeKit=', 1)
 
     cr.build = build
-    cr.API_2D += prompt(index)
+    full = prompt(index)
+    cr.API_2D += full
+    import code_reel_run as base
+    send = base.stream
+    base.stream = lambda url, key, body: send(url, key, lighten(url, body, full, index))
     print('[library] %d items loaded' % sum(map(len, index.values())), flush=True)

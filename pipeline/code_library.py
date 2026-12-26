@@ -15,8 +15,10 @@ POSES = 'stand walk run point think cheer shock sit namaste wave carry read'   #
 FACES = 'happy sad angry wow laugh think'
 HOW = ('Options. k is progress 0..1: use k=A.step(p,from,to) to animate. A.who opts {pose,pose2,k,face,flip}, k moves pose '
        'into pose2; pose: %s; face: %s. A.animal and A.thing also take {color,flip}; auto, bus, train, bicycle, cart take '
-       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}.' % (POSES, FACES))
-SHORT_HOW = 'k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s.' % (POSES, FACES)
+       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big '
+       '(scale 2 to 3.5) and keep labels between y=380 and y=1300.' % (POSES, FACES))
+SHORT_HOW = ('k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s. Main subject scale 2 to 3.5; labels '
+             'between y=380 and y=1300.' % (POSES, FACES))
 CORE_FX = ('say', 'tag', 'arrow', 'burst')   # always in the short list
 # runs the files without drawing, only to collect the item names
 LIST = '''const [args,files]=JSON.parse(require('fs').readFileSync(0,'utf8')),lib={},H={clamp:v=>v,R:()=>0,lerp:a=>a},good=[];
@@ -47,9 +49,9 @@ def script(files):
 
 
 def options(index):
-    """'name{...}' for every object and effect whose note lists its options."""
+    """'name{...}' for every animal, object and effect whose note lists its options."""
     found = []
-    for kind in ('thing', 'fx'):
+    for kind in ('animal', 'thing', 'fx'):
         for name, note in index.get(kind, {}).items():
             m = re.search(r'\{.*\}', note)
             if m and m.group(0) != '{color}':

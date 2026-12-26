@@ -53,6 +53,17 @@ def probe(url, key, model, content):
         return False, str(ex)[:150]
 
 
+def full_screen():
+    """Tell the writers about the layout of polish.js: no caption bars, a title over the first scenes."""
+    code_reel.API_2D = code_reel.API_2D.replace(
+        'Draw only between y=240 and y=1390 (captions are drawn outside it).',
+        'The frame is 1920 tall and fully visible, with no captions: keep the action between y=240 and y=1390 and continue '
+        'the background and ground down to y=1920.')
+    code_reel_chain.SCENE_RULES += (
+        '\n- The video is full screen: background and floor continue down to y=1920, with some foreground detail between '
+        'y 1400 and 1750.\n- A title covers y 230..620 in the first two scenes: put no text or faces there in those scenes.')
+
+
 def main():
     keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if os.environ.get(n)]
     text = {(url, key, model) for _, url, key, model in ag.providers()}
@@ -86,6 +97,7 @@ def main():
             fh.write('### Model check\n\n' + '\n\n'.join(lines) + '\n')
     code_library.attach(code_reel)
     code_reel_chain.install(base, ag, code_reel)
+    full_screen()
     base.main()
 
 

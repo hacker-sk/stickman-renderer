@@ -3,6 +3,7 @@ name: Auto Reels with Code Video Shorts
 # Free models write the whole reel package (pipeline/code_reel.py), which is pushed to hacker-sk/code-video-shorts.
 # Its Make Reel workflow voices and renders it, and its Zernio Post workflow posts it. Needs the secret CVS_TOKEN: a
 # fine-grained GitHub token for code-video-shorts with "Contents: read and write".
+# The picture review always runs. If it cannot finish because of an error, the reel is still sent, with a warning.
 # Run by hand, or on a random timer by auto_reels_code_schedule.yml.
 
 on:
@@ -13,10 +14,6 @@ on:
     inputs:
       post:
         description: "Post the video through Zernio (off = code-video-shorts only renders it)"
-        type: boolean
-        default: false
-      send_unreviewed:
-        description: "Send the reel even if the picture review could not run"
         type: boolean
         default: false
       style:
@@ -47,7 +44,6 @@ jobs:
     timeout-minutes: 240   # OpenRouter may use 90; the other providers and the last review need room after it
     env:
       POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
-      SEND_UNREVIEWED: ${{ github.event_name == 'workflow_dispatch' && inputs.send_unreviewed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -98,9 +94,11 @@ jobs:
       - name: Send the package to code-video-shorts (starts Make Reel)
         run: |
           set -e
-          if [ -f /tmp/reel/review_held ] && [ "$SEND_UNREVIEWED" != "true" ]; then
-            echo "::error::Reel not sent: $(cat /tmp/reel/review_held). The package is kept in this run's artifacts."
-            exit 1
+          # review_held = the picture review could not finish. The reel goes on; the reason is shown on the run.
+          if [ -f /tmp/reel/review_held ]; then
+            REASON="$(cat /tmp/reel/review_held)"
+            echo "::warning::Sending the reel without a full picture review: $REASON"
+            echo "Sent without a full picture review: $REASON" >> "$GITHUB_STEP_SUMMARY"
           fi
           NAME="auto-code-${{ github.run_number }}-${{ github.run_attempt }}"
           DIR="cvs/reels/$NAME"

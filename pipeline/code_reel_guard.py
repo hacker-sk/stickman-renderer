@@ -7,6 +7,7 @@ import requests
 
 def install(base, ag):
     send = base.stream
+    base.raw_stream = send   # for the last review, which keeps its own memory of failures
     bad = set()   # (key, model, is_picture) not to be asked again in this run
 
     def stream(url, key, body):

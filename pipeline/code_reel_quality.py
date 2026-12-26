@@ -7,10 +7,15 @@ import re
 import sys
 import time
 
+import requests
+
 STEP_TIME = 65 * 60          # step-by-step path (was 45 minutes)
 OPENROUTER_TIME = 90 * 60    # both OpenRouter paths together (was 60)
 REVIEW_TIME = 15 * 60        # reserved for the last review ...
 REPAIR_TIME = 20 * 60        # ... and for rewriting the weakest scenes after it
+JOB_TIME = 220 * 60          # both stop here at the latest, so the job (240 minutes) can still keep the package
+SILENCE = 150                # seconds a reviewer may send nothing (writing allows 300)
+END = [float('inf')]
 NEEDED = 0.75                # share of scenes that a vision model must have seen
 GOOD, REPAIRS = 7, 4         # scenes scoring below GOOD are rewritten, at most REPAIRS of them
 NVIDIA = 'https://integrate.api.nvidia.com/v1/chat/completions'
@@ -58,13 +63,26 @@ def reviewers():
     return out
 
 
-def look(base, ag, sheet, line, deadline, dead, resting):
-    """(score, fixes) from the first vision model that answers. Busy models are asked again until the deadline."""
+def look(base, ag, sheet, line, deadline, memory):
+    """(score, fixes) from the first vision model that answers. Busy models are asked again until the deadline. The last
+    review starts with a clean slate: a model that was limited or dropped a connection while writing may well answer now."""
     prompt = ('Three moments (start, middle, end) of one animated scene, left to right. Narration: %s\nJudge as a strict '
               'animation director: clear without sound, objects recognisable and where the narration says they are, nothing '
               'covering a face or a label, empty space, real change over time. Reply with JSON only: {"score": 1-10, '
               '"fixes": [up to 4 concrete drawing changes]}.' % line)
     content = [{'type': 'text', 'text': prompt}, {'type': 'image_url', 'image_url': {'url': sheet}}]
+    send = getattr(base, 'raw_stream', base.stream)   # not through the writing phase's memory of failures
+    dead, resting, faults = memory.setdefault('dead', set()), memory.setdefault('resting', {}), memory.setdefault('faults', {})
+
+    def fault(url, model):
+        """No usable answer: every key of this model rests, so another model gets the next turn; three in a row drop it."""
+        faults[(url, model)] = faults.get((url, model), 0) + 1
+        for u, k, m in reviewers():
+            if (u, m) == (url, model):
+                resting[(k, m)] = time.time() + 60
+                if faults[(url, model)] >= 3:
+                    dead.add((k, m))
+
     while time.time() < deadline:
         alive = [p for p in reviewers() if p[1:] not in dead]
         if not alive:
@@ -74,20 +92,28 @@ def look(base, ag, sheet, line, deadline, dead, resting):
             time.sleep(max(1.0, min(min(resting[p[1:]] for p in alive), deadline) - time.time()))
             continue
         url, key, model = ready[0]
+        silence, base.SILENCE = base.SILENCE, SILENCE
         try:
-            r, text = base.stream(url, key, {'model': model, 'temperature': 0.2, 'max_tokens': 12000,
-                                             'messages': [{'role': 'user', 'content': content}]})
-            if r.status_code < 400:
+            r, text = send(url, key, {'model': model, 'temperature': 0.2, 'max_tokens': 12000,
+                                      'messages': [{'role': 'user', 'content': content}]})
+            code = r.status_code
+            if code < 400:
                 d = json.loads(base.tidy(text))
-                return float(d['score']), [str(f) for f in d.get('fixes') or []][:4]
-            print('[quality] reviewer HTTP %s | %s' % (r.status_code, model), flush=True)
-            if r.status_code in (400, 401, 402, 404, 410) or ag.DAILY.search(r.text):
-                dead.add((key, model))
+                verdict = float(d['score']), [str(f) for f in d.get('fixes') or []][:4]
+                faults.pop((url, model), None)
+                return verdict
+            print('[quality] reviewer HTTP %s | %s' % (code, model), flush=True)
+            if code == 408 or (code == 429 and not ag.DAILY.search(r.text)):
+                resting[(key, model)] = time.time() + 60    # busy: ask again later, however often
+            elif code < 500:
+                dead.add((key, model))                      # bad key, daily quota, or this request never works here
             else:
-                resting[(key, model)] = time.time() + 60
-        except Exception as ex:  # noqa
+                fault(url, model)
+        except (requests.RequestException, ValueError, KeyError, TypeError) as ex:
             print('[quality] reviewer failed | %s | %s' % (model, str(ex)[:150]), flush=True)
-            resting[(key, model)] = time.time() + 60
+            fault(url, model)
+        finally:
+            base.SILENCE = silence
     return None
 
 
@@ -104,13 +130,13 @@ def review_reel(base, ag, cr, data):
         return browser.page.evaluate('([k,c]) => window.__sheet(k,c)', [kit, code])
 
     try:
-        verdicts, dead, resting = {}, set(), {}
-        base.UNTIL[0] = deadline = time.time() + REVIEW_TIME
+        verdicts, memory = {}, {}
+        base.UNTIL[0] = deadline = min(time.time() + REVIEW_TIME, END[0])
         for i, code in enumerate(scenes):
             try:
                 sheet = sheet_of(code)
                 repeat = i and code == scenes[i - 1]   # a copy of its neighbour is judged against its own line
-                verdict = (None if repeat else SEEN.get(sheet)) or look(base, ag, sheet, lines[i], deadline, dead, resting)
+                verdict = (None if repeat else SEEN.get(sheet)) or look(base, ag, sheet, lines[i], deadline, memory)
                 if verdict:
                     verdicts[i] = verdict
                     print('[quality] scene %d score %s' % (i + 1, verdict[0]), flush=True)
@@ -118,7 +144,7 @@ def review_reel(base, ag, cr, data):
                 print('[quality] scene %d not reviewed | %s' % (i + 1, str(ex)[:200]), flush=True)
 
         weak = sorted((v[0], i) for i, v in verdicts.items() if v[0] < GOOD and v[1])[:REPAIRS]
-        base.UNTIL[0] = deadline = time.time() + REPAIR_TIME
+        base.UNTIL[0] = deadline = min(time.time() + REPAIR_TIME, END[0])
         for score, i in weak if orm and hasattr(studio, 'ask') else []:
             try:
                 check = cr.check_code(browser, kit)
@@ -134,7 +160,7 @@ def review_reel(base, ag, cr, data):
                     'code fences, no while loops, no Math.random, no comments.'
                     % (cr.API_2D + base.TOON_API, kit[:14000], lines[i], '; '.join(verdicts[i][1]), scenes[i][:6000], i + 1),
                     parse, 24000)
-                again = look(base, ag, sheet_of(code), lines[i], deadline, dead, resting)
+                again = look(base, ag, sheet_of(code), lines[i], deadline, memory)
                 if again and again[0] >= score:
                     scenes[i], verdicts[i] = code, again
                     print('[quality] scene %d rewritten, score %s -> %s' % (i + 1, score, again[0]), flush=True)
@@ -183,6 +209,7 @@ def gate(base, ag, cr, out):
 
 
 def install(base, ag, cr):
+    END[0] = time.time() + JOB_TIME
     base.CRAFT += STORY_GOALS
     cr.API_2D += DRAW_GOALS
     studio = sys.modules.get('__main__')

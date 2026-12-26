@@ -29,9 +29,16 @@ LIST = '''const [args,files]=JSON.parse(require('fs').readFileSync(0,'utf8')),li
 for(const [name,src] of files){try{new Function(...args,src)({},H,Math.PI,'serif',()=>0,lib);good.push(name)}catch(e){console.error(name+': '+e.message)}}
 console.log(JSON.stringify([good,lib.index()]))'''
 # wraps the loaded library; acts only where window.__strict is set (the test browser), never in the finished video
-STRICT = '''{const A=globalThis.A,[known,poses,faces,times,moves]=%s,
+STRICT = '''let __depth=0;
+const __inKit=kit=>{if(window.__strict&&kit&&typeof kit==='object')for(const n of Object.keys(kit)){const f=kit[n];
+if(typeof f==='function')kit[n]=function(...a){__depth++;try{return f.apply(this,a)}finally{__depth--}}}return kit};
+// runs each helper of a new kit once: a wrong name written inside it must be fixed there, not blamed on every scene
+window.__kitProbe=code=>{const kit=makeKit(code);try{for(const f of Object.values(kit))if(typeof f==='function'){try{f(540,1000,1)}
+catch(e){if(/^unknown (?:pose|face|time|camera move|bg|who|animal|thing|fx) "(?!undefined"|NaN"|-?[\\d.]+")/.test(e.message))return e.message}}
+return ''}finally{x.reset()}};
+{const A=globalThis.A,[known,poses,faces,times,moves]=%s,
 must=(what,v,ok)=>{if(v!=null&&!ok.includes(v))throw new Error('unknown '+what+' "'+v+'". Use one of: '+ok.join(' '))},
-keys=(call,o)=>{for(const k in o)if(!known.includes(k))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
+keys=(call,o)=>{if(!__depth)for(const k in o)if(!known.includes(k))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
 for(const [name,at,check] of [['who',4,o=>{must('pose',o.pose,poses);must('pose',o.pose2,poses);must('face',o.face,faces)}],['animal',4],['thing',4],['bg',1,o=>must('time',o.time,times)],['fx',1]]){
 const plain=A&&A[name];if(plain)A[name]=(...a)=>{if(window.__strict){const o=a[at]||{};keys('A.'+name,o);if(check)check(o)}return plain(...a)}}
 const cam=A&&A.cam;if(cam)A.cam=(...a)=>{if(window.__strict)must('camera move',a[0],moves);return cam(...a)}}
@@ -133,6 +140,33 @@ def strict_browser(cr):
     cr.Browser.open = opened
 
 
+def check_kits(cr):
+    """A new shared kit (kit=None) also has its helpers run once, so the model that wrote a wrong name is told."""
+    plain = cr.check_code
+
+    def check_code(browser, kit=None):
+        run = plain(browser, kit)
+        if kit is not None:
+            return run
+
+        def check(d):
+            from playwright.sync_api import TimeoutError as Slow
+            code = run(d)
+            try:
+                found = browser.page.wait_for_function('c => ({e: window.__kitProbe ? window.__kitProbe(c) : ""})',
+                                                       arg=code, timeout=30000).json_value()['e']
+            except Slow:
+                browser.browser.close()
+                browser.open()
+                raise ValueError('a shared kit function takes too long to run; make it much lighter')
+            if found:
+                raise ValueError('inside a shared kit function: ' + found)
+            return code
+        return check
+
+    cr.check_code = check_code
+
+
 def attach(cr):
     try:
         files, index = load()
@@ -145,10 +179,13 @@ def attach(cr):
 
     def build(data):
         html = plain(data)
-        return html if data.get('mode') == '3d' else html.replace('const makeKit=', code + 'const makeKit=', 1)
+        if data.get('mode') == '3d':
+            return html
+        return html.replace('const makeKit=code=>', code + 'const makeKit=code=>__inKit(__rawKit(code)),__rawKit=code=>', 1)
 
     cr.build = build
     strict_browser(cr)
+    check_kits(cr)
     full = prompt(index)
     cr.API_2D += full
     import code_reel_run as base

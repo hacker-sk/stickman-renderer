@@ -1,10 +1,11 @@
 // 2D animation toolkit for scene code (inlined into the page by pipeline/code_reel_run.py). Scenes use it as H.T
 const T=H.T={
+ used:[],
  seg:(p,a,b)=>H.clamp((p-a)/Math.max(.001,b-a)),
  ease:k=>{k=H.clamp(k);return k*k*(3-2*k)},
  back:k=>{k=H.clamp(k)-1;return 1+2.7*k*k*k+1.7*k*k},
  at(a,b,s,rot,fn){x.save();x.translate(a,b);x.rotate(rot||0);x.scale(s,s);fn();x.restore()},
- cam(z=1,fx=540,fy=815,shake=0){x.translate(540+Math.sin(NOW*47)*shake,815+Math.cos(NOW*39)*shake);x.scale(z,z);x.translate(-fx,-fy)},
+ cam(z=1,fx=540,fy=815,shake=0){z=Math.min(z,1.12);x.translate(540+Math.sin(NOW*47)*shake,815+Math.cos(NOW*39)*shake);x.scale(z,z);x.translate(-fx,-fy)},
  draw(pts,k,c='#222',w=10){k=H.clamp(k);if(k<=0||pts.length<2)return pts[0];let len=[],all=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);len.push(d);all+=d}
   let left=all*k,end=pts[0];x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(...pts[0]);
   for(let i=0;i<len.length&&left>0;i++){const f=Math.min(1,left/(len[i]||1));end=[H.lerp(pts[i][0],pts[i+1][0],f),H.lerp(pts[i][1],pts[i+1][1],f)];x.lineTo(...end);left-=len[i]}x.stroke();return end},
@@ -15,7 +16,11 @@ const T=H.T={
  waves(y,c,amp=24,speed=1,len=260){const pts=[[0,1920]];for(let a=0;a<=1080;a+=30)pts.push([a,y+Math.sin(a/len*2*PI+NOW*speed*2)*amp]);pts.push([1080,1920]);H.poly(pts,c)},
  hills(y,c,amp=90,shift=0){const pts=[[-60,1920]];for(let a=-60;a<=1140;a+=60)pts.push([a,y+Math.sin((a+shift)/170)*amp+Math.sin((a+shift)/67)*amp*.3]);pts.push([1140,1920]);H.poly(pts,c)},
  mesh(a,b,r1,r2,dir,angle,c1='#d4a53a',c2='#b9822f'){const n1=Math.round(r1/9),n2=Math.round(r2/9),d=(r1+r2)*.92;H.gear(a,b,r1,n1,angle,c1);H.gear(a+Math.cos(dir)*d,b+Math.sin(dir)*d,r2,n2,-angle*n1/n2+dir*(1+n1/n2)+PI/n2,c2)},
- label(s,a,b,k,c='#fff',bg='#1d2433'){if(k<=0)return;T.at(a,b,T.back(k),0,()=>{x.font='800 46px '+FONT;const w=Math.min(900,x.measureText(s).width)+60;H.rect(-w/2,-44,w,88,bg,44);H.text(s,0,16,46,c)})},
+ // labels are placed in screen space: the camera cannot push them off screen, and they move down instead of covering each other
+ label(s,a,b,k,c='#fff',bg='#1d2433'){if(k<=0)return;const q=x.getTransform().transformPoint(new DOMPoint(a,b));x.save();x.setTransform(1,0,0,1,0,0);x.font='800 46px '+FONT;
+  const w=Math.min(900,x.measureText(s).width)+60,px=Math.max(70+w/2,Math.min(1010-w/2,q.x));let py=Math.max(320,Math.min(1320,q.y)),hit;
+  while((hit=T.used.find(u=>Math.abs(u.x-px)<(u.w+w)/2&&Math.abs(u.y-py)<96)))py=hit.y+100;
+  T.used.push({x:px,y:py,w});T.at(px,py,T.back(k),0,()=>{x.font='800 46px '+FONT;H.rect(-w/2,-44,w,88,bg,44);H.text(s,0,16,46,c)});x.restore()},
  wipe(p,c='#1d2433'){const k=1-T.ease(p/.14);if(k>0)H.circle(540,815,1100*k,c)},
  // jointed cartoon character; (a,b)=feet, s=1 is about 430px. pose blends into pose2 by k
  guy(a,b,s=1,o={}){const w=Math.sin(NOW*9),P={stand:[100,95,80,85,100,90,80,90],walk:[90+w*30,95+w*30,90-w*30,85-w*30,90-w*25,95-w*12,90+w*25,95+w*12],
@@ -31,6 +36,8 @@ const T=H.T={
      H.line(e-15,-264+(f==='angry'?-e*.3:f==='sad'?e*.3:0),e+15,-264+(f==='angry'?e*.3:f==='sad'?-e*.3:0),ink,7)});
    if(f==='wow')H.ellipse(0,-186,17,22,ink);else{x.strokeStyle=ink;x.lineWidth=7;x.beginPath();if(f==='sad'||f==='angry')x.arc(0,-172,22,PI*1.2,PI*1.8);else x.arc(0,-200,26,PI*.2,PI*.8);x.stroke()}})}
 };
+// every frame starts with H.sky, so label positions are forgotten there
+const sky=H.sky;H.sky=(...a)=>{T.used=[];return sky.apply(H,a)};
 // three moments of one scene side by side, for the visual reviewer
 window.__sheet=(kit,code)=>{const d=makeScene(code,makeKit(kit)),out=document.createElement('canvas');out.width=1140;out.height=640;const q=out.getContext('2d');q.fillStyle='#f0f';q.fillRect(0,0,1140,640);
  [.08,.5,.93].forEach((p,i)=>{x.clearRect(0,0,1080,1920);d(p*5,p);q.drawImage(document.getElementById(is3d?'g':'c'),i*384,0,372,640)});return out.toDataURL('image/jpeg',.82)};

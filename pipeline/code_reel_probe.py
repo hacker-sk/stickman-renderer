@@ -17,6 +17,7 @@ import auto_generate as ag  # noqa: E402
 import check_models  # noqa: E402
 import code_library  # noqa: E402
 import code_reel  # noqa: E402
+import code_reel_chain  # noqa: E402
 import code_reel_guard  # noqa: E402
 import code_reel_split  # noqa: E402,F401  (sets base.direct_2d)
 import code_reel_run as base  # noqa: E402
@@ -84,6 +85,7 @@ def main():
         with open(summary, 'a', encoding='utf-8') as fh:
             fh.write('### Model check\n\n' + '\n\n'.join(lines) + '\n')
     code_library.attach(code_reel)
+    code_reel_chain.install(base, ag, code_reel)
     base.main()
 
 

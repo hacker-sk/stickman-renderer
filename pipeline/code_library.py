@@ -42,9 +42,10 @@ def prompt(index):
     """Names only, to keep requests small. * marks an item whose origin is its centre."""
     lines = ['%s: %s' % (call, ' '.join(n + ('*' if '(centre)' in note else '') for n, note in index[kind].items()))
              for kind, call in CALLS if index.get(kind)]
-    return ('\nREADY-MADE LIBRARY (object A, already loaded). When an item fits, call it instead of drawing your own. Use only '
-            'these names. Origin is the bottom centre (* = centre), about 200px tall at scale 1. Call A.bg first, then '
-            'A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n' + '\n'.join(lines))
+    return ('\nREADY-MADE LIBRARY (object A, already loaded). When an item fits, call it instead of drawing your own, in the '
+            'shared kit too: never redraw a listed item. Use only these names. Origin is the bottom centre (* = centre), about '
+            '200px tall at scale 1. Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
+            + '\n'.join(lines))
 
 
 def attach(cr):

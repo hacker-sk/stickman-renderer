@@ -1,0 +1,47 @@
+name: Check asset library
+
+# Draws every library item in the real reel page (no model calls) and saves state/library_check.txt.
+
+on:
+  push:
+    paths:
+      - "pipeline/code_library.py"
+      - "pipeline/check_library.py"
+      - ".github/workflows/check_library.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: hacker-sk/code-video-shorts
+          token: ${{ secrets.CVS_TOKEN }}
+          path: cvs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install the test browser
+        run: |
+          sudo apt-get install -y fonts-noto-core || true
+          pip install requests playwright
+          python -m playwright install --with-deps chromium
+      - name: Draw every item
+        run: python pipeline/check_library.py
+      - name: Save the report
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/library_check.txt || exit 0
+          git commit -m "Library check report [skip ci]" || exit 0
+          git pull --rebase --autostash origin main && git push origin HEAD:main

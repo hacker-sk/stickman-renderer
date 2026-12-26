@@ -38,6 +38,9 @@ def ask_or(what, prompt, parse, size):
     for model in MODELS * 2:
         if model in GONE:
             continue
+        if base.UNTIL[0] and time.time() > base.UNTIL[0]:
+            errors.append('out of time')
+            break
         time.sleep(max(0.0, LAST_CALL[0] + GAP - time.time()))
         LAST_CALL[0] = time.time()
         print('[openrouter] request: %s | %s' % (what, model), flush=True)

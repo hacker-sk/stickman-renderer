@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Step-by-step version of the OpenRouter code reel: script, critic, storyboard, design kit, scenes in small batches,
-automatic checks, picture review, repair. Every video gets its own look, cast and kit. If it fails, the earlier pipelines
-run, as before. Free OpenRouter limits are 20 requests a minute and 50 a day; one video needs about 12 to 16.
+automatic checks, picture review, repair. Every video gets its own look, cast and kit. If it fails after the script is
+written, the few-large-requests OpenRouter path (code_reel_openrouter.py) reuses that script; after that the other
+providers run. Free OpenRouter limits are 20 requests a minute and 50 a day; one video needs about 10 to 16.
 
   python pipeline/code_reel_studio.py --out DIR
 """
@@ -19,23 +20,50 @@ VISION = [m.strip() for m in (os.environ.get('OPENROUTER_VISION_MODELS')
           or 'google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free').split(',') if m.strip()]
 MAX_CALLS = int(os.environ.get('OPENROUTER_MAX_CALLS') or 24)   # one bad run must not use the whole day's quota
 CALLS = [0]
+STOPPED = ['']       # set when OpenRouter cannot answer any more in this run (bad key, no credit, daily quota)
+SAVED = {}           # the finished script, for the backup path
+STUDIO_TIME = 45 * 60      # this path stops asking after this long ...
+OPENROUTER_TIME = 60 * 60  # ... and both OpenRouter paths together after this, so the other providers still fit in the job
 NO_THINK = set()     # models that refuse the reasoning setting
 BATCH = 3
 SHOTS = ('wide', 'close', 'split', 'cutaway', 'top', 'journey')
-SOUNDS = ('whoosh', 'pop', 'click', 'ding', 'impact', 'rise', 'magic', 'shimmer', 'wind', 'water', 'fire', 'gear')
+# Exact files in code-video-shorts/sounds. A bare word would be matched loosely there ("ding" can pick a meme sound).
+_PACK = 'sfx/1000+UR.FASTEDITOR SFX/'
+_MIX, _CINE, _ELEM = _PACK + '336 SFX/MIX/', _PACK + '450 cinematic sound effects/', _PACK + '336 SFX/ELEMENT/'
+SOUNDS = {
+    'whoosh': [_MIX + 'Fast whoosh', _MIX + 'Cool whoosh', _MIX + 'QUICK WHOOSH (7)'],
+    'pop': [_MIX + 'bubble-pop-293342', _MIX + 'ui-pop-up-14-197900', _MIX + 'ui-pop-up-15-197897'],
+    'click': [_MIX + 'click 0', _CINE + 'Camera/camera-click'],
+    'ding': [_CINE + 'Bells/Bells 01', _CINE + 'Bells/Bells 02'],
+    'impact': [_MIX + 'BOOM IMPACT (23)', _CINE + 'Epic Cinematic Trailer Impact - Pack 2/Epic Cinematic Trailer Impact - 01'],
+    'rise': [_MIX + 'QUICK RISER (7)', _MIX + 'sharp-riser-327342'],
+    'magic': [_CINE + 'mix/universfield-magic-244951'],
+    'shimmer': [_CINE + 'Transition Sound Effects/Sound Design_Title Sfx_Metal Shimmer_Whoosh_Sweep_Low Reverse_HutchSFX_3'],
+    'wind': [_MIX + 'WIND AMBIENT (4)', _PACK + '336 SFX/WHOOSHES/Wind whoosh'],
+    'water': [_PACK + '230 mixed sound effcts/water-droplet-drip', _ELEM + 'WATER/WATER 2'],
+    'fire': [_ELEM + 'FIRE/FIRE 1', _ELEM + 'FIRE/FIRE 3'],
+    'gear': [_MIX + 'middle gear', _MIX + 'bicycle-gear-45545'],
+}
 
 
-def ask(what, prompt, parse, size, think=True, models=None, images=()):
-    """One request. Models are tried in order, twice; a rejected answer is explained to the next try."""
-    key, note, errors = os.environ['OPENROUTER_API_KEY'], '', []
+def ask(what, prompt, parse, size, think=True, models=None, images=(), tries=8):
+    """One step. Models are tried in order, twice, up to `tries` requests; a rejected answer is explained to the next try."""
+    key, note, errors, used = os.environ['OPENROUTER_API_KEY'], '', [], 0
     for model in (models or orm.MODELS) * 2:
+        if STOPPED[0]:
+            raise SystemExit('OpenRouter stopped (%s) at %s' % (STOPPED[0], what))
         if model in orm.GONE:
             continue
+        if used >= tries:
+            break
         if CALLS[0] >= MAX_CALLS:
             raise SystemExit('request budget used up (%d) at %s' % (MAX_CALLS, what))
+        if base.UNTIL[0] and time.time() > base.UNTIL[0]:
+            raise SystemExit('out of time at %s' % what)
         time.sleep(max(0.0, orm.LAST_CALL[0] + orm.GAP - time.time()))
         orm.LAST_CALL[0] = time.time()
         CALLS[0] += 1
+        used += 1
         text = prompt + note
         content = [{'type': 'text', 'text': text}] + [{'type': 'image_url', 'image_url': {'url': u}} for u in images] if images else text
         body = {'model': model, 'temperature': 0.7, 'max_tokens': size, 'messages': [{'role': 'user', 'content': content}]}
@@ -48,9 +76,10 @@ def ask(what, prompt, parse, size, think=True, models=None, images=()):
                 errors.append('%s: HTTP %s %s' % (model, r.status_code, r.text[:200]))
                 print('[studio]', errors[-1], flush=True)
                 if r.status_code in (401, 402) or (r.status_code == 429 and ag.DAILY.search(r.text)):
-                    break
-                if r.status_code == 404:
+                    STOPPED[0] = 'HTTP %s' % r.status_code
+                elif r.status_code == 404 and not images:   # for pictures it can just mean "no image input"
                     orm.GONE.add(model)
+                    used -= 1          # a model that does not exist is not a try
                 elif r.status_code == 429:
                     time.sleep(20)
                 elif r.status_code == 400:
@@ -63,7 +92,8 @@ def ask(what, prompt, parse, size, think=True, models=None, images=()):
         except Exception as ex:  # noqa
             errors.append('%s: %s' % (model, str(ex)[:300]))
             print('[studio] rejected:', errors[-1], flush=True)
-            note = '\n\nThe last answer was rejected: %s. Fix that and give the full answer again.' % str(ex)[:300]
+            if isinstance(ex, ValueError):   # a bad answer, not a network fault
+                note = '\n\nThe last answer was rejected: %s. Fix that and give the full answer again.' % str(ex)[:300]
     raise SystemExit('failed at %s: %s' % (what, ' | '.join(errors[-3:])))
 
 
@@ -87,13 +117,15 @@ def write_story(genre, used, recent):
                    'scroll, is every fact true, does each line follow from the one before, is there a surprise and a clear '
                    'payoff, is any word filler or bookish? Then return the improved script.\n%s\n%s\nReply with one JSON object '
                    'only, with the same fields: %s.' % (json.dumps(draft, ensure_ascii=False), ag.rules(), shape),
-                   lambda t: check(as_json(t)), 24000)
+                   lambda t: check(as_json(t)), 24000, tries=2)
     except SystemExit as ex:
         print('[studio] critic skipped, keeping the draft |', str(ex)[:200], flush=True)
         return draft
 
 
 def check_board(total, fixed):
+    seen = [0]
+
     def parse(text):
         d = as_json(text)
         d['mode'] = fixed or str(d.get('mode') or '').lower().strip()
@@ -110,11 +142,15 @@ def check_board(total, fixed):
             if not isinstance(s, dict) or not all(s.get(k) for k in ('idea', 'layout', 'camera')) \
                     or not isinstance(s.get('beats'), list) or len(s['beats']) < 3:
                 raise ValueError('scene %d needs idea, shot, layout, camera and at least 3 beats' % n)
-            shots.append(str(s.get('shot')).lower())
-            if shots[-1] not in SHOTS:
+            s['shot'] = next((x for x in SHOTS if x in str(s.get('shot')).lower()), None)
+            if not s['shot']:
                 raise ValueError('scene %d shot must be one of %s' % (n, ', '.join(SHOTS)))
+            shots.append(s['shot'])
+            s['sfx'] = [c for c in s['sfx'] if isinstance(c, dict)] if isinstance(s.get('sfx'), list) else []
         if any(a == b for a, b in zip(shots, shots[1:])) or len(set(shots)) < 3:
-            raise ValueError('use at least 3 shot types and never the same one twice in a row')
+            seen[0] += 1
+            if seen[0] <= 2:   # asked for twice; after that a usable board is better than none
+                raise ValueError('use at least 3 shot types and never the same one twice in a row')
         return d
     return parse
 
@@ -145,16 +181,11 @@ def make(out):
         name, style = cr.pick_style()
         fixed = style.get('mode')
     start, CALLS[0] = time.time(), 0
-    with open(os.path.join(base.KITDIR, 'polish.js'), encoding='utf-8') as fh:
-        polish = fh.read()
-    plain_build = cr.build
-
-    def build(data):
-        return plain_build(data).replace('\n</script></body>', '\n' + polish + '\n</script></body>', 1)
-
+    base.UNTIL[0] = start + STUDIO_TIME
     genre = random.choice(ag.load(ag.CONFIG, {})['genres'])
     history = ag.load(ag.HISTORY, [])
     story = write_story(genre, [h.get('title', '') for h in history][-30:], [h['format'] for h in history if h.get('format')][-8:])
+    SAVED['story'] = story
     lines, total = story['lines'], len(story['lines'])
     numbered = '\n'.join('%d. %s' % (i + 1, v) for i, v in enumerate(lines))
     if style is None:
@@ -171,7 +202,6 @@ def make(out):
     signature = 'function(THREE)' if mode == '3d' else 'function(x,H)'
     body = 'function(THREE,K)' if mode == '3d' else 'function(x,H,t,p,K)'
     design = json.dumps({k: board[k] for k in ('look', 'palette', 'cast', 'kit')}, ensure_ascii=False)
-    cr.build = build
     browser = None
     try:
         browser = cr.Browser(mode, name)
@@ -180,24 +210,37 @@ def make(out):
             code = orm.sections(text).get('KIT', '')
             return cr.check_code(browser)({'code': code})
 
+        def inpage(js, arg):
+            """page.evaluate with a time limit: a huge loop must not hang the job."""
+            from playwright.sync_api import TimeoutError as Slow
+            try:
+                return browser.page.wait_for_function('a => ({v: (%s)(a)})' % js, arg=arg, timeout=30000).json_value()['v']
+            except Slow:
+                browser.browser.close()
+                browser.open()
+                raise ValueError('the drawing takes too long to run')
+
         try:
             kit = ask('design kit', 'Write JavaScript for an animated reel.\n%s\nDesign: %s\nWrite only the body of %s that returns '
                       'an object of detailed drawing or builder functions for every character, object and background in the kit, '
                       'each made of many shapes with outline and shading and taking position and size, under 11000 characters in total. No while loops, no '
                       'Math.random, no comments.\nAnswer as plain text: the line === KIT === , the code, the line === END ===.'
-                      % (api, design, signature), parse_kit, 40000)
+                      % (api, design, signature), parse_kit, 40000, tries=3)
         except SystemExit as ex:
             print('[studio] no shared kit |', str(ex)[:200], flush=True)
             kit = 'return {}'
         check = cr.check_code(browser, kit)
 
         def problems(code):
-            found = browser.page.evaluate('([k,c]) => window.__audit(k,c)', [kit, code]) if mode == '2d' else []
+            try:
+                found = inpage('([k,c]) => window.__audit(k,c)', [kit, code]) if mode == '2d' else []
+            except Exception as ex:  # noqa
+                found = ['it fails at some moments: ' + str(ex).split('\n')[0][:200]]
             if code.count('\n') < 40:
                 found.append('only %d lines: add the missing detail, depth and beats (60 to 90 lines)' % (code.count('\n') + 1))
             return found
 
-        def write_scenes(what, todo, extra):
+        def write_scenes(what, todo, extra, tries=5):
             """todo: scene numbers from 0. Returns {number: (code, remaining problems)}."""
             def parse(text):
                 s, done = orm.sections(text), {}
@@ -218,7 +261,7 @@ def make(out):
                        'write only the body of %s. 60 to 90 lines, every beat of the storyboard, text at least 40px, something '
                        'large moving until the end. No while loops, no Math.random, no comments, never "same as above".\nAnswer as '
                        'plain text: the line === SCENE n === before each scene, then === END ===. No code fences.'
-                       % (api, design, kit[:14000], craft, asked, body), parse, 48000)
+                       % (api, design, kit[:14000], craft, asked, body), parse, 48000, tries=tries)
 
         good = {}
         for a in range(0, total, BATCH):
@@ -234,10 +277,8 @@ def make(out):
             ids = sorted(good)
             for a in range(0, len(ids), 4):
                 group = ids[a:a + 4]
-                if time.time() - start > 70 * 60:
-                    break
                 try:
-                    sheets = [browser.page.evaluate('([k,c]) => window.__sheet(k,c)', [kit, good[i][0]]) for i in group]
+                    sheets = [inpage('([k,c]) => window.__sheet(k,c)', [kit, good[i][0]]) for i in group]
 
                     def parse_review(text):
                         found = {int(v['scene']) - 1: (float(v['score']), [str(f) for f in v.get('fixes') or []][:4])
@@ -252,35 +293,39 @@ def make(out):
                                    'Reply with JSON only: {"scenes": [{"scene": number, "score": 1-10, "fixes": [concrete '
                                    'drawing changes]}]}' % '\n'.join('Picture %d is scene %d. Narration: %s. Intended: %s'
                                    % (n + 1, i + 1, lines[i], shots[i]['idea']) for n, i in enumerate(group)),
-                                   parse_review, 6000, False, VISION, sheets)
+                                   parse_review, 12000, False, VISION, sheets, tries=2)
                     for i, (score, fixes) in verdicts.items():
                         if i in group:
                             reviewed.add(i)
                             print('[studio] scene %d score %s' % (i + 1, score), flush=True)
-                            if score < 8:
+                            if score < 8 and fixes:
                                 wrong.setdefault(i, []).extend(fixes)
+                except SystemExit as ex:   # no vision model answers: do not spend more requests on it
+                    print('[studio] review stopped |', str(ex)[:200], flush=True)
+                    break
                 except Exception as ex:  # noqa
-                    print('[studio] review failed |', str(ex)[:200], flush=True)
-                except SystemExit as ex:
                     print('[studio] review failed |', str(ex)[:200], flush=True)
             if len(reviewed) < len(good):
                 print('::warning::picture review skipped for %d of %d scenes' % (len(good) - len(reviewed), len(good)), flush=True)
 
-        fix = sorted(set(wrong) | (set(range(total)) - set(good)))
+        # nothing at all worked: the backup path is cheaper than asking again
+        fix = sorted(set(wrong) | (set(range(total)) - set(good))) if good else []
         for a in range(0, len(fix), BATCH):
             todo = fix[a:a + BATCH]
             extra = {i: 'Fix: %s\nCurrent code:\n%s' % ('; '.join(wrong[i]), good[i][0][:6000]) for i in todo if i in good}
             try:
-                for i, v in write_scenes('repair %d scenes' % len(todo), todo, extra).items():
+                for i, v in write_scenes('repair %d scenes' % len(todo), todo, extra, 3).items():
                     if i not in good or len(v[1]) <= len(good[i][1]):
                         good[i] = v
             except SystemExit as ex:
                 print('[studio] repair skipped |', str(ex)[:200], flush=True)
     finally:
-        cr.build = plain_build
         if browser:
-            browser.browser.close()
-            browser.pw.stop()
+            for close in (browser.browser.close, browser.pw.stop):   # a crashed browser must not block the backup path
+                try:
+                    close()
+                except Exception as ex:  # noqa
+                    print('[studio] browser close |', str(ex)[:100], flush=True)
 
     if not good or (total - len(good)) * 4 > total:
         raise SystemExit('Too many scenes failed (%d of %d)' % (total - len(good), total))
@@ -291,16 +336,17 @@ def make(out):
     cues = []
     for i, s in enumerate(shots):
         if i:
-            cues.append({'line': i, 'offset': 0, 'sound': 'whoosh', 'volume': 0.2, 'dur': 0.8})
-        for c in (s.get('sfx') or [])[:2]:
+            cues.append({'line': i, 'offset': 0, 'sound': random.choice(SOUNDS['whoosh']), 'volume': 0.2, 'dur': 0.8})
+        for c in s['sfx'][:2]:
             try:
                 if c['sound'] in SOUNDS:
                     offset = max(0.2, min(1.0, float(c['at'])) * len(lines[i].split()) * 0.38)   # rough spoken length
-                    cues.append({'line': i, 'offset': round(offset, 2), 'sound': c['sound'], 'volume': 0.3, 'dur': 1.8})
+                    cues.append({'line': i, 'offset': round(offset, 2), 'sound': random.choice(SOUNDS[c['sound']]),
+                                 'volume': 0.3, 'dur': 1.8})
             except (KeyError, TypeError, ValueError):
                 pass
     os.makedirs(out, exist_ok=True)
-    files = {'index.html': build({'mode': mode, 'style': name, 'hook': story['hook'], 'lines': lines, 'kit': kit, 'scenes': scenes}),
+    files = {'index.html': cr.build({'mode': mode, 'style': name, 'hook': story['hook'], 'lines': lines, 'kit': kit, 'scenes': scenes}),
              'video.json': json.dumps({'width': 1080, 'height': 1920, 'fps': 30, 'duration': 60, 'tts': {'language': 'hi-IN'}}),
              'post.json': json.dumps({'title': story['title'], 'description': story['description']}, ensure_ascii=False),
              'package.json': json.dumps({'name': 'video', 'private': True,
@@ -315,7 +361,48 @@ def make(out):
           flush=True)
 
 
-orm.make = make
+def with_backup(run):
+    """Step-by-step path first; if it fails, the few-large-requests path, with the script that is already written."""
+    def go(out):
+        began = time.time()
+        try:
+            try:
+                return run(out)
+            except (SystemExit, Exception) as ex:  # noqa
+                if STOPPED[0] or not SAVED.get('story'):
+                    raise   # no answer to build on: the same models would only fail again
+                print('::warning::step-by-step path failed, trying the few-large-requests path | %s' % str(ex)[:300], flush=True)
+                base.UNTIL[0] = began + OPENROUTER_TIME
+                orm.write_story = lambda *a: SAVED['story']
+                return backup(out)
+        finally:
+            base.UNTIL[0] = None   # the other providers have their own limits
+
+    backup = orm.make
+    return go
+
+
+def polished(run):
+    """Every path (this one and both fallbacks) gets the smooth transitions and the leaving hook."""
+    def go(*args):
+        with open(os.path.join(base.KITDIR, 'polish.js'), encoding='utf-8') as fh:
+            polish = fh.read()
+        plain = cr.build
+
+        def build(data):
+            return plain(data).replace('\n</script></body>', '\n' + polish + '\n</script></body>', 1)
+
+        cr.build = build
+        try:
+            return run(*args)
+        finally:
+            cr.build = plain
+    return go
+
+
+orm.make = with_backup(make)
+base.direct_2d = polished(base.direct_2d)
+cr.generate = polished(cr.generate)
 
 if __name__ == '__main__':
     orm.probe.main()

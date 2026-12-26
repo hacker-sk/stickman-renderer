@@ -70,6 +70,7 @@ FIRST = ('moonshotai/kimi-k3.1-pro', 'deepseek-ai/deepseek-v4.1-flash')
 REVIEWERS = (FIRST[1], VISION)   # picture review: DeepSeek, then Nemotron
 BUDGET = 75 * 60   # after this many seconds the visual review is skipped, so the job ends inside its timeout
 SILENCE = 300   # seconds without any new text or thinking before a model counts as not answering; no total limit
+UNTIL = [None]  # code_reel_studio.py: a clock time after which a running OpenRouter answer is cut off
 
 
 def stream(url, key, body):
@@ -84,11 +85,20 @@ def stream(url, key, body):
             data = line[5:].strip()
             if data == b'[DONE]':
                 break
-            for c in json.loads(data).get('choices') or []:
+            event = json.loads(data)
+            if event.get('error'):              # the provider failed in the middle: keep what already arrived
+                if ''.join(parts).strip():
+                    break
+                raise requests.ConnectionError('provider error: %s' % str(event['error'])[:200])
+            for c in event.get('choices') or []:
                 delta = c.get('delta') or {}
                 if delta.get('content') or delta.get('reasoning_content') or delta.get('reasoning'):
                     last = time.time()
                 parts.append(delta.get('content') or '')
+        if UNTIL[0] and time.time() > UNTIL[0]:
+            if ''.join(parts).strip():
+                break
+            raise requests.Timeout('out of time')
         if time.time() - last > SILENCE:   # only keep-alive or empty lines for too long
             raise requests.Timeout('no output for %d seconds' % SILENCE)
     return r, ''.join(parts)

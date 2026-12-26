@@ -45,6 +45,7 @@ def run():
     size = len(cr.API_2D)
     lib.attach(cr)
     note('prompt grows by %d characters' % (len(cr.API_2D) - size))
+    note('options listed: ' + lib.options(index))
 
     with open(os.path.join(base.KITDIR, 'toon.js'), encoding='utf-8') as fh:
         toon = fh.read()
@@ -58,25 +59,26 @@ def run():
 
     cr.build = build
     browser = cr.Browser('2d', 'cartoon-2d')
-    drawn = 0
+    calls = []
     for kind, names in index.items():
         for name in names:
             if kind == 'bg':
-                calls = ['A.bg("%s",{time:"%s"})' % (name, t) for t in TIMES]
+                calls += ['A.bg("%s",{time:"%s"})' % (name, t) for t in TIMES]
             elif kind == 'fx':
-                calls = ['A.fx("%s",{p:p})' % name]
+                calls.append('A.fx("%s",{k:p})' % name)
             else:
-                calls = ['A.%s("%s",540,1100,2,{})' % (kind, name)]
-            for call in calls:
-                drawn += 1
-                err = browser.error('return {}', test(call))
-                if re.match(r'\w*Error', err):
-                    FAILS.append('%s: %s' % (call, err[:200]))
+                calls.append('A.%s("%s",540,1100,2,{})' % (kind, name))
+    calls += ['A.who("man",540,1100,2,{pose:"%s"})' % v for v in lib.POSES.split()]
+    calls += ['A.who("man",540,1100,2,{face:"%s"})' % v for v in lib.FACES.split()]
+    for call in calls:
+        err = browser.error('return {}', test(call))
+        if re.match(r'\w*Error', err):
+            FAILS.append('%s: %s' % (call, err[:200]))
     for move in MOVES:
         err = browser.error('return {}', test('A.cam("%s",p);H.circle(540,800,200,"#fff")' % move))
         if re.match(r'\w*Error', err):
             FAILS.append('camera %s: %s' % (move, err[:200]))
-    note('draw calls tested: %d' % drawn)
+    note('draw calls tested: %d' % len(calls))
 
     first = {k: list(v)[0] for k, v in index.items()}
     scene = ('A.bg("%(bg)s",{time:"night"});A.cam("push",p);A.who("%(who)s",300,1250,1.8,{});'

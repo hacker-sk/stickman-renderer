@@ -1,11 +1,9 @@
-"""Picture review of the code reels: NVIDIA, then Groq, then OpenRouter. One picture per request. A model that answers with
-any error is not asked again in this run (a bad key or a rate limit drops only that key; a per-minute limit of Groq is
-waited out a few times). Nothing waits on a failed model.
-Installed by code_reel_probe.py after code_reel_quality.py, whose look() and reviewers() it replaces."""
+"""Picture review of the code reels with Groq's vision model only; Groq writes no code anywhere. One picture per request,
+paced to the free limits (1000 answer tokens and 8000 tokens in all per minute). A rate limit is waited out, not treated
+as a failure. Installed by code_reel_probe.py after code_reel_quality.py, whose look() and reviewers() it replaces."""
 import json
 import os
 import re
-import sys
 import time
 
 import requests
@@ -14,85 +12,80 @@ import code_reel_quality as q
 
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
 GROQ_MODELS = 'qwen/qwen3.8-27b'
-GROQ_GAP = 45                # free Groq: 8000 tokens a minute for each model, one review was about 4800
-KEY_ONLY = (401, 402, 429)   # errors that belong to the key, not to the model
-GROQ_ANSWER = 500            # free Groq also allows only 1000 answer tokens a minute: asking for more is refused
-RETRIES = 3                  # how often a rate-limited Groq model gets another turn before it is dropped
-DROPPED = set()              # (key, model), shared by every review of the run
-LIMITED = {}                 # (key, model) -> rate limits seen
-FREE_AT = {}                 # (key, model) -> when Groq may be asked again without hitting its limit
+GAP = 38          # seconds between reviews
+ANSWER = 500      # max_tokens; above the per-minute limit Groq refuses the request outright
+DROPPED = set()   # (key, model), shared by every review of the run
+FAULTS = {}
+NEXT = [0.0]      # earliest time of the next request
 
 
 def reviewers():
-    e = os.environ.get
-    out = [(q.NVIDIA, e(n), q.MAIN) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if e(n)]
-    if e('GROQ_API_KEY'):
-        out += [(GROQ, e('GROQ_API_KEY'), m.strip()) for m in (e('GROQ_VISION_MODELS') or GROQ_MODELS).split(',') if m.strip()]
-    if e('OPENROUTER_API_KEY'):
-        models = e('OPENROUTER_VISION_MODELS') or 'google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free'
-        out += [(q.OPENROUTER, e('OPENROUTER_API_KEY'), m.strip()) for m in models.split(',') if m.strip()]
-    return out
+    key = os.environ.get('GROQ_API_KEY')
+    models = (os.environ.get('GROQ_VISION_MODELS') or GROQ_MODELS).split(',')
+    return [(GROQ, key, m.strip()) for m in models if key and m.strip()]
 
 
-def drop(url, key, model, only_key=False):
-    for u, k, m in reviewers():
-        if u == url and m == model and (k == key or not only_key):
-            DROPPED.add((k, m))
-
-
-def look(base, ag, sheet, line, deadline, memory=None):
-    """(score, fixes) from the first vision model that answers, or None."""
-    prompt = ('Three moments (start, middle, end) of one animated scene, left to right. Narration: %s\nJudge as a strict '
-              'animation director: clear without sound, objects recognisable and where the narration says they are, nothing '
-              'covering a face or a label, empty space, real change over time. Reply with JSON only: {"score": 1-10, '
-              '"fixes": [up to 4 concrete drawing changes, each under 20 words]}.' % line)
-    content = [{'type': 'text', 'text': prompt}, {'type': 'image_url', 'image_url': {'url': sheet}}]
+def see(base, ag, prompt, picture, deadline):
+    """The reviewer's answer as a dict, or None."""
+    content = [{'type': 'text', 'text': prompt}, {'type': 'image_url', 'image_url': {'url': picture}}]
     send = getattr(base, 'raw_stream', base.stream)
-
     while time.time() < deadline:
-        alive = [p for p in reviewers() if p[1:] not in DROPPED and p[1:] not in ag.DEAD]
-        if not alive:
+        alive = [p for p in reviewers() if p[1:] not in DROPPED]
+        if not alive or NEXT[0] >= deadline:
             break
-        ready = [p for p in alive if FREE_AT.get(p[1:], 0) <= time.time()]
-        if not ready:   # only healthy Groq models are left and it is not their turn yet
-            time.sleep(max(0.0, min(min(FREE_AT[p[1:]] for p in alive), deadline) - time.time()))
-            continue
-        url, key, model = ready[0]
-        body = {'model': model, 'temperature': 0.2, 'max_tokens': 12000,
-                'messages': [{'role': 'user', 'content': content}]}
-        if url == GROQ:
-            body.update(max_tokens=GROQ_ANSWER, reasoning_effort='none')
-            FREE_AT[(key, model)] = time.time() + GROQ_GAP
+        url, key, model = alive[0]
+        time.sleep(max(0.0, NEXT[0] - time.time()))
+        NEXT[0] = time.time() + GAP
         print('[review] asking %s' % model, flush=True)
-        silence, base.SILENCE = base.SILENCE, q.SILENCE
         try:
-            r, text = send(url, key, body)
-            if r.status_code == 429 and url == GROQ and LIMITED.get((key, model), 0) < RETRIES:
-                # a limit per minute, not a fault: others are asked first, it gets another turn after a minute
-                LIMITED[(key, model)] = LIMITED.get((key, model), 0) + 1
-                FREE_AT[(key, model)] = time.time() + 65
-                print('[review] rate limit, again in a minute | %s' % model, flush=True)
+            r, text = send(url, key, {'model': model, 'temperature': 0.2, 'max_tokens': ANSWER, 'reasoning_effort': 'none',
+                                      'messages': [{'role': 'user', 'content': content}]})
+            code = r.status_code
+            if code == 429 and not ag.DAILY.search(r.text):
+                try:
+                    pause = float(r.headers.get('retry-after') or 60)
+                except ValueError:
+                    pause = 60.0
+                print('[review] rate limit, waiting %d seconds' % pause, flush=True)
+                NEXT[0] = time.time() + max(pause, 5) + 1
                 continue
-            if r.status_code >= 400:
-                print('[review] HTTP %s, dropped | %s | %s' % (r.status_code, model, str(getattr(r, 'text', ''))[:300]), flush=True)
-                drop(url, key, model, r.status_code in KEY_ONLY)
-                continue
+            if code >= 400:
+                print('[review] HTTP %s | %s | %s' % (code, model, str(r.text)[:200]), flush=True)
+                if code < 500:
+                    DROPPED.add((key, model))
+                    continue
+                raise ValueError('server error')
             try:
-                d = json.loads(base.tidy(text))
+                answer = json.loads(base.tidy(text))
             except ValueError:   # a cut-off answer still has its score
                 found = re.search(r'"score"\s*:\s*(\d+(?:\.\d+)?)', text)
                 if not found:
                     raise
-                d = {'score': found.group(1)}
-            return float(d['score']), [str(f) for f in d.get('fixes') or []][:4]
+                answer = {'score': found.group(1)}
+            FAULTS.pop(model, None)
+            return answer
         except (requests.RequestException, ValueError, KeyError, TypeError) as ex:
             if 'out of time' in str(ex):
                 break
-            print('[review] failed, dropped | %s | %s' % (model, str(ex)[:150]), flush=True)
-            drop(url, key, model)
-        finally:
-            base.SILENCE = silence
+            print('[review] failed | %s | %s' % (model, str(ex)[:150]), flush=True)
+            FAULTS[model] = FAULTS.get(model, 0) + 1
+            if FAULTS[model] >= 3:
+                DROPPED.add((key, model))
     return None
+
+
+def look(base, ag, sheet, line, deadline, memory=None, idea=''):
+    """(score, fixes) for one scene sheet, or None."""
+    prompt = ('Three moments (start, middle, end) of one animated scene, left to right. Narration: %s\n%sScore 1-10: 9-10 '
+              'the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is '
+              'cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off '
+              'or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to '
+              '4 concrete drawing changes, each under 20 words]}.' % (line, 'Intended: %s\n' % idea if idea else ''))
+    answer = see(base, ag, prompt, sheet, deadline)
+    try:
+        return float(answer['score']), [str(f) for f in answer.get('fixes') or []][:4]
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def step_ask(base, ag, ask):
@@ -116,6 +109,6 @@ def step_ask(base, ag, ask):
 def install(base, ag):
     q.reviewers, q.look = reviewers, look
     base.review_picture = q.noting_review(lambda ag_, sheet, line, shot: look(base, ag_, sheet, line, time.time() + 600))
-    studio = sys.modules.get('__main__')
+    studio = __import__('sys').modules.get('__main__')
     if hasattr(studio, 'with_backup'):
         studio.ask = step_ask(base, ag, studio.ask)

@@ -20,6 +20,7 @@ import code_reel  # noqa: E402
 import code_reel_chain  # noqa: E402
 import code_reel_fixes  # noqa: E402
 import code_reel_guard  # noqa: E402
+import code_reel_parallel  # noqa: E402
 import code_reel_quality  # noqa: E402
 import code_reel_review  # noqa: E402
 import code_reel_split  # noqa: E402,F401  (sets base.direct_2d)
@@ -73,7 +74,7 @@ def full_screen():
 
 def main():
     keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if os.environ.get(n)]
-    text = {(url, key, model) for _, url, key, model in ag.providers()}
+    text = {(url, key, model) for name, url, key, model in ag.providers() if not name.startswith('groq')}
     text |= {(NVIDIA, key, model) for key in keys for model in base.FIRST}
     picture = [{'type': 'text', 'text': 'What colour is this picture? One word.'},
                {'type': 'image_url', 'image_url': {'url': check_models.red_png()}}]
@@ -106,8 +107,10 @@ def main():
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)
     code_reel_review.install(base, ag)
+    code_reel_parallel.page(code_reel)
     code_reel_fixes.install(code_reel)
     full_screen()
+    code_reel_parallel.install(base, ag, code_reel)
     base.main()
 
 

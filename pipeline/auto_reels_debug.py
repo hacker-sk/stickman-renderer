@@ -336,24 +336,52 @@ def patch_urllib(module):
     module.urlopen = urlopen
 
 
-def patch_gradio(module):
-    """Hugging Face Spaces (picture models)."""
-    plain = module.Client.predict
+def keep_files(value):
+    """A model's result, with the files it wrote (pictures, sound) copied into the debug folder."""
+    if isinstance(value, dict):
+        return {k: keep_files(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [keep_files(v) for v in value]
+    if isinstance(value, str) and os.path.isfile(value):
+        with open(value, 'rb') as fh:
+            return '%s %s' % (value, save_file(fh.read(), os.path.splitext(value)[1].lstrip('.')))
+    return value
 
-    def predict(self, *args, **kw):
-        call = safe(lambda: Call('CALL', str(getattr(self, 'src', 'https://hf.space')),
-                                 sent=show(unpack({'arguments': list(args), 'options': kw}))))()
+
+def watch_job(job, call):
+    read = job.result
+
+    def result(*args, **kw):
         try:
-            result = plain(self, *args, **kw)
+            got = read(*args, **kw)
+        except BaseException as ex:
+            safe(call.finish)(b'', '%s: %s' % (type(ex).__name__, ex))
+            raise
+        safe(lambda: call.finish(show(keep_files(got)).encode('utf-8')))()
+        return got
+
+    job.result = result
+
+
+def patch_gradio(module):
+    """Hugging Face Spaces (picture models). The renderer calls submit(); predict() goes through it too."""
+    plain = module.Client.submit
+
+    def submit(self, *args, **kw):
+        call = safe(lambda: Call('CALL', str(getattr(self, 'src', 'https://hf.space')),
+                                 sent=show(unpack({'arguments': list(args), 'options': kw})),
+                                 model=str(getattr(self, 'space_id', '') or '')))()
+        try:
+            job = plain(self, *args, **kw)
         except BaseException as ex:
             if call:
                 safe(call.finish)(b'', '%s: %s' % (type(ex).__name__, ex))
             raise
         if call:
-            safe(lambda: call.finish(show(result).encode('utf-8')))()
-        return result
+            safe(watch_job)(job, call)
+        return job
 
-    module.Client.predict = predict
+    module.Client.submit = submit
 
 
 class Late(importlib.abc.MetaPathFinder):

@@ -18,6 +18,7 @@ import check_models  # noqa: E402
 import code_library  # noqa: E402
 import code_reel  # noqa: E402
 import code_reel_chain  # noqa: E402
+import code_reel_fixes  # noqa: E402
 import code_reel_guard  # noqa: E402
 import code_reel_quality  # noqa: E402
 import code_reel_review  # noqa: E402
@@ -59,11 +60,15 @@ def full_screen():
     """Tell the writers about the layout of polish.js: no caption bars, a title over the first scenes."""
     code_reel.API_2D = code_reel.API_2D.replace(
         'Draw only between y=240 and y=1390 (captions are drawn outside it).',
-        'The frame is 1920 tall and fully visible, with no captions: keep the action between y=240 and y=1390 and continue '
-        'the background and ground down to y=1920.')
+        'The frame is 1920 tall and fully visible, with no captions: keep the action between y=240 and y=1390. The '
+        'background and ground continue to y=1920 in the colours of the scene. Kit drawings of creatures have their real '
+        'body shape and are at least 350px across at scale 1.')
     code_reel_chain.SCENE_RULES += (
-        '\n- The video is full screen: background and floor continue down to y=1920, with some foreground detail between '
-        'y 1400 and 1750.\n- A title covers y 230..620 in the first two scenes: put no text or faces there in those scenes.')
+        '\n- The video is full screen. Never paint a separate dark block, band or panel in the lower part.'
+        '\n- The main character or object is drawn large, at least 450px wide or tall (enlarge a small kit drawing with '
+        'T.at), with the real body shape a viewer recognises at once.'
+        '\n- Glass and water are see-through (rgba with alpha 0.3 or less), never a solid block.'
+        '\n- A title covers y 230..620 in the first two scenes: put no text or faces there in those scenes.')
 
 
 def main():
@@ -101,6 +106,7 @@ def main():
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)
     code_reel_review.install(base, ag)
+    code_reel_fixes.install(code_reel)
     full_screen()
     base.main()
 

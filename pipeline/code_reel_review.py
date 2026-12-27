@@ -12,8 +12,8 @@ import requests
 import code_reel_quality as q
 
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
-GROQ_MODELS = 'qwen/qwen3.8-27b,qwen/qwen3.6-27b'
-GROQ_GAP = 30                # free Groq: 8000 tokens a minute for each model, one review is about 3500
+GROQ_MODELS = 'qwen/qwen3.8-27b'
+GROQ_GAP = 45                # free Groq: 8000 tokens a minute for each model, one review was about 4800
 KEY_ONLY = (401, 402, 429)   # errors that belong to the key, not to the model
 DROPPED = set()              # (key, model), shared by every review of the run
 FREE_AT = {}                 # (key, model) -> when Groq may be asked again without hitting its limit
@@ -64,7 +64,7 @@ def look(base, ag, sheet, line, deadline, memory=None):
         try:
             r, text = send(url, key, body)
             if r.status_code >= 400:
-                print('[review] HTTP %s, dropped | %s' % (r.status_code, model), flush=True)
+                print('[review] HTTP %s, dropped | %s | %s' % (r.status_code, model, str(getattr(r, 'text', ''))[:300]), flush=True)
                 drop(url, key, model, r.status_code in KEY_ONLY)
                 continue
             d = json.loads(base.tidy(text))

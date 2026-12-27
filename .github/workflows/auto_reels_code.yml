@@ -4,6 +4,7 @@ name: Auto Reels with Code Video Shorts
 # Its Make Reel workflow voices and renders it, and its Zernio Post workflow posts it. Needs the secret CVS_TOKEN: a
 # fine-grained GitHub token for code-video-shorts with "Contents: read and write".
 # The picture review always runs. If it cannot finish because of an error, the reel is still sent, with a warning.
+# A reel the reviewer scores below MIN_SCORE on average (repository variable, default 6) is rendered but not posted.
 # Run by hand, or on a random timer by auto_reels_code_schedule.yml.
 
 on:
@@ -44,6 +45,7 @@ jobs:
     timeout-minutes: 240   # OpenRouter may use 90; the other providers and the last review need room after it
     env:
       POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
+      MIN_SCORE: ${{ vars.MIN_SCORE || '6' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -100,6 +102,13 @@ jobs:
             echo "::warning::Sending the reel without a full picture review: $REASON"
             echo "Sent without a full picture review: $REASON" >> "$GITHUB_STEP_SUMMARY"
           fi
+          # empty when the average score is good enough, or when no scene got a score
+          LOW="$(python3 -c 'import json,os; s=list(json.load(open("/tmp/reel/review.json"))["scores"].values()); a=sum(s)/len(s); print(round(a,1) if a<float(os.environ["MIN_SCORE"]) else "")' 2>/dev/null || true)"
+          if [ -n "$LOW" ]; then
+            echo "HELD=true" >> "$GITHUB_ENV"
+            echo "::warning::Not posting: the reviewer's average score is $LOW, below $MIN_SCORE. The video is still rendered."
+            echo "Not posted: average review score $LOW, below $MIN_SCORE." >> "$GITHUB_STEP_SUMMARY"
+          fi
           NAME="auto-code-${{ github.run_number }}-${{ github.run_attempt }}"
           DIR="cvs/reels/$NAME"
           mkdir -p "$DIR"
@@ -107,7 +116,7 @@ jobs:
           if [ -f /tmp/reel/audio.json ]; then cp /tmp/reel/audio.json "$DIR/"; fi
           # nopost keeps Make Reel from posting to Buffer; the zernio file makes Zernio Post publish it
           echo "not posted by Make Reel" > "$DIR/nopost"
-          if [ "$POST" = "true" ]; then echo "post through Zernio" > "$DIR/zernio"; fi
+          if [ "$POST" = "true" ] && [ -z "$LOW" ]; then echo "post through Zernio" > "$DIR/zernio"; fi
           cd cvs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -118,7 +127,7 @@ jobs:
           echo "Sent $NAME. Follow it in code-video-shorts > Actions > Make Reel, then Zernio Post." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remember the topic
-        if: success() && env.POST == 'true'
+        if: success() && env.POST == 'true' && env.HELD != 'true'
         run: |
           python pipeline/code_reel.py --record /tmp/reel
           git config user.name "github-actions[bot]"

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Quick check of every model at the same time, then code_reel_split.py. A model that returns an error or sends nothing within
-PROBE seconds is skipped for the whole run. A rate limit (429) does not count as broken.
+PROBE seconds is skipped for the whole run. A rate limit (429) does not count as broken. NVIDIA models come from
+code_reel_nvidia.py and are checked with one key, to stay inside the request limit.
 
   python pipeline/code_reel_probe.py --out DIR
 """
@@ -20,6 +21,7 @@ import code_reel  # noqa: E402
 import code_reel_chain  # noqa: E402
 import code_reel_fixes  # noqa: E402
 import code_reel_guard  # noqa: E402
+import code_reel_nvidia  # noqa: E402
 import code_reel_parallel  # noqa: E402
 import code_reel_quality  # noqa: E402
 import code_reel_review  # noqa: E402
@@ -84,30 +86,51 @@ def variety():
 
 
 def main():
-    keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if os.environ.get(n)]
-    text = {(url, key, model) for name, url, key, model in ag.providers() if not name.startswith('groq')}
-    text |= {(NVIDIA, key, model) for key in keys for model in base.FIRST}
+    keys = code_reel_nvidia.keys()
+    chosen = code_reel_nvidia.candidates()
+    text = sorted({(url, key, model) for name, url, key, model in ag.providers() if not name.startswith(('groq', 'nvidia'))})
     picture = [{'type': 'text', 'text': 'What colour is this picture? One word.'},
                {'type': 'image_url', 'image_url': {'url': check_models.red_png()}}]
-    jobs = [(url, key, model, 'text') for url, key, model in sorted(text)]
-    jobs += [(NVIDIA, key, model, 'picture') for key in keys for model in base.REVIEWERS]
-    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        results = list(pool.map(lambda j: probe(j[0], j[1], j[2], picture if j[3] == 'picture' else 'Say ready.'), jobs))
+    jobs = [(url, key, model, 'text') for url, key, model in text]
+    if keys:
+        jobs += [(NVIDIA, keys[0], model, 'text') for model in chosen]
+        jobs += [(NVIDIA, keys[0], model, 'picture') for model in base.REVIEWERS]
 
-    lines, dead, seeing = [], set(), set()
+    def check(job):
+        url, key, model, kind = job
+        content = picture if kind == 'picture' else 'Say ready.'
+        works, note = probe(url, key, model, content)
+        if url == NVIDIA:
+            for other in keys[1:]:   # a refused key says nothing about the model
+                if note not in ('HTTP 401', 'HTTP 403'):
+                    break
+                works, note = probe(url, other, model, content)
+        return works, note
+
+    results = []
+    if jobs:
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            results = list(pool.map(check, jobs))
+
+    lines, dead, failed, seeing, working = [], set(), 0, set(), set()
     for (url, key, model, kind), (works, note) in zip(jobs, results):
-        who = 'key%d' % (keys.index(key) + 1) if key in keys else url.split('/')[2]
+        who = 'nvidia' if url == NVIDIA else url.split('/')[2]
         lines.append('%s | %s | %s | %s | %s' % (who, model, kind, 'OK' if works else 'SKIP', note))
         print('[probe]', lines[-1], flush=True)
         if kind == 'picture':
             if works:
                 seeing.add(model)
-        elif not works:
-            dead.add((key, model))
+        elif works:
+            if url == NVIDIA:
+                working.add(model)
+        else:
+            failed += 1
+            dead.update((k, model) for k in (keys if url == NVIDIA else [key]))
 
     # if every model failed, the check itself may be at fault: then skip nothing
-    if len(dead) < len(text):
+    if failed < sum(1 for j in jobs if j[3] == 'text'):
         ag.DEAD.update(dead)
+    code_reel_nvidia.WORKING[:] = [m for m in chosen if m in working]
     if keys:
         base.REVIEWERS = tuple(m for m in base.REVIEWERS if m in seeing)
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
@@ -116,6 +139,7 @@ def main():
             fh.write('### Model check\n\n' + '\n\n'.join(lines) + '\n')
     variety()
     code_library.attach(code_reel)
+    code_reel_nvidia.install(base, ag)
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)
     code_reel_review.install(base, ag)

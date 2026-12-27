@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Script and pictures of the auto reels, written the way the code video reels write theirs, fitted to an image model:
-topic brief -> script (while a second model checks the brief's facts) -> critic -> one visual plan for the whole reel
--> picture prompts in batches that follow the plan, one batch per NVIDIA key at the same time -> picture check. A step
-that only improves (brief, fact check, critic, visual plan, picture check) is skipped when no model can do it. Model
+topic brief -> one script draft per NVIDIA key (while a second model checks the brief's facts) -> one judge per key, the
+best draft wins -> critic -> one visual plan for the whole reel -> picture prompts in batches that follow the plan, one
+batch per key at the same time -> picture check. The topic brief and the visual plan go to two keys and the first good
+answer is used. A step that only improves (brief, fact check, judges, critic, visual plan, picture check) is skipped
+when no model can do it. Model
 calls are auto_generate.ask; the code reels do not use this file.
 """
 import itertools
 import json
 import os
+import queue
 import random
 import re
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,10 +24,51 @@ import code_reel_nvidia as nv  # noqa: E402
 
 # answer room in tokens: NVIDIA gets double (auto_generate.ask), Groq is cut to its per-minute limit
 BRIEF_ROOM, SCRIPT_ROOM, PLAN_ROOM, SHOT_ROOM, FACT_ROOM = 3000, 8000, 6000, 3400, 3000
+JUDGE_ROOM = 5000
+GRACE = 90   # seconds the third key gets after two scripts or verdicts are in
 SHOTS = ('wide', 'close-up', 'top view', 'low angle', 'symmetrical', 'off-centre', 'cut-away', 'scale contrast')
 # per thread: n = the NVIDIA key it starts with, shift = the model it starts with (read by auto_reels_text.install)
 LANE = threading.local()
 LOOKS_RULE = 'only how it looks (shape, colours, clothes, size), never a place, a camera view or an order of shots'
+
+
+def key_count():
+    return max(1, len(nv.keys()))
+
+
+def together(jobs, grace=None):
+    """Runs the jobs at the same time, job n starting on key n and model n. Returns (answer, model) of those that succeed,
+    in job order. After two successes (one when grace is 0) the rest get `grace` seconds, then they are left behind."""
+    got = queue.Queue()
+
+    def run(n, job):
+        LANE.n = LANE.shift = n
+        try:
+            got.put((n, job(), getattr(LANE, 'model', '')))
+        except BaseException as ex:  # noqa: SystemExit is how auto_generate.ask fails
+            print('[auto] one attempt failed |', str(ex)[:200], flush=True)
+            got.put((n, None, ''))
+
+    for n, job in enumerate(jobs):
+        threading.Thread(target=run, args=(n, job), daemon=True).start()
+    done, until = [], None
+    need = 1 if grace == 0 else min(2, len(jobs))
+    for _ in jobs:
+        try:
+            answer = got.get(timeout=None if until is None else max(0, until - time.time()))
+        except queue.Empty:
+            break
+        if answer[1] is not None:
+            done.append(answer)
+            if until is None and len(done) >= need:
+                until = time.time() + (GRACE if grace is None else grace)
+    return [(result, model) for _, result, model in sorted(done, key=lambda a: a[0])]
+
+
+def first(job):
+    """The same request on two keys and models, the first good answer is used: one slow model does not stall the run."""
+    done = together([job] * min(2, key_count()), grace=0)
+    return done[0][0] if done else None
 
 
 def make_brief(genre, used, recent):
@@ -90,12 +135,53 @@ def write_script(genre, used, recent, brief, gemini):
         ag.check_story(gemini), SCRIPT_ROOM)
 
 
+def check_verdict(count):
+    def check(d):
+        scores, problems = d.get('scores'), d.get('problems')
+        if not isinstance(scores, list) or len(scores) != count:
+            raise ValueError('scores must have exactly %d numbers' % count)
+        if not isinstance(problems, list):
+            raise ValueError('problems must be a list')
+        return {'scores': [float(x) for x in scores], 'problems': [x for x in problems if isinstance(x, dict) and x.get('problem')]}
+    return check
+
+
+def judge(drafts):
+    shown = '\n'.join('DRAFT %d: %s' % (i + 1, json.dumps({k: d.get(k) for k in ('title', 'hook', 'lines')}, ensure_ascii=False))
+                      for i, d in enumerate(drafts))
+    return ag.ask(
+        'You judge Hindi short video scripts written for the same topic.\n%s\n%s\n'
+        'Score each draft from 1 to 10: does line 1 stop the scroll, is every fact true, does each line follow from the one '
+        'before, is there a surprise and a clear payoff, can each line be shown in one picture, is it free of filler and '
+        'bookish words? Assume a fact may be wrong, above all where something happened, whose name it is, what a person was '
+        'or did, and every number.\nReturn JSON {"scores": [%d numbers, one per draft in order], "problems": [{"draft": '
+        'draft number, "problem": "the line or claim and what is wrong with it"}]}'
+        % (ag.rules(), shown, len(drafts)), check_verdict(len(drafts)), JUDGE_ROOM)
+
+
+def pick(drafts):
+    """(index of the best draft, what the judges found wrong in it). The judges work at the same time."""
+    if len(drafts) < 2:
+        return 0, []
+    verdicts = [v for v, _ in together([lambda: judge(drafts)] * key_count())]
+    if not verdicts:
+        print('[auto] judging skipped, keeping draft 1', flush=True)
+        return 0, []
+    totals = [sum(v['scores'][i] for v in verdicts) for i in range(len(drafts))]
+    best = totals.index(max(totals))
+    print('[auto] %d judge(s), average scores %s: draft %d chosen'
+          % (len(verdicts), ', '.join('%.1f' % (t / len(verdicts)) for t in totals), best + 1), flush=True)
+    found = [str(x['problem']) for v in verdicts for x in v['problems']
+             if re.sub(r'\D', '', str(x.get('draft')).split('.')[0]) == str(best + 1)]
+    return best, found[:10]
+
+
 def edit_script(story, brief, gemini, writer_model='', doubts=()):
     """The critic. gpt-oss-120b may judge its own draft; other models are judged by a different one."""
     draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'format', 'hook', 'voice_style', 'lines', 'characters')}
     facts = {k: brief.get(k) for k in ('facts', 'surprise', 'payoff')} if brief else 'none given'
-    doubted = ('A fact checker doubts these claims. Correct one only if you are sure of the right version; otherwise leave the '
-               'claim out of the lines, title, hook, description and characters: %s\n'
+    doubted = ('Reviewers found these problems; fix each one. Correct a fact only if you are sure of the right version, otherwise '
+               'leave the claim out of the lines, title, hook, description and characters: %s\n'
                % json.dumps(list(doubts), ensure_ascii=False)) if doubts else ''
     try:
         better = ag.ask(
@@ -235,17 +321,21 @@ def generate(out_path):
     used = [h.get('title', '') for h in history][-30:]
     recent = [h['format'] for h in history if h.get('format')][-8:]
     gemini = cfg.get('image_mode') == 'gemini_paid'
-    brief = make_brief(genre, used, recent)
+    brief = first(lambda: make_brief(genre, used, recent))
     with ThreadPoolExecutor(max_workers=1) as side:
         checking = side.submit(check_facts, brief) if brief else None
-        draft = write_script(genre, used, recent, brief, gemini)
-        writer_model = getattr(LANE, 'model', '')
+        drafts = together([lambda: write_script(genre, used, recent, brief, gemini)] * key_count())
+        if not drafts:
+            raise SystemExit('No script draft could be written, see the failed attempts above')
         doubts = checking.result() if checking else []
     for d in doubts:
         print('[auto] fact doubted:', str(d['fact'])[:120], '|', str(d['problem'])[:160], flush=True)
-    story = edit_script(draft, brief, gemini, writer_model, doubts)
+    best, found = pick([d for d, _ in drafts])
+    draft, writer_model = drafts[best]
+    story = edit_script(draft, brief, gemini, writer_model, doubts + found)
     story['characters'] = plain_looks(story['characters'])
-    images = pictures(story, visual_plan(story), cfg['art_style'])
+    plan = first(lambda: visual_plan(story))
+    images = pictures(story, plan, cfg['art_style'])
     mood = str(story.get('mood') or '').lower()
     pkg = {'format': str(story.get('format') or '').split(':')[0], 'title': story['title'], 'description': story['description'],
            'hook': story['hook'], 'mood': mood if mood in ag.MOODS else 'emotional', 'voice_style': story['voice_style'],

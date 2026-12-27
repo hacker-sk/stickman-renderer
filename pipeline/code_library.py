@@ -19,10 +19,10 @@ TIMES = 'dawn day dusk night monsoon sepia'    # as in core.js
 MOVES = 'push pull left right up tilt shake'
 HOW = ('Options. k is progress 0..1: use k=A.step(p,from,to) to animate. A.who opts {pose,pose2,k,face,flip}, k moves pose '
        'into pose2; pose: %s; face: %s. A.animal and A.thing also take {color,flip}; auto, bus, train, bicycle, cart take '
-       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big '
-       '(scale 2 to 3.5) and keep labels between y=380 and y=1300.' % (POSES, FACES))
-SHORT_HOW = ('k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s. Main subject scale 2 to 3.5; labels '
-             'between y=380 and y=1300.' % (POSES, FACES))
+       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big: '
+       'a person at scale 1.2 to 1.8, an animal or object at about 2 to 3. Keep labels between y=380 and y=1300.' % (POSES, FACES))
+SHORT_HOW = ('k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s. Main subject: a person at scale 1.2 to 1.8, an animal or '
+             'object 2 to 3; labels between y=380 and y=1300.' % (POSES, FACES))
 CORE_FX = ('say', 'tag', 'arrow', 'burst')   # always in the short list
 # base drawing rules that steered writers away from the library: (old, new)
 SWAPS = (('H.sky(topColor,bottomColor) full background, call it first',
@@ -32,7 +32,7 @@ SWAPS = (('H.sky(topColor,bottomColor) full background, call it first',
 # the same for the example scene that the writers copy from
 EXAMPLE_SWAPS = (("H.sky('#0b3954','#087e8b');", "A.bg('lab',{time:'night'});"),
                  ("T.hills(1210,'#06283d',60,t*8);\n", ''),
-                 ("T.guy(190,1300,.8,", "A.who('man',190,1300,2,"),
+                 ("T.guy(190,1300,.8,", "A.who('man',230,1300,1,"),
                  (",color:'#f4a259'});\nT.arrow", "});\nT.arrow"))
 # how each writer words its request for the shared kit and for the storyboard
 KIT_ASK = ('Write only the body of function(x,H) that returns', 'KIT is the body of function(x,H)')
@@ -206,11 +206,12 @@ def prompt(index, text=None):
     intro = ('\nREADY-MADE LIBRARY (object A, already loaded). Prefer it: use a library item wherever one fits (background, '
              'characters, animals, objects, effects), in the shared kit too. It is a help, not a limit: when the story needs '
              'something the list does not have, or an action or detail an item cannot show, draw and animate it yourself in '
-             'code, and mix both freely. Do not redraw what the list has without such a reason. Call only these library names. Origin is the bottom centre (* = centre), about '
-             '200px tall at scale 1. Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
+             'code, and mix both freely. Do not redraw what the list has without such a reason. Call only these library names. Origin is the bottom centre (* = centre). At scale 1 '
+             'a person is about 450px tall and an animal or object about 250px (some are half or double that). Call A.bg first, then A.cam("push"|"pull"|"left"|"right"|"up"|"tilt"|"shake",p).\n'
              if text is None else
              '\nLIBRARY (object A, loaded): prefer these wherever one fits, and draw anything else yourself. Only these '
-             'library names. Origin bottom centre (* = centre), 200px at scale 1. A.bg first, then '
+             'library names. Origin bottom centre (* = centre); at scale 1 a '
+             'person is ~450px tall, an animal or object ~250px. A.bg first, then '
              'A.cam("push"|"pull"|"left"|"right",p).\n')
     return intro + '\n'.join(lines) + '\n' + (HOW if text is None else SHORT_HOW) + '\n' + options(index)
 

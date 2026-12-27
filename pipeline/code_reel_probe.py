@@ -72,6 +72,17 @@ def full_screen():
         '\n- A title covers y 230..620 in the first two scenes: put no text or faces there in those scenes.')
 
 
+def variety():
+    """Tell the writers about the groups, the different characters and the drawing styles of the library."""
+    groups = 'crowd cheering students villagers family friends queue audience'
+    code_library.HOW += (
+        ' Never show many people by repeating one character: use a group (%s and the other plural names in who: scale '
+        'about 1, {n,pose,face}) or different names; A.who("person",x,y,s,{v:1}) is a different individual for every v. '
+        'The places chalkboard blueprint comic parchment madhubani warli neon spotstage are drawing styles: use one when '
+        'it suits the story.' % groups)
+    code_library.SHORT_HOW += ' Many people: a group (%s; scale 1), never one character repeated.' % groups
+
+
 def main():
     keys = [os.environ.get(n) for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3') if os.environ.get(n)]
     text = {(url, key, model) for name, url, key, model in ag.providers() if not name.startswith('groq')}
@@ -103,6 +114,7 @@ def main():
     if summary:
         with open(summary, 'a', encoding='utf-8') as fh:
             fh.write('### Model check\n\n' + '\n\n'.join(lines) + '\n')
+    variety()
     code_library.attach(code_reel)
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)

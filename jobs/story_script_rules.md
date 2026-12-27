@@ -5,6 +5,9 @@ SCRIPT RULES (original fiction: love, thriller, crime, horror)
 - Fear and crime come from tension and mystery, not gore. No graphic violence, no sexual content, no harm to children, no self-harm or suicide, no steps that teach a crime.
 - Love stories are between adults.
 
+CHARACTERS
+- In the characters object give each person an age, build, face shape, hair and one fixed outfit in muted colours. The same words are reused in every picture.
+
 ENGAGEMENT RULES
 - Line 1 starts inside a moment where something is already wrong or about to change, with one concrete detail that raises a question. No greeting, no "friends", no "this is a story about", no weather or background opening.
 - By line 3 the viewer knows who it is and what is at stake.

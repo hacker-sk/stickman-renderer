@@ -29,6 +29,27 @@ STEPS = (('You plan short', 'topic brief'), ('You check facts', 'fact check'), (
          ('You are a strict editor', 'script review'), ('You are the visual director', 'visual plan'),
          ('Topic: ', 'picture plan'), ('You check picture plans', 'picture check'), ('These words come from', 'caption words'),
          ('You judge Hindi', 'judge'))
+# auto_generate.check_shots refuses a picture over 1950 characters. With the long account art style that could fail a run,
+# so the character looks and the shot fields are cut to these sizes before it counts them.
+LOOK_MAX = 200
+FIELD_MAX = {'framing': 110, 'action': 280, 'setting': 240, 'light': 120, 'mood': 60}
+
+
+def capped(check_shots):
+    def build(count, looks, style):
+        check = check_shots(count, {k: str(v)[:LOOK_MAX] for k, v in looks.items()}, style)
+
+        def go(d):
+            shots = []
+            for s in d.get('shots') or []:
+                if isinstance(s, dict):
+                    who = s.get('who') if isinstance(s.get('who'), list) else [s.get('who')]
+                    s = dict(s, **{k: str(s.get(k) or '')[:n] for k, n in FIELD_MAX.items()},
+                             who=list(dict.fromkeys(i for i in who if isinstance(i, str)))[:3])
+                shots.append(s)
+            return check(dict(d, shots=shots))
+        return go
+    return build
 
 
 def probe(url, key, model):
@@ -133,6 +154,7 @@ def install(models):
             local.skip = set()
 
     ag.providers, ag.ask, ag.complete = providers, ask, complete
+    ag.check_shots = capped(ag.check_shots)
 
 
 def main():

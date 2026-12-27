@@ -1,6 +1,8 @@
 """Fixes for what went wrong in the first scheduled code reels, installed last by code_reel_probe.py.
 1. Page: dark blocks painted over the lower part of the picture are skipped, and text is kept inside the frame.
-2. Scene checks: a missing helper name is repaired when the kit has it, and the model is told the real error."""
+2. Scene checks: a missing helper name is repaired when the kit has it, and the model is told the real error.
+3. Page: a canvas passed as the first argument of an H helper is ignored, so the drawing still appears.
+4. Kit checks: every (a,b,s,t) drawing is drawn once, so one that crashes is never accepted."""
 import re
 import sys
 
@@ -18,7 +20,15 @@ x.fillText=(s,a,b,w)=>{const m=x.getTransform(),at=m.transformPoint(new DOMPoint
  if(w!==undefined)wide=Math.min(wide,w);wide*=Math.hypot(m.a,m.b);
  const left=x.textAlign==='center'?at.x-wide/2:x.textAlign==='right'||x.textAlign==='end'?at.x-wide:at.x;
  const dx=wide>1032?0:left<24?24-left:left+wide>1056?1056-wide-left:0;
- x.save();x.setTransform(m.a,m.b,m.c,m.d,m.e+dx,m.f);fill(s,a,b,w);x.restore()};}'''
+ x.save();x.setTransform(m.a,m.b,m.c,m.d,m.e+dx,m.f);fill(s,a,b,w);x.restore()};}
+// models often write H.circle(x, ...): drop the canvas; H.circle(x, r) and H.ellipse(x, rx, ry) mean "around 0,0"
+for(const n of ['circle','rect','line','poly','ellipse','text','glow','sky']){const f=H[n];if(!f)continue;
+ H[n]=(...a)=>{if(a[0]===x){a.shift();const num=a.filter(v=>typeof v==='number').length;
+   if(n==='circle'&&num===1||n==='ellipse'&&num===2)a.unshift(0,0)}return f.apply(H,a)}}
+window.__drawKit=code=>{const strict=window.__strict;window.__strict=false;
+ try{for(const [n,f] of Object.entries(makeKit(code)||{}))if(typeof f==='function'&&f.length===4){x.save();
+   try{f(540,960,1,1)}catch(e){return 'the drawing '+n+' crashes: '+e.message}finally{x.restore()}}
+  return ''}catch(e){return String(e)}finally{window.__strict=strict;x.reset()}};'''
 
 MARK = '\n</script></body>'
 MISSING = re.compile(r'ReferenceError: (\w+) is not defined')
@@ -33,6 +43,13 @@ def helper_names(browser, kit):
         return []
 
 
+def crash(browser, code):
+    try:
+        return browser.page.evaluate('c=>window.__drawKit?window.__drawKit(c):""', code)
+    except Exception:  # noqa
+        return ''
+
+
 def checked(plain):
     def check_code(browser, kit=None):
         run = plain(browser, kit)
@@ -42,7 +59,7 @@ def checked(plain):
             while True:
                 try:
                     code = run(d)
-                    return code
+                    break
                 except ValueError as ex:
                     found = MISSING.search(str(ex))
                     name = found.group(1) if found else None
@@ -59,6 +76,11 @@ def checked(plain):
                             ', '.join('K.' + n for n in names) or 'none')
                     FAILS.append(text)
                     raise ValueError(text)
+            broken = crash(browser, code) if kit is None else ''
+            if broken:
+                FAILS.append(broken)
+                raise ValueError(broken)
+            return code
         return check
     return check_code
 

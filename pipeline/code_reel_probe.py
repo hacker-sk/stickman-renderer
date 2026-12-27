@@ -19,6 +19,7 @@ import check_models  # noqa: E402
 import code_library  # noqa: E402
 import code_reel  # noqa: E402
 import code_reel_chain  # noqa: E402
+import code_reel_debug  # noqa: E402
 import code_reel_fixes  # noqa: E402
 import code_reel_guard  # noqa: E402
 import code_reel_nvidia  # noqa: E402
@@ -86,6 +87,7 @@ def variety():
 
 
 def main():
+    code_reel_debug.start()
     keys = code_reel_nvidia.keys()
     chosen = code_reel_nvidia.candidates()
     text = sorted({(url, key, model) for name, url, key, model in ag.providers() if not name.startswith(('groq', 'nvidia'))})
@@ -147,6 +149,7 @@ def main():
     code_reel_fixes.install(code_reel)
     full_screen()
     code_reel_parallel.install(base, ag, code_reel)
+    code_reel_debug.hook(base, ag)
     base.main()
 
 

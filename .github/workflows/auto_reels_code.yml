@@ -46,6 +46,7 @@ jobs:
     env:
       POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
       MIN_SCORE: ${{ vars.MIN_SCORE || '2' }}
+      DEBUG_DIR: /tmp/reel_debug   # pipeline/code_reel_debug.py records every model request here
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +93,20 @@ jobs:
           path: /tmp/reel
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Build the debug summary
+        if: always()
+        run: python pipeline/code_reel_debug.py "$DEBUG_DIR" /tmp/reel || true
+
+      # download it from the run's page: every model request, reply, error and retry, and SUMMARY.md
+      - name: Keep the debug files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-reel-debug-${{ github.run_number }}-${{ github.run_attempt }}
+          path: /tmp/reel_debug
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Send the package to code-video-shorts (starts Make Reel)
         run: |

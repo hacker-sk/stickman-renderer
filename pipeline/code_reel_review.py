@@ -1,53 +1,84 @@
-"""Picture review of the code reels with Groq's vision model only; Groq writes no code anywhere. One picture per request,
-paced to the free limits (1000 answer tokens and 8000 tokens in all per minute). A rate limit is waited out, not treated
-as a failure. Installed by code_reel_probe.py after code_reel_quality.py, whose look() and reviewers() it replaces."""
+"""Picture review of the code reels by Groq and NVIDIA vision models at the same time, each covering for the other; Groq
+writes no code anywhere. One picture per request, one request at a time per key, paced to the free limits (Groq: 1000
+answer tokens and 8000 tokens in all per minute). A rate-limited key rests while the others go on. Installed by
+code_reel_probe.py after code_reel_quality.py, whose look() and reviewers() it replaces."""
 import json
 import os
 import re
+import threading
 import time
 
 import requests
 
 import code_reel_quality as q
+import code_reel_run
 
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
+NVIDIA = 'https://integrate.api.nvidia.com/v1/chat/completions'
 GROQ_MODELS = 'qwen/qwen3.8-27b'
-GAP = 38          # seconds between reviews
-ANSWER = 500      # max_tokens; above the per-minute limit Groq refuses the request outright
+EXTRA = ('qwen/qwen3.5-397b-a17b',)   # tested with a picture at the start of the run, skipped if it cannot answer
+GAP = {GROQ: 38, NVIDIA: 4}           # seconds between reviews on one key
+ANSWER = {GROQ: 500, NVIDIA: 4000}    # max_tokens; above the per-minute limit Groq refuses the request outright
+AT_ONCE = 4                           # reviews running together
 DROPPED = set()   # (key, model), shared by every review of the run
 FAULTS = {}
-NEXT = [0.0]      # earliest time of the next request
+NEXT = {}         # (url, key) -> earliest time of its next request
+BUSY = set()      # (url, key) with a request running
+LOCK = threading.Lock()
+
+# added at import time, so that the model check of code_reel_probe.py tests them too
+code_reel_run.REVIEWERS += tuple(m for m in EXTRA if m not in code_reel_run.REVIEWERS)
 
 
-def reviewers():
-    key = os.environ.get('GROQ_API_KEY')
-    models = (os.environ.get('GROQ_VISION_MODELS') or GROQ_MODELS).split(',')
-    return [(GROQ, key, m.strip()) for m in models if key and m.strip()]
+def reviewers(base=None):
+    """(url, key, model): Groq first, then NVIDIA on every key; the writer model judges last."""
+    e = os.environ.get
+    groq = [(GROQ, e('GROQ_API_KEY'), m.strip()) for m in (e('GROQ_VISION_MODELS') or GROQ_MODELS).split(',') if m.strip()]
+    models = sorted((base or code_reel_run).REVIEWERS, key=lambda m: 'nemotron' in m)
+    nvidia = [(NVIDIA, e(n), m) for m in models for n in ('NVIDIA_API_KEY', 'NVIDIA_API_KEY_2', 'NVIDIA_API_KEY_3')]
+    return [p for p in groq + nvidia if p[1]]
+
+
+def take(base, deadline):
+    """A free reviewer, 'wait' if all are busy or resting, or None when nobody is left."""
+    with LOCK:
+        alive = [p for p in reviewers(base) if p[1:] not in DROPPED and NEXT.get(p[:2], 0) < deadline]
+        if not alive:
+            return None
+        for p in alive:
+            if p[:2] not in BUSY and NEXT.get(p[:2], 0) <= time.time():
+                BUSY.add(p[:2])
+                NEXT[p[:2]] = time.time() + GAP[p[0]]
+                return p
+        return 'wait'
 
 
 def see(base, ag, prompt, picture, deadline):
-    """The reviewer's answer as a dict, or None."""
+    """The reviewer's answer as a dict, or None. Safe to call from several threads."""
     content = [{'type': 'text', 'text': prompt}, {'type': 'image_url', 'image_url': {'url': picture}}]
     send = getattr(base, 'raw_stream', base.stream)
     while time.time() < deadline:
-        alive = [p for p in reviewers() if p[1:] not in DROPPED]
-        if not alive or NEXT[0] >= deadline:
+        p = take(base, deadline)
+        if p is None:
             break
-        url, key, model = alive[0]
-        time.sleep(max(0.0, NEXT[0] - time.time()))
-        NEXT[0] = time.time() + GAP
+        if p == 'wait':
+            time.sleep(1)
+            continue
+        url, key, model = p
+        body = {'model': model, 'temperature': 0.2, 'max_tokens': ANSWER[url], 'messages': [{'role': 'user', 'content': content}]}
+        if url == GROQ:
+            body['reasoning_effort'] = 'none'
         print('[review] asking %s' % model, flush=True)
         try:
-            r, text = send(url, key, {'model': model, 'temperature': 0.2, 'max_tokens': ANSWER, 'reasoning_effort': 'none',
-                                      'messages': [{'role': 'user', 'content': content}]})
+            r, text = send(url, key, body)
             code = r.status_code
             if code == 429 and not ag.DAILY.search(r.text):
                 try:
                     pause = float(r.headers.get('retry-after') or 60)
                 except ValueError:
                     pause = 60.0
-                print('[review] rate limit, waiting %d seconds' % pause, flush=True)
-                NEXT[0] = time.time() + max(pause, 5) + 1
+                print('[review] rate limit, this key rests %d seconds' % pause, flush=True)
+                NEXT[p[:2]] = time.time() + max(pause, 5) + 1
                 continue
             if code >= 400:
                 print('[review] HTTP %s | %s | %s' % (code, model, str(r.text)[:200]), flush=True)
@@ -62,15 +93,18 @@ def see(base, ag, prompt, picture, deadline):
                 if not found:
                     raise
                 answer = {'score': found.group(1)}
-            FAULTS.pop(model, None)
+            FAULTS.pop((key, model), None)
             return answer
         except (requests.RequestException, ValueError, KeyError, TypeError) as ex:
             if 'out of time' in str(ex):
                 break
             print('[review] failed | %s | %s' % (model, str(ex)[:150]), flush=True)
-            FAULTS[model] = FAULTS.get(model, 0) + 1
-            if FAULTS[model] >= 3:
+            FAULTS[(key, model)] = FAULTS.get((key, model), 0) + 1
+            if FAULTS[(key, model)] >= 3 or isinstance(ex, requests.Timeout):   # a silent model is not waited for again
                 DROPPED.add((key, model))
+        finally:
+            with LOCK:
+                BUSY.discard(p[:2])
     return None
 
 
@@ -106,9 +140,17 @@ def step_ask(base, ag, ask):
     return go
 
 
+def several_at_once():
+    """The main path (code_reel_parallel.py) reviews in a pool of one thread: give that pool AT_ONCE threads."""
+    import code_reel_parallel as par
+    pool = par.ThreadPoolExecutor
+    par.ThreadPoolExecutor = lambda max_workers: pool(max_workers=AT_ONCE if max_workers == 1 else max_workers)
+
+
 def install(base, ag):
     q.reviewers, q.look = reviewers, look
     base.review_picture = q.noting_review(lambda ag_, sheet, line, shot: look(base, ag_, sheet, line, time.time() + 600))
+    several_at_once()
     studio = __import__('sys').modules.get('__main__')
     if hasattr(studio, 'with_backup'):
         studio.ask = step_ask(base, ag, studio.ask)

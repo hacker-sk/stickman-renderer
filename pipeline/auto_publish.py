@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Auto Reels only: run_shorts with one more video link. Google Drive first; if it fails, a GitHub release asset."""
+"""Auto Reels only: run_shorts with one more video link (Google Drive first; if it fails, a GitHub release asset) and
+without Buffer: the workflow posts the finished video through Zernio in a later step."""
 import os
 import subprocess
 import sys
@@ -42,7 +43,12 @@ def release_link(video):
         return ''
 
 
+def no_buffer(*args, **kw):
+    return {'post_ids': {'not used (Zernio posts in a later step)': ''}, 'errors': [], 'warnings': []}
+
+
 run_shorts.host_video = lambda video: drive(video) or release_link(video)
+run_shorts.publish_to_buffer = no_buffer
 
 if __name__ == '__main__':
     sys.exit(run_shorts.main())

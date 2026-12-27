@@ -1,19 +1,19 @@
 name: Auto Reels (other accounts)
 
-# Fully automatic reels for the OTHER social accounts. Separate from 'Hindi Shorts' and the long video:
-# own genres (jobs/auto_genres.json), own history (state/auto_history.json), own Buffer account (AUTO_BUFFER_*), own Drive folder.
-# The daily schedule does nothing until the repository variable AUTO_REELS_ENABLED is "true".
+# Fully automatic reels, separate from 'Hindi Shorts' and the long video: own genres (jobs/auto_genres.json), own
+# history (state/auto_history.json), own Drive folder. Posted through Zernio to every account of ZERNIO_API_KEY.
+# auto_reels_schedule.yml starts it with posting on every 3 to 5 hours.
+# Secrets: ZERNIO_API_KEY, and CVS_TOKEN (the Zernio poster is in hacker-sk/code-video-shorts).
+# Each run keeps auto-reel-debug-*: TIMELINE.txt, SUMMARY.md and one file per model request.
 
 on:
   push:
     paths:
       - "jobs/auto_run.json"   # test run: makes one reel, never posts
-  schedule:
-    - cron: "30 6 * * *"   # 12:00 IST
   workflow_dispatch:
     inputs:
       post:
-        description: "Post to the other accounts (off = only make the video)"
+        description: "Post through Zernio to all connected accounts (off = only make the video)"
         type: boolean
         default: false
 
@@ -26,17 +26,33 @@ concurrency:
 
 jobs:
   make:
-    if: github.event_name != 'schedule' || vars.AUTO_REELS_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      POST: ${{ github.event_name == 'schedule' || inputs.post }}
+      POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
       VOICE_DESC: >-
         A warm, mature Indian storyteller of a popular science and facts channel, speaking natural everyday Hindi mixed with
         English words. Deep, unhurried authority with real curiosity and wonder. Builds tension, pauses before each reveal and
         lets important moments carry weight. Human and emotional, never an advert, a news anchor or a rushed reel voice.
     steps:
       - uses: actions/checkout@v4
+
+      # first, so that a missing key or token fails before any model is called
+      - name: Check the Zernio key
+        if: env.POST == 'true'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: |
+          if [ -z "$ZERNIO_API_KEY" ]; then echo "::error::Add the ZERNIO_API_KEY secret to this repository"; exit 1; fi
+      - name: Get the Zernio poster
+        if: env.POST == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: hacker-sk/code-video-shorts
+          token: ${{ secrets.CVS_TOKEN }}
+          path: cvs
+          sparse-checkout: skills/code-video/scripts
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -66,6 +82,12 @@ jobs:
           chmod +x "$HOME/bin/rclone"
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
+      # from here on every Python process records its model calls (pipeline/auto_reels_debug.py)
+      - name: Start the debug recorder
+        run: |
+          echo "DEBUG_DIR=/tmp/reel_debug" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/pipeline/debug_hook" >> "$GITHUB_ENV"
+
       - name: Write the package (free text models)
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -76,11 +98,9 @@ jobs:
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           GROQ_MODEL_2: ${{ vars.GROQ_MODEL_2 }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
-          # Groq answers first; on NVIDIA, Nemotron 120B comes before the others
-          NVIDIA_TEXT_MODEL: ${{ vars.NVIDIA_TEXT_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b,moonshotai/kimi-k3.1-pro,minimaxai/minimax-m3.1-flash,z-ai/glm-5.3-flash,stepfun-ai/step-5-preview,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-ultra-550b-a55b' }}
-        run: |
-          python pipeline/auto_generate.py --out /tmp/package.json
-          python pipeline/caption_english.py /tmp/package.json
+          # same order as the code reels: NVIDIA (pipeline/code_reel_nvidia.py ORDER), Groq, then these
+          OPENROUTER_MODELS: "nvidia/nemotron-3-ultra-550b-a55b:free,z-ai/glm-5.3:free,prime-intellect/intellect-4:free,particle-ai/particle-1:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free"
+        run: python pipeline/auto_reels_text.py --out /tmp/package.json
 
       - name: Voice and word timing
         env:
@@ -112,7 +132,7 @@ jobs:
             mkdir -p flow_in/images && cp -r gemini_out/images/. flow_in/images/
           fi
 
-      - name: Render and publish
+      - name: Make the video
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -133,16 +153,11 @@ jobs:
           CF_ACCOUNT_ID_6: ${{ secrets.CF_ACCOUNT_ID_6 }}
           CF_API_TOKEN_6: ${{ secrets.CF_API_TOKEN_6 }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          BUFFER_TOKEN: ${{ secrets.AUTO_BUFFER_TOKEN }}
-          BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.AUTO_BUFFER_YOUTUBE_CHANNEL_ID }}
-          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.AUTO_BUFFER_INSTAGRAM_CHANNEL_ID }}
-          BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.AUTO_BUFFER_FACEBOOK_CHANNEL_ID }}
           RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
           DRIVE_VIDEO_FOLDER: ${{ vars.DRIVE_FOLDER || 'FlowBatch' }}/auto-videos
           GH_TOKEN: ${{ github.token }}   # for the GitHub release link when Drive fails
           CAPTION_ENGLISH_FILE: /tmp/package_orig.json
         run: |
-          if [ "$POST" != "true" ]; then export BUFFER_TOKEN=""; fi
           export PACKAGE="$(cat /tmp/package_orig.json)"
           FM="$(printf '%s' "$PACKAGE" | python pipeline/gemini_grid.py flowmode 2>/dev/null || true)"
           if [ -n "$FM" ]; then export PACKAGE="$FM"; fi
@@ -150,11 +165,7 @@ jobs:
           CHAIN="$(printf '%s' "$PACKAGE" | python pipeline/image_mode.py order 2>/dev/null || true)"
           export IMAGE_PROVIDER_ORDER="${CHAIN:-cloudflare,pollinations,hfspace}"
           export FLOW_DIR="$PWD/flow_in" RENDER_SCRIPT="$PWD/render_hindi_flow.py"
-          if [ "$POST" = "true" ]; then
-            python pipeline/auto_publish.py
-          else
-            python pipeline/auto_publish.py || test -s output/video.mp4
-          fi
+          python pipeline/auto_publish.py
 
       - name: Keep the video
         if: always()
@@ -167,8 +178,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - uses: actions/setup-node@v4
+        if: env.POST == 'true'
+        with:
+          node-version: "20"
+
+      - name: Post through Zernio to every connected account
+        if: env.POST == 'true'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_SKIP: ${{ vars.ZERNIO_SKIP }}
+        run: |
+          python -c "import json; p=json.load(open('/tmp/package_orig.json', encoding='utf-8')); json.dump({'title': p['title'], 'description': p['description']}, open('output/post.json', 'w', encoding='utf-8'), ensure_ascii=False)"
+          set +e
+          node cvs/skills/code-video/scripts/publish_zernio.mjs "auto-reel-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" output/video.mp4 2>&1 | tee /tmp/zernio.log
+          code=${PIPESTATUS[0]}
+          { echo "=== Zernio"; cat /tmp/zernio.log; } >> "$DEBUG_DIR/TIMELINE.txt"
+          if grep -q '^scheduled on ' /tmp/zernio.log; then echo "POSTED=true" >> "$GITHUB_ENV"; fi
+          exit $code
+
+      # recorded when at least one account took the post, so the topic is not made again
       - name: Remember the topic
-        if: success() && env.POST == 'true'
+        if: always() && env.POSTED == 'true'
         run: |
           python pipeline/auto_generate.py --record /tmp/package_orig.json
           git config user.name "github-actions[bot]"
@@ -176,3 +207,17 @@ jobs:
           git add state/auto_history.json
           git commit -m "Auto reels history [skip ci]" || exit 0
           git pull --rebase --autostash origin main && git push origin HEAD:main
+
+      - name: Build the debug summary
+        if: always()
+        run: python pipeline/auto_reels_debug.py /tmp/reel_debug || true
+
+      # download it from the run's page
+      - name: Keep the debug files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-reel-debug-${{ github.run_number }}-${{ github.run_attempt }}
+          path: /tmp/reel_debug
+          if-no-files-found: ignore
+          retention-days: 14

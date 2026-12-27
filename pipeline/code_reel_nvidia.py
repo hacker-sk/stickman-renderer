@@ -90,11 +90,40 @@ def install(base, ag):
 
     def fail(self, seconds=60, drop=False):
         # a server or request error (not a rate limit): the next working model takes over at once
-        if self.url == NVIDIA and seconds == 130 and not drop and len(self.models) > 1:
-            self.models.append(self.models.pop(0))
-            self.faults, self.free_at = 0, time.time() + 5
-            return
+        if self.url == NVIDIA and seconds == 130 and not drop:
+            errors = self.__dict__.setdefault('errors', {})
+            errors[self.model] = errors.get(self.model, 0) + 1
+            if errors[self.model] >= 2:          # failed twice: off this key, so a full outage cannot loop for ever
+                seconds, drop = 5, True
+            elif len(self.models) > 1:
+                self.models.append(self.models.pop(0))
+                self.faults, self.free_at = 0, time.time() + 5
+                return
         old_fail(self, seconds, drop)
 
+    old_run = par.Writers.run
+
+    def run(self, tasks, after=None):
+        # Two bad answers from the model in front, then the pieces still missing go to the next model, and then to the
+        # one after it. The order is put back afterwards, so every other piece still starts with the first model.
+        done = old_run(self, tasks, after)
+        for step in (1, 2):
+            left = {name: task for name, task in tasks.items() if name not in done}
+            if not left:
+                break
+            lanes = [(lane, list(lane.models)) for lane in self.lanes if lane.url == NVIDIA and lane.models]
+            for lane, _ in lanes:
+                cut = step % len(lane.models)
+                lane.models[:] = lane.models[cut:] + lane.models[:cut]
+            print('[nvidia] %d piece(s) still missing: trying the next model' % len(left), flush=True)
+            try:
+                done.update(old_run(self, left, after))
+            finally:
+                for lane, order in lanes:
+                    lane.models[:] = [m for m in order if m in lane.models]
+        return done
+
+    par.TRIES = 2   # bad answers per model
+
     chain.writers, chain.new_order = writers, new_order
-    par.Writers.__init__, par.Lane.fail = init, fail
+    par.Writers.__init__, par.Writers.run, par.Lane.fail = init, run, fail

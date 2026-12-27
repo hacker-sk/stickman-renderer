@@ -321,6 +321,13 @@ def make(out):
                         good[i] = v
             except SystemExit as ex:
                 print('[studio] repair skipped |', str(ex)[:200], flush=True)
+
+        # a scene that is still missing gets one more request of its own, before a neighbour is shown twice
+        for i in sorted(set(range(total)) - set(good)) if good else []:
+            try:
+                good.update(write_scenes('last try for scene %d' % (i + 1), [i], {}, 1))
+            except SystemExit as ex:
+                print('[studio] last try failed |', str(ex)[:200], flush=True)
     finally:
         if browser:
             for close in (browser.browser.close, browser.pw.stop):   # a crashed browser must not block the backup path

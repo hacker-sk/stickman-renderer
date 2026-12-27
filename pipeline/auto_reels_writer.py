@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Script and pictures of the auto reels, written the way the code video reels write theirs, fitted to an image model:
-topic brief -> script -> critic -> one visual plan for the whole reel -> picture prompts in batches that follow the
-plan -> picture check. A step that only improves (brief, critic, visual plan, picture check) is skipped when no model
-can do it. Model calls are auto_generate.ask; the code reels do not use this file.
+topic brief -> script (while a second model checks the brief's facts) -> critic -> one visual plan for the whole reel
+-> picture prompts in batches that follow the plan, one batch per NVIDIA key at the same time -> picture check. A step
+that only improves (brief, fact check, critic, visual plan, picture check) is skipped when no model can do it. Model
+calls are auto_generate.ask; the code reels do not use this file.
 """
+import itertools
 import json
 import os
 import random
 import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auto_generate as ag  # noqa: E402
+import code_reel_nvidia as nv  # noqa: E402
 
 # answer room in tokens: NVIDIA gets double (auto_generate.ask), Groq is cut to its per-minute limit
-BRIEF_ROOM, SCRIPT_ROOM, PLAN_ROOM, SHOT_ROOM = 3000, 8000, 6000, 3400
+BRIEF_ROOM, SCRIPT_ROOM, PLAN_ROOM, SHOT_ROOM, FACT_ROOM = 3000, 8000, 6000, 3400, 3000
 SHOTS = ('wide', 'close-up', 'top view', 'low angle', 'symmetrical', 'off-centre', 'cut-away', 'scale contrast')
+# per thread: n = the NVIDIA key it starts with, shift = the model it starts with (read by auto_reels_text.install)
+LANE = threading.local()
+LOOKS_RULE = 'only how it looks (shape, colours, clothes, size), never a place, a camera view or an order of shots'
 
 
 def make_brief(genre, used, recent):
@@ -36,6 +44,30 @@ def make_brief(genre, used, recent):
         return None
 
 
+def check_doubts(d):
+    got = d.get('doubts')
+    if not isinstance(got, list):
+        raise ValueError('doubts must be a list')
+    return [x for x in got if isinstance(x, dict) and x.get('fact') and x.get('problem')][:6]
+
+
+def check_facts(brief):
+    """A second model, on the next key, reads the brief's facts while the writer works."""
+    LANE.n, LANE.shift = 1, 1
+    claims = list(brief['facts']) + [brief.get('surprise')]
+    try:
+        return ag.ask(
+            'You check facts for a short video. Any of them may be wrong, above all where something happened or was found, '
+            'whose name it is, what a person was or did, and every number.\nTOPIC: %s\nCLAIMS: %s\n'
+            'Return JSON {"doubts": [{"fact": "the claim as given", "problem": "what is wrong or unsure, and the right version '
+            'if you are sure of it"}]}, with an empty list if every claim holds.'
+            % (brief['topic'], json.dumps([c for c in claims if c], ensure_ascii=False)),
+            check_doubts, FACT_ROOM)
+    except SystemExit as ex:
+        print('[auto] fact check skipped |', str(ex)[:200], flush=True)
+        return []
+
+
 def write_script(genre, used, recent, brief, gemini):
     return ag.ask(
         'Write a Hindi short video script for Instagram Reels and YouTube Shorts. Area: %s.\n'
@@ -50,37 +82,53 @@ def write_script(genre, used, recent, brief, gemini):
         'Return JSON with: title, description (ending with a line of hashtags), mood (%s), format (a short name for your approach), '
         'hook (short opening line, worded differently from line 1), %s, lines (narration lines of 5 to 12 words, Hindi words in '
         'Devanagari, English words in Latin letters), characters (object: id -> one English sentence, at most 250 characters, '
-        'fixing the look of each recurring person, animal or thing; people have Indian looks unless the topic needs others; at '
-        'most 3; empty object if none).'
+        'fixing the look of each recurring person, animal or thing: %s; people have Indian looks unless the topic needs others; '
+        'at most 3; empty object if none).'
         % (genre, '; '.join(used) or 'none yet', '; '.join(recent) or 'none yet', ag.rules(), ag.examples(),
            json.dumps(brief, ensure_ascii=False) if brief else 'none, choose a fresh specific topic yourself',
-           ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(ag.MOODS), ag.VOICE_BRIEF),
+           ' Use exactly 9 or 18 lines.' if gemini else '', '/'.join(ag.MOODS), ag.VOICE_BRIEF, LOOKS_RULE),
         ag.check_story(gemini), SCRIPT_ROOM)
 
 
-def edit_script(story, brief, gemini):
+def edit_script(story, brief, gemini, writer_model='', doubts=()):
     """The critic. gpt-oss-120b may judge its own draft; other models are judged by a different one."""
     draft = {k: story.get(k) for k in ('title', 'description', 'mood', 'format', 'hook', 'voice_style', 'lines', 'characters')}
     facts = {k: brief.get(k) for k in ('facts', 'surprise', 'payoff')} if brief else 'none given'
+    doubted = ('A fact checker doubts these claims. Correct one only if you are sure of the right version; otherwise leave the '
+               'claim out of the lines, title, hook, description and characters: %s\n'
+               % json.dumps(list(doubts), ensure_ascii=False)) if doubts else ''
     try:
         better = ag.ask(
             'You are a strict editor of a Hindi science and entertainment channel.\n%s\nThe writer\'s notes, to be checked too: '
-            '%s\nDraft:\n%s\n'
+            '%s\n%sDraft:\n%s\n'
             'Judge it: does line 1 stop the scroll, is every fact true, does each line follow from the one before, is there a '
             'surprise and a clear payoff, can each line be shown in one picture, is any word filler, repeated or bookish? Then '
             'return the improved script: rewrite every line that fails, correct or cut anything unsure, give a line that says '
             'nothing new a concrete detail, and make the voice_style specific to this script (50 to 80 English words). Keep the '
             'idea and the approach the writer chose: do not push it into a standard structure. Keep what is already strong.\n'
-            'Return JSON with the same keys. In lines and hook write Hindi words in Devanagari and English words in Latin '
-            'letters, %s.'
-            % (ag.rules(), json.dumps(facts, ensure_ascii=False), json.dumps(draft, ensure_ascii=False),
+            'Return JSON with the same keys. The description ends with its line of hashtags. In characters give %s. In lines and '
+            'hook write Hindi words in Devanagari and English words in Latin letters, %s.'
+            % (ag.rules(), json.dumps(facts, ensure_ascii=False), doubted, json.dumps(draft, ensure_ascii=False), LOOKS_RULE,
                'exactly 9 or 18 lines' if gemini else '8 to 22 lines'),
-            ag.check_story(gemini), SCRIPT_ROOM, avoid=None if 'gpt-oss-120b' in ag.LAST['model'] else ag.LAST['model'])
+            ag.check_story(gemini), SCRIPT_ROOM,
+            avoid=None if 'gpt-oss-120b' in writer_model else writer_model or None)
         better['format'] = better.get('format') or story.get('format')
+        tags = [w for w in str(story.get('description')).split() if w.startswith('#')]
+        if tags and '#' not in str(better['description']):
+            better['description'] = str(better['description']).rstrip() + '\n\n' + ' '.join(tags)
         return better
     except SystemExit as ex:
         print('[auto] review skipped, keeping the draft |', str(ex)[:200], flush=True)
         return story
+
+
+def plain_looks(looks):
+    """A character's sentence goes into every picture of it, so camera words there make split pictures."""
+    out = {}
+    for name, text in looks.items():
+        plain = re.sub(r',?\s*\b(?:shown|seen|viewed)\b[^,.;]*', '', str(text), flags=re.I).strip()
+        out[name] = plain if len(plain.split()) > 1 else str(text)
+    return out
 
 
 def shot_type(value):
@@ -144,9 +192,10 @@ def guide(plan):
 
 
 def pictures(story, plan, style):
+    """The batches do not depend on each other, so each NVIDIA key works on one at the same time."""
     lines, looks = story['lines'], story['characters']
-    images = []
-    for start in range(0, len(lines), ag.CHUNK):
+
+    def batch(start):
         part = lines[start:start + ag.CHUNK]
         numbered = '\n'.join('%d. %s' % (start + i + 1, x) for i, x in enumerate(part))
         draft = ag.ask(
@@ -157,7 +206,7 @@ def pictures(story, plan, style):
                ag.picture_rules()),
             ag.check_shots_raw(len(part)), SHOT_ROOM)
         try:
-            images += ag.ask(
+            return ag.ask(
                 'You check picture plans for a small image model that draws every word literally.\nTopic: %s\n%sNarration '
                 'lines:\n%s\nPlans:\n%s\n%s\nRewrite any shot that is too complex to render, unrelated to its idea, '
                 'scientifically wrong, worded as a figure of speech, too similar to its neighbour or off the visual plan. Keep '
@@ -166,8 +215,16 @@ def pictures(story, plan, style):
                 ag.check_shots(len(part), looks, style), SHOT_ROOM)
         except SystemExit as ex:
             print('[auto] picture check skipped |', str(ex)[:200], flush=True)
-            images += ag.check_shots(len(part), looks, style)({'shots': draft})
-    return images
+            return ag.check_shots(len(part), looks, style)({'shots': draft})
+
+    lane = itertools.count()
+
+    def pin():
+        LANE.n = next(lane)
+
+    with ThreadPoolExecutor(max_workers=max(1, len(nv.keys())), initializer=pin) as pool:
+        done = list(pool.map(batch, range(0, len(lines), ag.CHUNK)))
+    return [image for part in done for image in part]
 
 
 def generate(out_path):
@@ -179,7 +236,15 @@ def generate(out_path):
     recent = [h['format'] for h in history if h.get('format')][-8:]
     gemini = cfg.get('image_mode') == 'gemini_paid'
     brief = make_brief(genre, used, recent)
-    story = edit_script(write_script(genre, used, recent, brief, gemini), brief, gemini)
+    with ThreadPoolExecutor(max_workers=1) as side:
+        checking = side.submit(check_facts, brief) if brief else None
+        draft = write_script(genre, used, recent, brief, gemini)
+        writer_model = getattr(LANE, 'model', '')
+        doubts = checking.result() if checking else []
+    for d in doubts:
+        print('[auto] fact doubted:', str(d['fact'])[:120], '|', str(d['problem'])[:160], flush=True)
+    story = edit_script(draft, brief, gemini, writer_model, doubts)
+    story['characters'] = plain_looks(story['characters'])
     images = pictures(story, visual_plan(story), cfg['art_style'])
     mood = str(story.get('mood') or '').lower()
     pkg = {'format': str(story.get('format') or '').split(':')[0], 'title': story['title'], 'description': story['description'],

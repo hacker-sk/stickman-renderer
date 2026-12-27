@@ -2,6 +2,7 @@
 """Text stage of the auto reels: the package and the English caption words, with the free models in the code reels'
 order: the NVIDIA models of code_reel_nvidia.ORDER that answer a start check (on every key), then Groq, then
 OpenRouter. As there, two bad answers move a step on to the next model, and a silent model is dropped on all keys.
+Steps that do not depend on each other run at the same time, each starting on its own NVIDIA key.
 
   python pipeline/auto_reels_text.py --out /tmp/package.json
 """
@@ -21,9 +22,10 @@ import auto_reels_writer as writer  # noqa: E402
 import caption_english  # noqa: E402
 import code_reel_nvidia as nv  # noqa: E402
 
-PROBE = 90
+PROBE = 30   # working models answer the check in about a second
+CAPTION_ROOM = 6000   # reasoning models used up 4000 tokens on thinking and sent no answer
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
-STEPS = (('You plan short', 'topic brief'), ('Write a Hindi short video script', 'script'),
+STEPS = (('You plan short', 'topic brief'), ('You check facts', 'fact check'), ('Write a Hindi short video script', 'script'),
          ('You are a strict editor', 'script review'), ('You are the visual director', 'visual plan'),
          ('Topic: ', 'picture plan'), ('You check picture plans', 'picture check'), ('These words come from', 'caption words'))
 
@@ -72,30 +74,32 @@ def nvidia_models():
 
 
 def install(models):
-    """Puts the order and the two-bad-answers rule around auto_generate."""
+    """Puts the order and the two-bad-answers rule around auto_generate. What a step remembers is kept per thread."""
     plain_providers, plain_ask, plain_complete = ag.providers, ag.ask, ag.complete
-    model, bad, benched = [''], {}, set()
+    local = writer.LANE
 
     def providers():
-        out = [('nvidia-key%d' % (n + 1), nv.NVIDIA, k, m) for m in models for n, k in enumerate(nv.keys())]
+        keys = nv.keys()
+        n = getattr(local, 'n', 0) % max(1, len(keys))
+        shift = getattr(local, 'shift', 0) % max(1, len(models))
+        out = [('nvidia-key%d' % (keys.index(k) + 1), nv.NVIDIA, k, m)
+               for m in models[shift:] + models[:shift] for k in keys[n:] + keys[:n]]
         out += [p for p in plain_providers() if p[0].startswith('groq')]
         key = os.environ.get('OPENROUTER_API_KEY')
         if key:
             names = [m.strip() for m in os.environ.get('OPENROUTER_MODELS', '').split(',') if m.strip()]
             names.append(os.environ.get('OPENROUTER_MODEL') or 'openrouter/free')
             out += [('openrouter', OPENROUTER, key, m) for m in dict.fromkeys(names)]
-        return out
+        skip = getattr(local, 'skip', ())
+        return [p for p in out if p[3] not in skip]
 
     def rejected():
-        bad[model[0]] = bad.get(model[0], 0) + 1
-        if bad[model[0]] == 2:   # on every key, for this step only
-            for p in providers():
-                if p[3] == model[0] and (p[2], p[3]) not in ag.DEAD:
-                    ag.DEAD.add((p[2], p[3]))
-                    benched.add((p[2], p[3]))
+        local.bad[local.model] = local.bad.get(local.model, 0) + 1
+        if local.bad[local.model] == 2:   # on every key, for this step only
+            local.skip.add(local.model)
 
     def complete(url, key, body):
-        model[0] = body['model']
+        local.model = body['model']
         r, text = plain_complete(url, key, body)
         if r.status_code < 400:
             answer = text.split('</think>')[-1]
@@ -108,6 +112,9 @@ def install(models):
 
     def ask(prompt, check, size, avoid=None):
         step = next((name for start, name in STEPS if prompt.startswith(start)), 'other')
+        if step == 'caption words':
+            size = max(size, CAPTION_ROOM)
+        local.bad, local.skip = {}, set()
 
         def checked(data):
             try:
@@ -123,9 +130,7 @@ def install(models):
         try:
             return plain_ask(prompt, checked, size, avoid)
         finally:
-            ag.DEAD.difference_update(benched)
-            benched.clear()
-            bad.clear()
+            local.skip = set()
 
     ag.providers, ag.ask, ag.complete = providers, ask, complete
 
@@ -136,7 +141,7 @@ def main():
     out = ap.parse_args().out
     debug.start()
     models = nvidia_models() or list(nv.KNOWN)
-    print('[auto] order: NVIDIA %s, then Groq, then OpenRouter' % ', '.join(models), flush=True)
+    print('[auto] order: NVIDIA %s (%d key(s)), then Groq, then OpenRouter' % (', '.join(models), len(nv.keys())), flush=True)
     install(models)
     writer.generate(out)
     caption_english.add(out)

@@ -27,7 +27,8 @@ CAPTION_ROOM = 6000   # reasoning models used up 4000 tokens on thinking and sen
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
 STEPS = (('You plan short', 'topic brief'), ('You check facts', 'fact check'), ('Write a Hindi short video script', 'script'),
          ('You are a strict editor', 'script review'), ('You are the visual director', 'visual plan'),
-         ('Topic: ', 'picture plan'), ('You check picture plans', 'picture check'), ('These words come from', 'caption words'))
+         ('Topic: ', 'picture plan'), ('You check picture plans', 'picture check'), ('These words come from', 'caption words'),
+         ('You judge Hindi', 'judge'))
 
 
 def probe(url, key, model):
@@ -102,9 +103,8 @@ def install(models):
         local.model = body['model']
         r, text = plain_complete(url, key, body)
         if r.status_code < 400:
-            answer = text.split('</think>')[-1]
             try:
-                json.loads(answer[answer.index('{'):answer.rindex('}') + 1])
+                ag.read_json(text, getattr(r, 'stopped', ''))   # the same reading as auto_generate.ask
             except ValueError as ex:
                 debug.judged(False, 'not readable JSON: %s' % ex)
                 rejected()

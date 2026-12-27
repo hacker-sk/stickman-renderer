@@ -65,8 +65,8 @@ def full_screen():
         'body shape and are at least 350px across at scale 1.')
     code_reel_chain.SCENE_RULES += (
         '\n- The video is full screen. Never paint a separate dark block, band or panel in the lower part.'
-        '\n- The main character or object is drawn large, at least 450px wide or tall (enlarge a small kit drawing with '
-        'T.at), with the real body shape a viewer recognises at once.'
+        '\n- The main character or object is drawn large, at least 450px and at most 850px wide or tall (enlarge a small '
+        'kit drawing with T.at, shrink one that would fill the frame), with the real body shape a viewer recognises at once.'
         '\n- Glass and water are see-through (rgba with alpha 0.3 or less), never a solid block.'
         '\n- A title covers y 230..620 in the first two scenes: put no text or faces there in those scenes.')
 

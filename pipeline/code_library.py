@@ -19,10 +19,11 @@ TIMES = 'dawn day dusk night monsoon sepia'    # as in core.js
 MOVES = 'push pull left right up tilt shake'
 HOW = ('Options. k is progress 0..1: use k=A.step(p,from,to) to animate. A.who opts {pose,pose2,k,face,flip}, k moves pose '
        'into pose2; pose: %s; face: %s. A.animal and A.thing also take {color,flip}; auto, bus, train, bicycle, cart take '
-       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big: '
-       'a person at scale 1.2 to 1.8, an animal or object at about 2 to 3. Keep labels between y=380 and y=1300.' % (POSES, FACES))
-SHORT_HOW = ('k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s. Main subject: a person at scale 1.2 to 1.8, an animal or '
-             'object 2 to 3; labels between y=380 and y=1300.' % (POSES, FACES))
+       '{move:true}; peacock {open:0..1}; crow, frog {hop:true}. Most fx take {x,y,k,color}. Draw the main subject big, '
+       'about 450 to 800px: for a library person that is scale 1.2 to 1.8, for a library animal or object about 2 to 3. '
+       'These numbers are not for K or your own drawings, which are often that large at scale 1. Keep labels between y=380 and y=1300.' % (POSES, FACES))
+SHORT_HOW = ('k=A.step(p,from,to) animates. A.who opts {pose,face}; pose: %s; face: %s. Main subject 450 to 800px: library person scale 1.2 to '
+             '1.8, library animal or object 2 to 3 (not for your own drawings); labels between y=380 and y=1300.' % (POSES, FACES))
 CORE_FX = ('say', 'tag', 'arrow', 'burst')   # always in the short list
 # base drawing rules that steered writers away from the library: (old, new)
 SWAPS = (('H.sky(topColor,bottomColor) full background, call it first',

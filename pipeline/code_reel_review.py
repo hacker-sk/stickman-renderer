@@ -1,5 +1,6 @@
 """Picture review of the code reels: NVIDIA, then Groq, then OpenRouter. One picture per request. A model that answers with
-any error is not asked again in this run (a bad key or a rate limit drops only that key). Nothing waits on a failed model.
+any error is not asked again in this run (a bad key or a rate limit drops only that key; a per-minute limit of Groq is
+waited out a few times). Nothing waits on a failed model.
 Installed by code_reel_probe.py after code_reel_quality.py, whose look() and reviewers() it replaces."""
 import json
 import os
@@ -15,7 +16,10 @@ GROQ = 'https://api.groq.com/openai/v1/chat/completions'
 GROQ_MODELS = 'qwen/qwen3.8-27b'
 GROQ_GAP = 45                # free Groq: 8000 tokens a minute for each model, one review was about 4800
 KEY_ONLY = (401, 402, 429)   # errors that belong to the key, not to the model
+GROQ_ANSWER = 500            # free Groq also allows only 1000 answer tokens a minute: asking for more is refused
+RETRIES = 3                  # how often a rate-limited Groq model gets another turn before it is dropped
 DROPPED = set()              # (key, model), shared by every review of the run
+LIMITED = {}                 # (key, model) -> rate limits seen
 FREE_AT = {}                 # (key, model) -> when Groq may be asked again without hitting its limit
 
 
@@ -41,7 +45,7 @@ def look(base, ag, sheet, line, deadline, memory=None):
     prompt = ('Three moments (start, middle, end) of one animated scene, left to right. Narration: %s\nJudge as a strict '
               'animation director: clear without sound, objects recognisable and where the narration says they are, nothing '
               'covering a face or a label, empty space, real change over time. Reply with JSON only: {"score": 1-10, '
-              '"fixes": [up to 4 concrete drawing changes]}.' % line)
+              '"fixes": [up to 4 concrete drawing changes, each under 20 words]}.' % line)
     content = [{'type': 'text', 'text': prompt}, {'type': 'image_url', 'image_url': {'url': sheet}}]
     send = getattr(base, 'raw_stream', base.stream)
 
@@ -57,17 +61,29 @@ def look(base, ag, sheet, line, deadline, memory=None):
         body = {'model': model, 'temperature': 0.2, 'max_tokens': 12000,
                 'messages': [{'role': 'user', 'content': content}]}
         if url == GROQ:
-            body.update(max_tokens=1200, reasoning_effort='none')
+            body.update(max_tokens=GROQ_ANSWER, reasoning_effort='none')
             FREE_AT[(key, model)] = time.time() + GROQ_GAP
         print('[review] asking %s' % model, flush=True)
         silence, base.SILENCE = base.SILENCE, q.SILENCE
         try:
             r, text = send(url, key, body)
+            if r.status_code == 429 and url == GROQ and LIMITED.get((key, model), 0) < RETRIES:
+                # a limit per minute, not a fault: others are asked first, it gets another turn after a minute
+                LIMITED[(key, model)] = LIMITED.get((key, model), 0) + 1
+                FREE_AT[(key, model)] = time.time() + 65
+                print('[review] rate limit, again in a minute | %s' % model, flush=True)
+                continue
             if r.status_code >= 400:
                 print('[review] HTTP %s, dropped | %s | %s' % (r.status_code, model, str(getattr(r, 'text', ''))[:300]), flush=True)
                 drop(url, key, model, r.status_code in KEY_ONLY)
                 continue
-            d = json.loads(base.tidy(text))
+            try:
+                d = json.loads(base.tidy(text))
+            except ValueError:   # a cut-off answer still has its score
+                found = re.search(r'"score"\s*:\s*(\d+(?:\.\d+)?)', text)
+                if not found:
+                    raise
+                d = {'score': found.group(1)}
             return float(d['score']), [str(f) for f in d.get('fixes') or []][:4]
         except (requests.RequestException, ValueError, KeyError, TypeError) as ex:
             if 'out of time' in str(ex):

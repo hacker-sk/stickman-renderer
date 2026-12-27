@@ -39,11 +39,75 @@ GROQ_TRIES = 6     # failed tries one request allows Groq; other providers get 2
 DAILY = re.compile(r'per[ _-]?day|daily|\b[RT]PD\b|insufficient|credits', re.I)   # a limit that will not clear during this run
 
 
+class CutOff(ValueError):
+    """The reply stopped before its JSON was complete, so the next try gets more answer room."""
+
+
+def _end_of(text, start):
+    """Index just after the brace that closes text[start], or -1 when the reply stops first."""
+    depth = 0
+    for m in re.compile(r'"(?:\\.|[^"\\])*"|[{}"]', re.S).finditer(text, start):
+        t = m.group()
+        if t == '"':
+            return -1   # a string that never ends
+        if t == '{':
+            depth += 1
+        elif t == '}':
+            depth -= 1
+            if not depth:
+                return m.end()
+    return -1
+
+
+def _loads(raw):
+    try:
+        return json.loads(raw, strict=False)   # strict=False: line breaks inside strings are fine
+    except ValueError:   # trailing commas and stray backslashes, common slips of small models
+        fixed = re.sub(r'("(?:\\.|[^"\\])*")|,(?=\s*[}\]])', lambda m: m.group(1) or '', raw)
+        fixed = re.sub(r"""(\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})|\\('?)""", lambda m: m.group(1) or m.group(2) or '\\\\', fixed)
+        return json.loads(fixed, strict=False)
+
+
+def read_json(text, stopped=''):
+    """The JSON object in a model's reply, taken out of thinking, code fences and surrounding words. If there is none,
+    the ValueError says in plain words what is wrong, for the log and for the retry."""
+    text = (text or '').split('</think>')[-1].strip()
+    long = stopped == 'length'
+    if text.startswith('<think>'):
+        raise CutOff('the model only thought and gave no answer')
+    if not text:
+        if stopped.startswith('error'):
+            raise ValueError('the server sent no answer (%s)' % stopped)
+        if long:
+            raise CutOff('the reply was empty: all the answer room went on thinking')
+        raise ValueError('the reply was empty')
+    best, size, broken, cut = None, 0, '', 0
+    pos = text.find('{')
+    while pos >= 0:
+        end = _end_of(text, pos)
+        if end < 0:
+            cut = len(text) - pos
+            break
+        try:
+            found = _loads(text[pos:end])
+            if end - pos > size:
+                best, size = found, end - pos
+        except json.JSONDecodeError as ex:
+            broken = broken or 'the JSON is broken (%s) near: %s' % (ex.msg, ex.doc[max(0, ex.pos - 30):ex.pos + 30])
+        pos = text.find('{', end)
+    if best is not None and cut <= size:
+        return best
+    if cut or long:
+        raise CutOff('the JSON is not complete: cut off, or a quote or brace is missing')
+    raise ValueError(broken or 'the reply has no JSON object, it begins: ' + text[:60])
+
+
 def complete(url, key, body):
     """Streamed chat call (a slow but working model does not time out). Returns (response, text)."""
     r = requests.post(url, headers={'Authorization': 'Bearer ' + key}, json=dict(body, stream=True), timeout=IDLE_LIMIT, stream=True)
     if r.status_code >= 400:
         return r, ''
+    r.stopped = ''   # why the answer ended: the finish reason, or the server's error
     end = time.time() + TOTAL_LIMIT
     parts = []
     for line in r.iter_lines():
@@ -54,8 +118,15 @@ def complete(url, key, body):
         data = line[5:].strip()
         if data == b'[DONE]':
             break
-        for c in json.loads(data).get('choices') or []:
+        try:
+            chunk = json.loads(data)
+        except ValueError:
+            continue
+        if chunk.get('error'):
+            r.stopped = 'error: %s' % str(chunk['error'])[:150]
+        for c in chunk.get('choices') or []:
             parts.append((c.get('delta') or {}).get('content') or '')
+            r.stopped = c.get('finish_reason') or r.stopped
     return r, ''.join(parts)
 
 
@@ -96,7 +167,7 @@ def ask(prompt, check, size, avoid=None):
     avoid = a model to skip, so that a review comes from a different model than the draft.
     A limited, silent or failing provider is set aside and the next one is used at once. The run only sleeps when
     every usable provider is cooling down."""
-    errors, notes, fails, limits, waited = [], {}, {}, {}, 0.0
+    errors, notes, fails, limits, waited, roomier = [], {}, {}, {}, 0.0, set()
     while True:
         now = time.time()
         alive = [p for p in providers() if (p[2], p[3]) not in DEAD and p[3] != avoid
@@ -124,6 +195,8 @@ def ask(prompt, check, size, avoid=None):
         if groq:
             # Groq counts prompt + answer room against 8000 tokens a minute, so a long prompt leaves less room
             body['max_tokens'] = min(size, max(2500, 7800 - len(prompt + note) // 3))
+        elif pair in roomier:
+            body['max_tokens'] = body['max_tokens'] * 3 // 2
         if groq and 'gpt-oss' in model:
             body['reasoning_effort'] = 'medium' if size >= 3500 else 'low'   # more thought for scripts
         try:
@@ -156,8 +229,13 @@ def ask(prompt, check, size, avoid=None):
                     if r.status_code >= 500:
                         bench(key, model, 120)
             else:
-                text = text.split('</think>')[-1]
-                result = check(json.loads(text[text.index('{'):text.rindex('}') + 1]))
+                data = read_json(text, getattr(r, 'stopped', ''))
+                try:
+                    result = check(data)
+                except ValueError:
+                    raise
+                except Exception as ex:
+                    raise ValueError('the JSON does not have the asked shape (%s: %s)' % (type(ex).__name__, ex))
                 print('[auto] answer from', name, model, flush=True)
                 LAST['model'] = model
                 return result
@@ -172,6 +250,9 @@ def ask(prompt, check, size, avoid=None):
             errors.append(name + ' ' + model + ': ' + str(ex)[:150])
             fails[pair] = fails.get(pair, 0) + 1
             notes[pair] = '\nYour last answer was rejected: ' + str(ex)[:200] + '. Fix it.'
+            if isinstance(ex, CutOff):
+                roomier.add(pair)
+                notes[pair] += ' Think briefly and keep the answer short.'
         print('[auto]', errors[-1][:250], flush=True)
     raise SystemExit('Every text provider failed: ' + ' | '.join(errors[-8:]))
 

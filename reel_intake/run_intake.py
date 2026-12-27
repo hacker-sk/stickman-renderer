@@ -7,6 +7,7 @@ transcript from the home list, scrolls to the end, and takes the text with the p
 text on the page). A page that still shows the transcript LIST is never accepted as a transcript.
 No paid API is used: everything here is what the normal web page shows a free account.
 """
+import json
 import re
 import sys
 
@@ -27,6 +28,14 @@ SCROLL_JS = """() => {
   }
   window.scrollTo(0, document.body.scrollHeight);
 }"""
+
+
+def load_seen():
+    """None only on a real first run. A damaged _seen.json stops the run instead of starting over, because a
+    fresh start would save the newest recordings again as "pending", over files already marked "made"."""
+    if not ft.SEEN.exists():
+        return None
+    return json.loads(ft.SEEN.read_text(encoding="utf-8"))
 
 
 def _vis(loc):
@@ -157,6 +166,12 @@ def fetch_detail_text(page, ctx, captured, rec):
         if t and not looks_like_list(t):
             return t, "api"
 
+        # with no preview to check against, a shared title could give another recording's text
+        same = [r for r in ft.find_recordings(captured) if str(ft.pick(r, ft.TITLE_KEYS) or "") == title]
+        if not prefix and len(same) > 1:
+            ft.probe_log("  %d recordings share this title and there is no preview: skipped" % len(same))
+            return "", ""
+
         # the page's Copy button
         try:
             btn = page.get_by_role("button", name=re.compile(r"copy", re.I)).first
@@ -185,6 +200,7 @@ def fetch_detail_text(page, ctx, captured, rec):
 
 
 ft.fetch_detail_text = fetch_detail_text
+ft.load_seen = load_seen
 
 if __name__ == "__main__":
     sys.exit(ft.main())

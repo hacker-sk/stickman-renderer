@@ -17,14 +17,15 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auto_generate as ag  # noqa: E402
 import auto_reels_debug as debug  # noqa: E402
+import auto_reels_writer as writer  # noqa: E402
 import caption_english  # noqa: E402
 import code_reel_nvidia as nv  # noqa: E402
 
 PROBE = 90
 OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions'
 STEPS = (('You plan short', 'topic brief'), ('Write a Hindi short video script', 'script'),
-         ('You are a strict editor', 'script review'), ('Topic: ', 'picture plan'),
-         ('You check picture plans', 'picture check'), ('These words come from', 'caption words'))
+         ('You are a strict editor', 'script review'), ('You are the visual director', 'visual plan'),
+         ('Topic: ', 'picture plan'), ('You check picture plans', 'picture check'), ('These words come from', 'caption words'))
 
 
 def probe(url, key, model):
@@ -137,7 +138,7 @@ def main():
     models = nvidia_models() or list(nv.KNOWN)
     print('[auto] order: NVIDIA %s, then Groq, then OpenRouter' % ', '.join(models), flush=True)
     install(models)
-    ag.generate(out)
+    writer.generate(out)
     caption_english.add(out)
 
 

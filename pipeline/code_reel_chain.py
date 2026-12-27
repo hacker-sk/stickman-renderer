@@ -149,7 +149,9 @@ def make_ask(base, ag, orm):
                     PALETTE[:] = [str(c) for c in result['palette']] or PALETTE
                 return result
             except ValueError as ex:                   # a bad answer
-                rejected[pair] = rejected.get(pair, 0) + 1
+                for _, k, m in everyone:     # counts on every key: after two bad answers the next model is asked
+                    if m == model:
+                        rejected[(k, m)] = rejected.get((k, m), 0) + 1
                 errors.append('%s: %s' % (model, str(ex)[:300]))
                 print('[chain] rejected:', errors[-1], flush=True)
                 note = '\n\nThe last answer was rejected: %s. Fix that and give the full answer again.' % str(ex)[:300]
@@ -161,6 +163,8 @@ def make_ask(base, ag, orm):
                     ag.COOL[pair] = time.time() + 20
                 else:
                     ag.DEAD.add(pair)
+                    if host == 'nvidia' and re.search('no output|timed out', str(ex)):
+                        drop(ag, everyone, model=model)   # a silent model is not waited for again on the other keys
         raise SystemExit('failed at %s: %s' % (what, ' | '.join(errors[-3:])))
     return ask
 

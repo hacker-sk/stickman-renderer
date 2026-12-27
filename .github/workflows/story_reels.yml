@@ -1,0 +1,224 @@
+name: Story Reels
+
+# Story reels (love, thriller, crime, horror): the same pipeline as auto_reels.yml with their own genres (jobs/story_genres.json),
+# rules, history (state/story_history.json), Drive folder and Zernio account key. Male narrator, no promo banner.
+# story_reels_schedule.yml starts it with posting on every 3 to 6 hours.
+# Secrets: ZERNIO_API_KEY_STORIES, and CVS_TOKEN (the Zernio poster is in hacker-sk/code-video-shorts).
+# Optional variable STORY_ZERNIO_SKIP: platforms to leave out, comma separated.
+
+on:
+  push:
+    paths:
+      - "jobs/story_run.json"   # test run: makes one reel, never posts
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Post through Zernio to all connected accounts (off = only make the video)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: story-reels
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post }}
+      BANNER_OFF: "1"
+      VOICE_DESC: >-
+        A mature Indian male narrator telling a story late at night, speaking natural everyday Hindi mixed with English words.
+        A deep, close, unhurried man's voice, as if confiding in one listener. Warm and tender for love, tight and low for
+        thriller and crime, hushed and chilling for horror. Builds suspense, pauses before the twist and lets the last line
+        hang. Never an advert, a news anchor or a rushed reel voice.
+    steps:
+      - uses: actions/checkout@v4
+
+      # first, so that a missing key or token fails before any model is called
+      - name: Check the Zernio key
+        if: env.POST == 'true'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY_STORIES }}
+        run: |
+          if [ -z "$ZERNIO_API_KEY" ]; then echo "::error::Add the ZERNIO_API_KEY_STORIES secret to this repository"; exit 1; fi
+      - name: Get the Zernio poster
+        if: env.POST == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: hacker-sk/code-video-shorts
+          token: ${{ secrets.CVS_TOKEN }}
+          path: cvs
+          sparse-checkout: skills/code-video/scripts
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Cache Whisper and alignment models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/torch
+          key: whisperx-large-v3-turbo-hi-v2
+      - name: Install ffmpeg, fonts and Python packages
+        run: |
+          bash pipeline/setup_ffmpeg.sh
+          bash pipeline/setup_fonts.sh
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt -r requirements.txt gradio_client
+
+      - name: Get rclone (to put the finished video on Google Drive)
+        continue-on-error: true
+        run: |
+          curl -fsSL -o /tmp/rclone-host.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip
+          unzip -q -o /tmp/rclone-host.zip -d /tmp/rclone-host
+          RC="$(find /tmp/rclone-host -type f -name rclone | head -1)"
+          mkdir -p "$HOME/bin"
+          cp "$RC" "$HOME/bin/rclone"
+          chmod +x "$HOME/bin/rclone"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      # from here on every Python process records its model calls (pipeline/auto_reels_debug.py)
+      - name: Start the debug recorder
+        run: |
+          echo "DEBUG_DIR=/tmp/reel_debug" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/pipeline/debug_hook" >> "$GITHUB_ENV"
+
+      - name: Write the package (free text models)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_API_KEY_2: ${{ secrets.NVIDIA_API_KEY_2 }}
+          NVIDIA_API_KEY_3: ${{ secrets.NVIDIA_API_KEY_3 }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GROQ_MODEL_2: ${{ vars.GROQ_MODEL_2 }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_MODELS: "nvidia/nemotron-3-ultra-550b-a55b:free,z-ai/glm-5.3:free,prime-intellect/intellect-4:free,particle-ai/particle-1:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free"
+        run: python pipeline/story_reels_text.py --out /tmp/package.json
+
+      - name: Voice and word timing
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+        run: |
+          cp /tmp/package.json /tmp/package_orig.json
+          python pipeline/gemini_grid.py detect /tmp/package.json
+          python pipeline/image_mode.py prepare /tmp/package.json || true
+          mkdir -p flow_in/prep
+          python pipeline/flow_images.py prepare --package /tmp/package.json \
+            --prompts flow_in/prep/shorts_flow.json --meta flow_in/prep/shorts_flow_meta.json \
+            --voice flow_in/prep/shorts_flow_voice.wav || echo "::warning::Voice preparation failed, the render step makes the voice itself"
+
+      - name: Paid Gemini images (only when image_mode is gemini_paid)
+        env:
+          GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+          GEMINI_MAX_SHEETS: ${{ vars.GEMINI_MAX_SHEETS }}
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+          DRIVE_FOLDER: ${{ vars.DRIVE_FOLDER }}
+        run: |
+          if grep -q '"image_mode": *"gemini_paid"' /tmp/package_orig.json; then
+            python pipeline/gemini_grid.py run --package /tmp/package_orig.json \
+              --prompts flow_in/prep/shorts_flow.json --prep flow_in/prep --origin standalone --out gemini_out
+            mkdir -p flow_in/images && cp -r gemini_out/images/. flow_in/images/
+          fi
+
+      - name: Make the video
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID_2: ${{ secrets.CF_ACCOUNT_ID_2 }}
+          CF_API_TOKEN_2: ${{ secrets.CF_API_TOKEN_2 }}
+          CF_ACCOUNT_ID_3: ${{ secrets.CF_ACCOUNT_ID_3 }}
+          CF_API_TOKEN_3: ${{ secrets.CF_API_TOKEN_3 }}
+          CF_ACCOUNT_ID_4: ${{ secrets.CF_ACCOUNT_ID_4 }}
+          CF_API_TOKEN_4: ${{ secrets.CF_API_TOKEN_4 }}
+          CF_ACCOUNT_ID_5: ${{ secrets.CF_ACCOUNT_ID_5 }}
+          CF_API_TOKEN_5: ${{ secrets.CF_API_TOKEN_5 }}
+          CF_ACCOUNT_ID_6: ${{ secrets.CF_ACCOUNT_ID_6 }}
+          CF_API_TOKEN_6: ${{ secrets.CF_API_TOKEN_6 }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+          DRIVE_VIDEO_FOLDER: ${{ vars.DRIVE_FOLDER || 'FlowBatch' }}/story-videos
+          GH_TOKEN: ${{ github.token }}   # for the GitHub release link when Drive fails
+          CAPTION_ENGLISH_FILE: /tmp/package_orig.json
+        run: |
+          export PACKAGE="$(cat /tmp/package_orig.json)"
+          FM="$(printf '%s' "$PACKAGE" | python pipeline/gemini_grid.py flowmode 2>/dev/null || true)"
+          if [ -n "$FM" ]; then export PACKAGE="$FM"; fi
+          MOLDED="$(printf '%s' "$PACKAGE" | python pipeline/image_mode.py cloudflare)" && [ -n "$MOLDED" ] && export PACKAGE="$MOLDED" || true
+          CHAIN="$(printf '%s' "$PACKAGE" | python pipeline/image_mode.py order 2>/dev/null || true)"
+          export IMAGE_PROVIDER_ORDER="${CHAIN:-cloudflare,pollinations,hfspace}"
+          export FLOW_DIR="$PWD/flow_in" RENDER_SCRIPT="$PWD/render_hindi_flow.py"
+          python pipeline/story_publish.py
+
+      - name: Keep the video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-reel
+          path: |
+            output/video.mp4
+            /tmp/package_orig.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - uses: actions/setup-node@v4
+        if: env.POST == 'true'
+        with:
+          node-version: "20"
+
+      - name: Post through Zernio to every connected account
+        if: env.POST == 'true'
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY_STORIES }}
+          ZERNIO_SKIP: ${{ vars.STORY_ZERNIO_SKIP }}
+        run: |
+          python -c "import json; p=json.load(open('/tmp/package_orig.json', encoding='utf-8')); json.dump({'title': p['title'], 'description': p['description']}, open('output/post.json', 'w', encoding='utf-8'), ensure_ascii=False)"
+          set +e
+          node cvs/skills/code-video/scripts/publish_zernio.mjs "story-reel-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" output/video.mp4 2>&1 | tee /tmp/zernio.log
+          code=${PIPESTATUS[0]}
+          { echo "=== Zernio"; cat /tmp/zernio.log; } >> "$DEBUG_DIR/TIMELINE.txt"
+          if grep -q '^scheduled on ' /tmp/zernio.log; then echo "POSTED=true" >> "$GITHUB_ENV"; fi
+          exit $code
+
+      # recorded when at least one account took the post, so the story is not made again
+      - name: Remember the story
+        if: always() && env.POSTED == 'true'
+        run: |
+          python pipeline/story_reels_text.py --record /tmp/package_orig.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/story_history.json
+          git commit -m "Story reels history [skip ci]" || exit 0
+          git pull --rebase --autostash origin main && git push origin HEAD:main
+
+      - name: Build the debug summary
+        if: always()
+        run: python pipeline/auto_reels_debug.py /tmp/reel_debug || true
+
+      # download it from the run's page
+      - name: Keep the debug files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-reel-debug-${{ github.run_number }}-${{ github.run_attempt }}
+          path: /tmp/reel_debug
+          if-no-files-found: ignore
+          retention-days: 14

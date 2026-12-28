@@ -30,7 +30,10 @@ jobs:
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           rc=0; git ls-remote --exit-code --heads "$url" run-logs >/dev/null || rc=$?
           if [ "$rc" = 0 ]; then
-            git clone --depth 1 --branch run-logs "$url" "$RUNNER_TEMP/logs"
+            # debug files of earlier runs are not downloaded here
+            git clone --depth 1 --filter=blob:none --no-checkout --branch run-logs "$url" "$RUNNER_TEMP/logs"
+            git -C "$RUNNER_TEMP/logs" sparse-checkout set --no-cone '/*' '!/runs/*/*/files/'
+            git -C "$RUNNER_TEMP/logs" checkout -q run-logs
           elif [ "$rc" = 2 ]; then
             git init -b run-logs "$RUNNER_TEMP/logs"
             git -C "$RUNNER_TEMP/logs" remote add origin "$url"
@@ -39,12 +42,22 @@ jobs:
           fi
       - name: Save finished runs
         run: python3 .github/scripts/save_run_logs.py "$RUNNER_TEMP/logs"
+      - name: Copy debug files
+        continue-on-error: true   # a problem here must not stop the logs being saved
+        timeout-minutes: 20
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}   # only used to remove their values from the copied files
+        run: |
+          pip install -q pillow
+          python3 .github/scripts/save_run_files.py "$RUNNER_TEMP/logs"
       - name: Commit and push
         run: |
           cd "$RUNNER_TEMP/logs"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
-          git commit -qm "Save run logs"
-          git push origin run-logs
+          git add -A --sparse
+          old=$(git rev-parse -q --verify HEAD || true)
+          if [ -n "$old" ] && git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          # one commit without history, so removed debug files stop taking up space
+          new=$(git commit-tree "$(git write-tree)" -m "Save run logs")
+          git push --force-with-lease="run-logs:$old" origin "$new:refs/heads/run-logs"

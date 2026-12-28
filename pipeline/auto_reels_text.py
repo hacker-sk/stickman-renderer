@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Text stage of the auto reels: the package and the English caption words, with the free models in the code reels'
-order: the NVIDIA models of code_reel_nvidia.ORDER that answer a start check (on every key), then Groq, then
-OpenRouter. As there, two bad answers move a step on to the next model, and a silent model is dropped on all keys.
-Steps that do not depend on each other run at the same time, each starting on its own NVIDIA key.
+"""Text stage of the auto reels: the package and the English caption words, with free models: the NVIDIA models of
+code_reel_nvidia.ORDER that answer a start check (on every key), then Groq, then OpenRouter; auto_reels_strong.py then
+puts the strong models first. As in the code reels, bad answers move a step on to the next model, and a silent model is
+dropped on all keys. Steps that do not depend on each other run at the same time, each starting on its own NVIDIA key.
 
   python pipeline/auto_reels_text.py --out /tmp/package.json
 """
@@ -96,7 +96,7 @@ def nvidia_models():
 
 
 def install(models):
-    """Puts the order and the two-bad-answers rule around auto_generate. What a step remembers is kept per thread."""
+    """Puts the order and the bad-answers rule around auto_generate. What a step remembers is kept per thread."""
     plain_providers, plain_ask, plain_complete = ag.providers, ag.ask, ag.complete
     local = writer.LANE
 
@@ -117,7 +117,7 @@ def install(models):
 
     def rejected():
         local.bad[local.model] = local.bad.get(local.model, 0) + 1
-        if local.bad[local.model] == 2:   # on every key, for this step only
+        if local.bad[local.model] == getattr(local, 'tries', 2):   # on every key, for this step only
             local.skip.add(local.model)
 
     def complete(url, key, body):
@@ -163,8 +163,11 @@ def main():
     out = ap.parse_args().out
     debug.start()
     models = nvidia_models() or list(nv.KNOWN)
-    print('[auto] order: NVIDIA %s (%d key(s)), then Groq, then OpenRouter' % (', '.join(models), len(nv.keys())), flush=True)
+    print('[auto] NVIDIA models that answered: %s (%d key(s)); strong models go first' % (', '.join(models), len(nv.keys())),
+          flush=True)
     install(models)
+    import auto_reels_strong
+    auto_reels_strong.install(STEPS)
     writer.generate(out)
     caption_english.add(out)
 

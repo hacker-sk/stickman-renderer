@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = os.environ["GITHUB_REPOSITORY"]
 SELF = ".github/workflows/save_run_logs.yml"
 IST = timezone(timedelta(hours=5, minutes=30))
-HEAD, TAIL = 150_000, 450_000   # longer logs keep their start and end
+PART = 100_000   # longer logs are split into parts of about this many characters; nothing is cut
 ICON = {"success": "✅", "failure": "❌", "skipped": "⏭️", "cancelled": "🚫"}
 ERROR = re.compile(r"##\[error\]|Traceback \(most recent|\b\w*(?:Error|Exception):|\bfatal:|❌")
 
@@ -64,10 +64,21 @@ def tidy_log(text):
     text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
     text = re.sub(r"(?m)^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)\.\d+Z ", r"\1 ", text)
     text = clean(text)
-    if len(text) > HEAD + TAIL:
-        cut = len(text) - HEAD - TAIL
-        text = f"{text[:HEAD]}\n\n... [{cut} characters trimmed] ...\n\n{text[-TAIL:]}"
     return text
+
+
+def split_log(name, text):
+    """Splits at line ends, so every line is kept and each file stays small enough to read."""
+    parts, size = [[]], 0
+    for line in text.splitlines(keepends=True):
+        if parts[-1] and size + len(line) > PART:
+            parts.append([])
+            size = 0
+        parts[-1].append(line)
+        size += len(line)
+    if len(parts) == 1:
+        return {f"{name}.log": text}
+    return {f"{name}.part{i:02d}.log": "".join(p) for i, p in enumerate(parts, 1)}
 
 
 def save_run(root, run, number):
@@ -99,15 +110,20 @@ def save_run(root, run, number):
             pass
         if state == "skipped":
             continue
-        name = f"{i:02d}_{slug(job['name'])}.log"
+        name = f"{i:02d}_{slug(job['name'])}"
         try:
             log = tidy_log(api(f"actions/jobs/{job['id']}/logs", raw=True))
         except RuntimeError as e:
+            if "404" not in str(e) and "410" not in str(e):
+                raise   # temporary problem: the whole run is tried again next time
             body.append(f"- log not available: {e}")
             continue
-        files[name] = log
+        parts = split_log(name, log)
+        files.update(parts)
+        for part_name, chunk in parts.items():
+            errors += [f"{part_name}:{n}: {line[:300]}" for n, line in enumerate(chunk.split("\n"), 1)
+                       if ERROR.search(line)]
         lines = log.split("\n")
-        errors += [f"{name}:{n}: {line[:300]}" for n, line in enumerate(lines, 1) if ERROR.search(line)]
         if state != "success":
             end = max((n for n, line in enumerate(lines) if "##[error]" in line), default=len(lines) - 1) + 1
             tails += [f"\n## Around the failure in {name}\n", "~~~"]

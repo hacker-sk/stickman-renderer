@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Copies each video run's debug artifacts (model replies, prompts, errors, pictures, GIFs) next to its logs:
-<run folder>/files, listed in files.md, kept FILES_DAYS days. Usage: save_run_files.py <run-logs folder>"""
+<run folder>/files, listed in files.md, kept FILES_DAYS days. Usage: save_run_files.py <run-logs folder>
+It is given no repository secrets (GitHub holds workflows that hand them all over), so keys are found by their shape."""
 import io, json, os, re, subprocess, sys, tempfile, time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,28 +18,33 @@ SKIP_FILE = re.compile(r"cookie|session|storage[-_]?state|credential|rclone|\.ha
 PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 BINARY = {".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac",
           ".ttf", ".otf", ".zip", ".gz", ".tar", ".npy", ".pt", ".onnx"}
+# On top of clean() in save_run_logs.py.
+SHAPES = [(re.compile(p), r) for p, r in [
+    (r"(?i)((?:cookie|x-api-key|x-goog-api-key|api[-_]key)['\"]?\s*[:=]\s*['\"]?)[^'\"\n,}]+", r"\1[HIDDEN]"),
+    (r"(?i)((?:access_token|refresh_token|id_token|client_secret|api_?token|x-auth-token|password|passwd)"
+     r"\\?[\"']?\s*[:=]\s*\\?[\"']?)[^\\\"'\s,{}\[\]]{6,}", r"\1[HIDDEN]"),
+    (r"https?://[\w.-]+\.(?:modal\.run|trycloudflare\.com|ngrok\.io|ngrok\.app|ngrok-free\.app|gradio\.live)\b",
+     "[PRIVATE_URL]"),
+    (r"GOCSPX-[\w-]{20,}", "[KEY]"),
+    (r"(?<![0-9a-fA-F])[0-9a-f]{32}(?![0-9a-fA-F])", "[ID]"),   # account ids and hex keys (commit ids are 40)
+]]
 
 
-def secret_values():
-    """GitHub hides secrets in logs but not in files, so their exact values are removed here."""
-    found = set()
-    for value in json.loads(os.environ.get("SECRETS_JSON") or "{}").values():
-        pieces = [value]
-        if "\n" in value:
-            pieces = [p for p in value.splitlines() + re.findall(r'"([^"\n]+)"', value) if len(p.strip()) >= 16]
-        found |= {p.strip() for p in pieces if len(p.strip()) >= 8}
-    return sorted(found, key=len, reverse=True)
-
-
-SECRETS = secret_values()
+def random_word(match):
+    """A long word that switches often between capitals, small letters and digits is treated as a key."""
+    word = match.group()
+    if not all(re.search(p, word) for p in ("[A-Z]", "[a-z]", "[0-9]")):
+        return word
+    kind = lambda c: 0 if c.isupper() else 1 if c.islower() else 2
+    changes = sum(kind(a) != kind(b) for part in re.split("[-_]", word) for a, b in zip(part, part[1:]))
+    return "[LONG_TOKEN]" if changes > 0.35 * len(word) else word
 
 
 def hide(text):
-    for value in SECRETS:
-        text = text.replace(value, "[SECRET]")
-    text = re.sub(r"(?i)((?:cookie|x-api-key|x-goog-api-key|api[-_]key)['\"]?\s*[:=]\s*['\"]?)[^'\"\n,}]+",
-                  r"\1[HIDDEN]", text)
-    return L["clean"](text)
+    text = L["clean"](text)   # first, so known kinds of key keep their clearer label
+    for pattern, repl in SHAPES:
+        text = pattern.sub(repl, text)
+    return re.sub(r"[A-Za-z0-9_-]{32,}", random_word, text)
 
 
 def convert(path, rel):

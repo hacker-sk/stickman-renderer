@@ -1,6 +1,7 @@
 name: Save Run Logs
 # After every workflow run (worked or failed, scheduled or manual) saves its details and logs
 # to the run-logs branch. Start reading at INDEX.md on that branch.
+# This workflow is given no repository secrets on purpose: keys in debug files are hidden by their shape.
 on:
   workflow_run:
     workflows: ["**", "!Save Run Logs"]
@@ -22,6 +23,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      # first, before anything that holds a token is on disk; only shrinks pictures
+      - name: Install Pillow
+        continue-on-error: true
+        env:
+          GH_TOKEN: ""
+        run: |
+          pip install -q --only-binary=:all: pillow==12.2.0
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
@@ -45,11 +53,7 @@ jobs:
       - name: Copy debug files
         continue-on-error: true   # a problem here must not stop the logs being saved
         timeout-minutes: 20
-        env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}   # only used to remove their values from the copied files
-        run: |
-          pip install -q pillow
-          python3 .github/scripts/save_run_files.py "$RUNNER_TEMP/logs"
+        run: python3 .github/scripts/save_run_files.py "$RUNNER_TEMP/logs"
       - name: Commit and push
         run: |
           cd "$RUNNER_TEMP/logs"

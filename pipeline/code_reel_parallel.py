@@ -32,7 +32,13 @@ H.glow=(a,b,r,c='#ffd27a')=>{if(!(r>0))return;const R=Math.min(r,170),g=x.create
 x.fillText=(s,a,b,w)=>{const c=String(x.fillStyle),m=c.match(/^#(..)(..)(..)/),v=m?m.slice(1).map(n=>parseInt(n,16)):(c.match(/[\d.]+/g)||[0,0,0]).map(Number);
  const light=.299*v[0]+.587*v[1]+.114*v[2]>140,size=+(x.font.match(/([\d.]+)px/)||[0,40])[1];
  x.save();x.lineJoin='round';x.lineWidth=size*.14;x.strokeStyle=light?'rgba(26,18,36,.85)':'rgba(255,255,255,.8)';
- if(w===undefined){x.strokeText(s,a,b);x.restore();fill(s,a,b)}else{x.strokeText(s,a,b,w);x.restore();fill(s,a,b,w)}};}'''
+ if(w===undefined){x.strokeText(s,a,b);x.restore();fill(s,a,b)}else{x.strokeText(s,a,b,w);x.restore();fill(s,a,b,w)}};}
+// the name of a custom drawing that paints (almost) nothing, or ''
+window.__blankKit=code=>{const strict=window.__strict;window.__strict=false;
+ const painted=()=>{const d=x.getImageData(0,0,1080,1920).data;let n=0;for(let i=3;i<d.length;i+=64)if(d[i]>40)n++;return n};
+ try{for(const [name,f] of Object.entries(makeKit(code)||{})){if(typeof f!=='function')continue;let most=0;
+   for(const t of [1,3]){x.reset();x.save();f(540,960,1,t);most=Math.max(most,painted())}
+   if(most<150)return name}return ''}catch(e){return ''}finally{window.__strict=strict;x.reset()}};'''
 
 API = '''Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
 H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
@@ -318,8 +324,11 @@ def make(out, base, ag, cr, orm, studio, lib):
             prompt = ('Write the KIT, a function body run with (x,H); x is the canvas context. Return an object with exactly these drawing '
                       'functions, each (a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}, '
                       'about 400px wide at s=1, under 11000 characters in all. Flat cartoon style: dark outline #2a2233 about 6px, 2 or 3 tones, '
-                      'recognisable at a glance, something moving with t.\n%s\n%s\nUse x (canvas) and H.circle, H.ellipse, '
-                      'H.line, H.poly, H.rect. No while loops, no Math.random, no comments.\nAnswer as plain text: the line '
+                      'recognisable at a glance, something moving with t.\n%s\n%s\nDraw with x and these helpers, in exactly '
+                      'this argument order, none takes the canvas: H.circle(cx,cy,r,color) H.ellipse(cx,cy,rx,ry,color,rotation) '
+                      'H.rect(left,top,width,height,color,cornerRadius) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color). '
+                      'They take no outline colour: for an outline set x.strokeStyle and call x.stroke() right after the shape.\n'
+                      'No while loops, no Math.random, no comments.\nAnswer as plain text: the line '
                       '=== KIT ===, the code, the line === END ===.'
                       % ('\n'.join('%s: %s' % (n, custom[n]) for n in names), notes))
 
@@ -328,6 +337,9 @@ def make(out, base, ag, cr, orm, studio, lib):
                 have = browser.page.evaluate('c => window.__kitNames(c)', code)
                 if set(names) - set(have):
                     raise ValueError('return all of: ' + ', '.join(names))
+                blank = browser.page.evaluate('c => window.__blankKit(c)', code)
+                if blank:
+                    raise ValueError('the drawing %s paints nothing visible: check the argument order of every H call' % blank)
                 return code
             return writers.run({'kit': (prompt, parse, 24000)}).get('kit')
 

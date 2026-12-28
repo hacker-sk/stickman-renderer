@@ -2,7 +2,8 @@
 1. Page: dark blocks painted over the lower part of the picture are skipped, and text is kept inside the frame.
 2. Scene checks: a missing helper name is repaired when the kit has it, and the model is told the real error.
 3. Page: a canvas passed as the first argument of an H helper is ignored, so the drawing still appears.
-4. Kit checks: every (a,b,s,t) drawing is drawn once, so one that crashes is never accepted."""
+4. Kit checks: every (a,b,s,t) drawing is drawn once, so one that crashes is never accepted.
+5. Page: a colour where H.ellipse expects its rotation is drawn as the outline instead of erasing the shape."""
 import re
 import sys
 
@@ -21,6 +22,9 @@ x.fillText=(s,a,b,w)=>{const m=x.getTransform(),at=m.transformPoint(new DOMPoint
  const left=x.textAlign==='center'?at.x-wide/2:x.textAlign==='right'||x.textAlign==='end'?at.x-wide:at.x;
  const dx=wide>1032?0:left<24?24-left:left+wide>1056?1056-wide-left:0;
  x.save();x.setTransform(m.a,m.b,m.c,m.d,m.e+dx,m.f);fill(s,a,b,w);x.restore()};}
+// models often end H.ellipse with an outline colour; as a rotation that painted nothing
+{const ellipse=H.ellipse;H.ellipse=(a,b,rx,ry,c,rot,...more)=>{if(typeof rot!=='string')return ellipse(a,b,rx,ry,c,rot,...more);
+ ellipse(a,b,rx,ry,c);x.save();x.strokeStyle=rot;x.lineWidth=Math.min(x.lineWidth,8);x.stroke();x.restore()}}
 // models often write H.circle(x, ...): drop the canvas; H.circle(x, r) and H.ellipse(x, rx, ry) mean "around 0,0"
 for(const n of ['circle','rect','line','poly','ellipse','text','glow','sky']){const f=H[n];if(!f)continue;
  H[n]=(...a)=>{if(a[0]===x){a.shift();const num=a.filter(v=>typeof v==='number').length;

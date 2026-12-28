@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Saves finished workflow runs (details + logs) into a checkout of the run-logs branch.
-Usage: save_run_logs.py <folder>. Needs gh with GH_TOKEN. Runs already saved are skipped."""
+Usage: save_run_logs.py <folder>. Needs gh with GH_TOKEN. Runs already saved are skipped.
+
+runs/    video making and other main runs     lists: INDEX.md, FAILED.md
+checks/  the timer workflows in CHECKS        lists: checks/FAILED.md, checks/days/<date>.md"""
 import json, os, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = os.environ["GITHUB_REPOSITORY"]
 SELF = ".github/workflows/save_run_logs.yml"
+CHECKS = {"all_reels_schedule", "shorts_queue", "reel_scheduler", "reel_intake", "gemini_check"}
+BAD = {"failure", "timed_out", "startup_failure"}
+WINDOW, MAX_TRIES = 100, 10
 IST = timezone(timedelta(hours=5, minutes=30))
 PART = 100_000   # longer logs are split into parts of about this many characters; nothing is cut
 ICON = {"success": "✅", "failure": "❌", "skipped": "⏭️", "cancelled": "🚫"}
@@ -20,13 +26,17 @@ HIDE = [(re.compile(p), r) for p, r in [
     (r"\d{8,10}:[\w-]{35}", "[BOT_TOKEN]"),
     (r"(?i)([?&](?:key|api_?key|token|access_token|sig|signature|x-amz-signature|x-goog-signature)=)[^&\s\"']+", r"\1[HIDDEN]"),
     (r"(?i)(authorization['\"]?\s*[:=]\s*['\"]?(?:bearer |basic |token )?)[^\s'\"]+", r"\1[HIDDEN]"),
-    (r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b", "[EMAIL]"),
+    (r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b", "[EMAIL]"),
     (r"(?i)([\\/]Users[\\/])[^\\/\s\"']+", r"\1[USER]"),
 ]]
 
 
 def api(path, raw=False):
-    p = subprocess.run(["gh", "api", f"repos/{REPO}/{path}"], capture_output=True)
+    cmd = ["gh", "api", f"repos/{REPO}/{path}"]
+    # Job logs contain colour codes, and newer gh refuses to print them without this flag.
+    p = subprocess.run(cmd + ["--allow-escape-sequences"] * raw, capture_output=True)
+    if raw and p.returncode and b"unknown flag" in p.stderr:
+        p = subprocess.run(cmd, capture_output=True)
     if p.returncode:
         raise RuntimeError(p.stderr.decode(errors="replace").strip()[:300])
     text = p.stdout.decode("utf-8", errors="replace")
@@ -90,10 +100,16 @@ def save_run(root, run, number):
     trigger = {"schedule": "scheduled", "workflow_dispatch": "manual"}.get(run["event"], run["event"])
     if trigger == "manual" and actor.endswith("[bot]"):
         trigger = "started by a workflow"
-    folder = f"runs/{stem}/{number:04d}_{when(started):%Y-%m-%d_%H%M}_{result}"
+    check = stem in CHECKS
+    label = f"C{number:04d}" if check else f"{number:04d}"
+    if check and trigger == "manual":
+        trigger = "outside timer or manual"
+    day, clock = f"{when(started):%Y-%m-%d}", f"{when(started):%H%M}"
+    folder = (f"checks/{stem}/{day}/{label}_{clock}_{result}" if check
+              else f"runs/{stem}/{label}_{day}_{clock}_{result}")
 
     jobs = api(f"actions/runs/{rid}/attempts/{attempt}/jobs?per_page=100")["jobs"]
-    files, body, errors, tails, failed = {}, [], [], [], []
+    files, body, errors, tails, failed, missing = {}, [], [], [], [], False
     for i, job in enumerate(jobs, 1):
         state = job.get("conclusion") or job.get("status")
         body.append(f"\n### {job['name']}: {state} ({took(job.get('started_at'), job.get('completed_at'))}, "
@@ -114,9 +130,8 @@ def save_run(root, run, number):
         try:
             log = tidy_log(api(f"actions/jobs/{job['id']}/logs", raw=True))
         except RuntimeError as e:
-            if "404" not in str(e) and "410" not in str(e):
-                raise   # temporary problem: the whole run is tried again next time
-            body.append(f"- log not available: {e}")
+            body.append(f"- log not available: {e}")   # the run is still listed
+            missing = missing or not ("404" in str(e) or "410" in str(e))
             continue
         parts = split_log(name, log)
         files.update(parts)
@@ -136,7 +151,7 @@ def save_run(root, run, number):
         artifacts = []
 
     summary = [
-        f"# Run #{number:04d}: {run['name']}: {result.upper()}", "",
+        f"# Run #{label}: {run['name']}: {result.upper()}", "",
         f"- Title: {run.get('display_title', '')}",
         f"- Trigger: {trigger} (event {run['event']}, by {actor})",
         f"- Started: {when(started):%d %b %Y %H:%M} IST, took {took(started, run.get('updated_at'))}",
@@ -159,19 +174,45 @@ def save_run(root, run, number):
     (out / "summary.md").write_text(clean("\n".join(summary)) + "\n", encoding="utf-8")
     return {"n": number, "key": key(run), "run_id": rid, "started": f"{when(started):%Y-%m-%d %H:%M}",
             "workflow": run["name"], "title": clean(run.get("display_title", "")), "trigger": trigger,
-            "result": result, "failed_step": ", ".join(failed), "folder": folder}
+            "result": result, "failed_step": ", ".join(failed), "folder": folder,
+            "check": check, "missing_log": missing}
 
 
-def write_index(root, index):
+def write_list(path, title, entries):
     cell = lambda v: str(v).replace("|", "/").replace("\n", " ")[:70]
-    rows = ["# Run logs", "", "Newest first. In a run's folder read summary.md first; full logs are the .log files.", "",
+    rows = [f"# {title}", "",
+            "Newest first. In a run's folder read summary.md first; full logs are the .log files.", "",
             "| # | Started (IST) | Workflow | Title | Trigger | Result | Failed step | Folder |",
             "|---|---|---|---|---|---|---|---|"]
-    for e in sorted(index, key=lambda e: e["n"], reverse=True):
-        rows.append(f"| {e['n']:04d} | {e['started']} | {cell(e['workflow'])} | {cell(e['title'])} | {e['trigger']} "
+    for e in sorted(entries, key=lambda e: e["n"], reverse=True):
+        label = f"C{e['n']:04d}" if e.get("check") else f"{e['n']:04d}"
+        rows.append(f"| {label} | {e['started']} | {cell(e['workflow'])} | {cell(e['title'])} | {e['trigger']} "
                     f"| {ICON.get(e['result'], '')} {e['result']} | {cell(e['failed_step']) or '-'} | {e['folder']} |")
-    (root / "INDEX.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def write_lists(root, index):
+    main_runs = [e for e in index if not e.get("check")]
+    checks = [e for e in index if e.get("check")]
+    write_list(root / "INDEX.md", "Video and other main runs", main_runs)
+    write_list(root / "FAILED.md", "Failed main runs", [e for e in main_runs if e["result"] in BAD])
+    write_list(root / "checks/FAILED.md", "Failed timer checks", [e for e in checks if e["result"] in BAD])
+    for day in {e["started"][:10] for e in checks}:
+        write_list(root / f"checks/days/{day}.md", f"Timer checks on {day}",
+                   [e for e in checks if e["started"].startswith(day)])
     (root / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def recent_runs():
+    """The newest finished runs, not counting this log saver's own."""
+    runs = []
+    for page in range(1, 5):
+        batch = api(f"actions/runs?status=completed&per_page=100&page={page}")["workflow_runs"]
+        runs += [r for r in batch if r["path"].split("@")[0] != SELF]
+        if len(batch) < 100 or len(runs) >= WINDOW:
+            break
+    return runs[:WINDOW]
 
 
 def main():
@@ -179,19 +220,30 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     index_file = root / "index.json"
     index = json.loads(index_file.read_text(encoding="utf-8")) if index_file.exists() else []
-    saved = {e["key"] for e in index}
-    runs = api("actions/runs?status=completed&per_page=100")["workflow_runs"]
-    new = [r for r in runs if r["path"].split("@")[0] != SELF and key(r) not in saved]
-    number = max((e["n"] for e in index), default=0)
-    for run in sorted(new, key=lambda r: r["updated_at"]):
+    saved = {e["key"]: e for e in index}
+    changed = 0
+    for run in sorted(recent_runs(), key=lambda r: r["updated_at"]):
+        old = saved.get(key(run))
+        if old and not 0 < old.get("tries", 0) < MAX_TRIES:
+            continue
+        check = Path(run["path"].split("@")[0]).stem in CHECKS
+        number = old["n"] if old else max((e["n"] for e in index if e.get("check", False) == check), default=0) + 1
         try:
-            index.append(save_run(root, run, number + 1))
-            number += 1
+            entry = save_run(root, run, number)
         except Exception as e:
             print(f"::warning::Run {run['id']} not saved, will retry next time: {e}")
-    if new:
-        write_index(root, index)
-    print(f"{len(new)} new run(s), {len(index)} saved in total")
+            continue
+        if entry.pop("missing_log"):
+            entry["tries"] = (old or {}).get("tries", 0) + 1
+            print(f"::warning::Run {run['id']} saved without its log, will retry next time")
+        if old:
+            index[index.index(old)] = entry
+        else:
+            index.append(entry)
+        changed += 1
+    if changed:
+        write_lists(root, index)
+    print(f"{changed} run(s) saved now, {len(index)} in total")
 
 
 main()

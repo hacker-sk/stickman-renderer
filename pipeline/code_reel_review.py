@@ -16,7 +16,8 @@ import code_reel_run
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
 NVIDIA = 'https://integrate.api.nvidia.com/v1/chat/completions'
 GROQ_MODELS = 'qwen/qwen3.8-27b'
-EXTRA = ('qwen/qwen3.5-397b-a17b',)   # tested with a picture at the start of the run, skipped if it cannot answer
+# tested with a picture at the start of the run, skipped if they cannot answer; used in this order when earlier ones fail
+EXTRA = ('qwen/qwen3.5-397b-a17b', 'z-ai/glm-5.3-flash', 'thinkingmachines/inkling-2-small', 'thinkingmachines/inkling-2-mini')
 GAP = {GROQ: 38, NVIDIA: 4}           # seconds between reviews on one key
 ANSWER = {GROQ: 500, NVIDIA: 4000}    # max_tokens; above the per-minute limit Groq refuses the request outright
 AT_ONCE = 4                           # reviews running together

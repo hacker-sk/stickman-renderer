@@ -2,12 +2,14 @@
 """Auto and story reels only (the code video reels do not use this file): one script step, led by the big models.
 
 install() runs after auto_reels_text.install() and changes three things.
-  Order: NVIDIA's big models (GLM 5.3, Nemotron 3.5 Super, the others), OpenRouter's big models, then the rest of
-    NVIDIA, the rest of OpenRouter and Groq. In the creative steps a rate limit is waited out on NVIDIA's big models first.
+  Order: NVIDIA's big models (Nemotron 3.5 Super, GLM 5.3 Flash, GLM 5.3, the others), OpenRouter's big models, then the
+    rest of NVIDIA, the rest of OpenRouter and Groq. Models that fail the start check go last. Every step waits for
+    NVIDIA's big models first, and one that sends no reply is left alone for a while, not for the whole run.
   Writing: one script call replaces the drafts, judges and editor. The fact check runs first and the writer gets its findings.
   Empty replies: the big models get more answer room, Nemotron thinks less in checks and after a cut-off.
 """
 import json
+import os
 import random
 import re
 import time
@@ -24,11 +26,16 @@ CHECKS = ('fact check', 'picture check', 'caption words')
 BIG_ONLY = ('picture check',)      # a small model rewriting a big model's plans can spoil them: skip the check instead
 NVIDIA_GLM = 'z-ai/glm-5.3'   # on build.nvidia.com; the code reels' list only looks for the Flash version
 # the big models of each service, best first, matched on the model name with only its letters and digits
-NVIDIA_BIG = (r'^glm53$', r'nemotron35super', r'^glm53flash', r'kimik3', r'step5', r'inkling.*small', r'nemotron3ultra',
+NVIDIA_BIG = (r'nemotron35super', r'^glm53flash', r'^glm53$', r'kimik3', r'step5', r'inkling.*small', r'nemotron3ultra',
               r'minimaxm3', r'deepseekv41')
 OPENROUTER_BIG = (r'^glm53$', r'intellect4', r'nemotron35super', r'nemotron3ultra')
+OPENROUTER_KEY = 'https://openrouter.ai/api/v1/key'
 ROOM = 32000          # answer limit of the big models, so that thinking cannot use all of it
-PATIENCE = 40 * 60    # after this long the run stops waiting for NVIDIA's big models, to stay inside the job's time limit
+PATIENCE = 40 * 60    # after this long the run stops waiting long for busy models, to stay inside the job's time limit
+PATIENT_WAIT, SHORT_WAIT = 600, 60   # most seconds a request sleeps on rate limits, before and after PATIENCE
+SILENCE = 180         # seconds with no data before a request is given up (75 in the shorts)
+START_WAIT = 90       # seconds a model gets to answer a start check here
+AWAY = (120, 600)     # a big NVIDIA model with no reply is left this long (first, second time), the third time for good
 MAX_WORDS, HARD_WORDS = 12, 15   # over 12 words is sent back once, after that up to 15 passes
 
 
@@ -48,48 +55,110 @@ def rank(provider):
     return (2 if nvidia else 3), 0
 
 
-def glm_answers():
-    """The same start check the other NVIDIA models get."""
+def second_look(working):
+    """NVIDIA's big models that the first check did not pass, and the full GLM 5.3, which it never asks about."""
     import auto_reels_text as text
-    works, note = False, 'no key'
-    for key in nv.keys():
-        works, note = text.probe(nv.NVIDIA, key, NVIDIA_GLM)
-        if note not in ('HTTP 401', 'HTTP 403'):
-            break
-    print('[auto] model check: %s | %s | %s' % (NVIDIA_GLM, 'OK' if works else 'SKIP', note), flush=True)
-    return works
+    left = [m for m in dict.fromkeys([NVIDIA_GLM] + nv.candidates())
+            if m not in working and rank(('nvidia', '', '', m))[0] == 0]
+
+    def check(model):
+        works, note = False, 'no key'
+        for key in nv.keys():
+            works, note = text.probe(nv.NVIDIA, key, model)
+            if note not in ('HTTP 401', 'HTTP 403'):
+                break
+        print('[auto] model check: %s | %s | %s' % (model, 'OK' if works else 'SKIP', note), flush=True)
+        return works
+
+    with ThreadPoolExecutor(max_workers=max(1, len(left))) as pool:
+        return [m for m, ok in zip(left, pool.map(check, left)) if ok]
+
+
+def free_limit():
+    """The OpenRouter account's free requests a day (50, or 1000 once credits were bought), 0 if it cannot be read.
+    Reading it uses none of them."""
+    try:
+        r = requests.get(OPENROUTER_KEY, headers={'Authorization': 'Bearer ' + os.environ['OPENROUTER_API_KEY']}, timeout=30)
+        return int(r.json()['data']['free_model_daily_requests']['limit'])
+    except Exception:  # noqa
+        return 0
+
+
+def silent_ones(providers):
+    """The Groq and OpenRouter models that fail the start check, as (url, model). A rate limit is not a failure."""
+    import auto_reels_text as text
+    todo = {}
+    for _, url, key, model in providers:
+        if url != nv.NVIDIA:
+            todo.setdefault((url, model), key)
+    if any(url == text.OPENROUTER for url, _ in todo) and free_limit() < 1000:
+        print('[auto] OpenRouter is not checked at the start (small daily allowance): its models are judged as they are used',
+              flush=True)
+        todo = {k: v for k, v in todo.items() if k[0] != text.OPENROUTER}
+
+    def check(item):
+        (url, model), key = item
+        works, note = text.probe(url, key, model)
+        print('[auto] model check: %s | %s | %s' % (model, 'OK' if works else 'LAST', note), flush=True)
+        return None if works else (url, model)
+
+    with ThreadPoolExecutor(max_workers=max(1, len(todo))) as pool:
+        return {x for x in pool.map(check, todo.items()) if x}
+
+
+def start_checks(providers):
+    """(more big NVIDIA models that answer after all, Groq and OpenRouter models that do not answer)."""
+    import auto_reels_text as text
+    before, text.PROBE = text.PROBE, START_WAIT
+    try:
+        return second_look({p[3] for p in providers if p[1] == nv.NVIDIA}), silent_ones(providers)
+    finally:
+        text.PROBE = before
 
 
 def install(steps):
     base_providers, base_ask, base_complete = ag.providers, ag.ask, ag.complete
     base_bench, base_check_story = ag.bench, ag.check_story
     local = writer.LANE
+    extra, down = start_checks(base_providers())
+    misses = {}   # big NVIDIA model -> requests in a row that got no reply
     started = time.time()
-    glm = glm_answers()
     ag.TOTAL_LIMIT = 900   # a long answer must not get a big model dropped for the run
-    ag.MAX_WAIT = 600
+    ag.IDLE_LIMIT = SILENCE
+
+    def place(provider):
+        return (5, 0) if (provider[1], provider[3]) in down else rank(provider)
 
     def providers():
         out = base_providers()
-        if glm and NVIDIA_GLM not in getattr(local, 'skip', ()):
-            keys = nv.keys()
-            n = getattr(local, 'n', 0) % max(1, len(keys))
-            out = ([('nvidia-key%d' % (keys.index(k) + 1), nv.NVIDIA, k, NVIDIA_GLM) for k in keys[n:] + keys[:n]]
-                   + [p for p in out if not (p[1] == nv.NVIDIA and p[3] == NVIDIA_GLM)])
+        skip, spent = getattr(local, 'skip', ()), getattr(local, 'spent', ())
+        keys = nv.keys()
+        n = getattr(local, 'n', 0) % max(1, len(keys))
+        out += [('nvidia-key%d' % (keys.index(k) + 1), nv.NVIDIA, k, m)
+                for m in extra if m not in skip for k in keys[n:] + keys[:n]]
         groups = getattr(local, 'groups', None)   # None for all
-        return sorted((p for p in out if groups is None or rank(p)[0] in groups), key=rank)
+        hung = getattr(local, 'quiet', 0) >= 3    # three silent requests in this step: go past NVIDIA's big models
+        return sorted((p for p in out if p[3] not in spent and not (hung and place(p)[0] == 0)
+                       and (groups is None or place(p)[0] in groups)), key=place)
 
     def bench(key=None, model=None, seconds=None):
-        # NVIDIA's rate limit cools the whole key. For any model but Nemotron only that model is cooled, so that a busy
-        # GLM cannot keep Nemotron from getting its turn.
-        if seconds and key and model is None and 'nemotron-3.5-super' not in getattr(local, 'model', ''):
-            model = getattr(local, 'model', None) or None
         groups, skip = getattr(local, 'groups', None), getattr(local, 'skip', set())
-        local.groups, local.skip = None, set()   # what is cooled is not limited to this step's models
+        spent, quiet = getattr(local, 'spent', set()), getattr(local, 'quiet', 0)
+        if seconds and key and model is None:
+            # an NVIDIA rate limit: cool this model only, so that the next big model still gets its turn on the key
+            model = getattr(local, 'model', None) or None
+        elif seconds is None and key is None and model and model == getattr(local, 'silent', None):
+            local.silent, quiet = None, quiet + 1
+            misses[model] = misses.get(model, 0) + 1
+            if misses[model] <= len(AWAY):
+                seconds, skip = AWAY[misses[model] - 1], skip | {model}
+            print('[auto] %s sent no reply, %s' % (model, 'left for %d seconds' % seconds if seconds else 'dropped'),
+                  flush=True)
+        local.groups, local.skip, local.spent, local.quiet = None, set(), set(), 0   # what is set aside covers every step
         try:
             base_bench(key, model, seconds)
         finally:
-            local.groups, local.skip = groups, skip
+            local.groups, local.skip, local.spent, local.quiet = groups, skip, spent, quiet
 
     def complete(url, key, body):
         model, step = body['model'], getattr(local, 'step', '')
@@ -101,17 +170,28 @@ def install(steps):
             sent['max_tokens'] = max(body['max_tokens'], ROOM)
         if service == 'nvidia' and 'nemotron-3.5-super' in model and (step in CHECKS or model in cut):
             sent['reasoning_effort'] = 'low'
+        local.silent = None
         start = time.time()
         try:
-            r, text = base_complete(url, key, sent)
-        except requests.RequestException as ex:
-            if not big or time.time() - start > 120:
-                raise   # the usual rule: the model is set aside
-            print('[auto] %s gave no reply, trying it once more | %s' % (model, str(ex)[:120]), flush=True)
-            time.sleep(10)
-            r, text = base_complete(url, key, sent)
+            try:
+                r, text = base_complete(url, key, sent)
+            except requests.RequestException as ex:
+                if not big or time.time() - start > 120:
+                    raise
+                print('[auto] %s gave no reply, trying it once more | %s' % (model, str(ex)[:120]), flush=True)
+                time.sleep(10)
+                r, text = base_complete(url, key, sent)
+        except requests.RequestException:
+            if rank((service, url, key, model))[0] == 0:
+                local.silent = model   # it passed the start check: bench() leaves it for a while only
+            raise
         if r.status_code == 400 and sent != body:   # the bigger limit or the setting was refused
             r, text = base_complete(url, key, body)
+        if r.status_code < 400:
+            misses.pop(model, None)
+            down.discard((url, model))
+        elif service != 'nvidia' and r.status_code != 429:
+            down.add((url, model))   # remembered for this run: the others go first
         if service == 'openrouter' and r.status_code == 429:
             # failed tries count against its small daily limit: one try per model in a step
             local.skip = getattr(local, 'skip', set()) | {model}
@@ -121,24 +201,25 @@ def install(steps):
 
     def ask(prompt, check, size, avoid=None):
         step = next((name for start, name in steps if prompt.startswith(start)), 'other')
-        local.step, local.cut, local.groups = step, set(), None
-        patient = step in CREATIVE and time.time() - started < PATIENCE
-        if step in BIG_ONLY and not patient:
-            raise SystemExit('no time left for the ' + step)
-        if patient:
-            local.groups = (0,)
-        local.tries = 3 if patient else 2   # bad answers before a model is left
+        patient = time.time() - started < PATIENCE
+        local.step, local.cut, local.spent, local.quiet = step, set(), set(), 0
+        # every step starts with NVIDIA's big models alone; late in the run it no longer waits for them
+        local.groups = (0,) if patient else (0, 1) if step in BIG_ONLY else None
+        local.tries = 3 if patient and step in CREATIVE else 2   # bad answers before a model is left
+        ag.MAX_WAIT = PATIENT_WAIT if patient else SHORT_WAIT
         try:
             try:
                 return base_ask(prompt, check, size, avoid)
             except SystemExit:
                 if not patient:
                     raise
-                print("[auto] NVIDIA's big models did not answer the %s, trying the next ones" % step, flush=True)
-                local.groups, local.tries = (1,) if step in BIG_ONLY else (1, 2, 3, 4), 2
+                print("[auto] NVIDIA's big models did not do the %s, adding the next ones" % step, flush=True)
+                # they stay in the list, except those whose answers were refused
+                local.spent = {m for m, n in getattr(local, 'bad', {}).items() if n >= local.tries}
+                local.groups, local.tries = (0, 1) if step in BIG_ONLY else None, 2
                 return base_ask(prompt, check, size, avoid)
         finally:
-            local.groups = None
+            local.groups, local.spent, local.quiet = None, set(), 0
 
     def check_story(gemini):
         plain, asked = base_check_story(gemini), []

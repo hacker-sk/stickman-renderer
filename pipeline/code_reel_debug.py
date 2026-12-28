@@ -1,6 +1,6 @@
 """Debug recorder of the code reels (code reels workflow only). With DEBUG_DIR set it keeps every model request: the full
 input, the full reply and thinking, HTTP status, errors, timing, which models were benched, and whether the pipeline
-accepted the reply or why not; plus a timed copy of the log. The workflow uploads the folder as code-reel-debug-* (a
+accepted the reply or why not; a flag on empty or cut-off replies; plus a timed copy of the log. The workflow uploads the folder as code-reel-debug-* (a
 zip). API keys are removed from everything written. A fault in here never stops a reel.
 
   python pipeline/code_reel_debug.py DIR [package folder]     writes DIR/SUMMARY.md
@@ -156,7 +156,7 @@ class Record:
         self.benched = benched()
         self.status, self.finish, self.usage, self.first, self.seconds = None, None, None, None, None
         self.content, self.thinking, self.errors, self.verdicts, self.headers = [], [], [], [], {}
-        self.body = ''
+        self.body, self.streamed = '', False
         with LOCK:
             RECORDS.append(self)
             self.n = len(RECORDS)
@@ -166,6 +166,20 @@ class Record:
 
     def reply(self):
         return ''.join(self.content).split('</think>')[-1]
+
+    def flag(self):
+        """A reply that came with no error but is empty or incomplete, else ''."""
+        if not self.streamed or self.errors or self.seconds is None or self.step == 'start check':
+            return ''
+        notes = []
+        if not self.reply().strip():
+            thought = self.thinking or '</think>' in ''.join(self.content)
+            notes.append('EMPTY reply' + (', only thinking came' if thought else ''))
+        if self.finish == 'length':
+            notes.append('CUT OFF at the size limit')
+        elif not self.finish and not notes:
+            notes.append('INCOMPLETE, no finish mark')
+        return '; '.join(notes)
 
     def feed(self, line):
         if not line.startswith(b'data:') or line[5:].strip() == b'[DONE]':
@@ -205,8 +219,10 @@ class Record:
         self.seconds = round(time.time() - self.start, 1)
         with LOCK:
             REPLIES.setdefault(self.reply(), []).append(self)
-        event('#%d ended | HTTP %s | %s s | %d reply characters | finish: %s'
-              % (self.n, self.status, self.seconds, len(''.join(self.content)), self.finish))
+        flag = self.flag()
+        event('#%d ended | HTTP %s | %s s | %d reply characters | finish: %s%s'
+              % (self.n, self.status, self.seconds, len(''.join(self.content)), self.finish,
+                 ' | FLAG: ' + flag if flag else ''))
         self.save()
 
     def outcome(self):
@@ -232,7 +248,7 @@ class Record:
                 ('model', self.model), ('address', self.url),
                 ('sent at', time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(self.start))),
                 ('settings', json.dumps(self.settings, ensure_ascii=False)), ('HTTP status', self.status),
-                ('outcome', self.outcome()), ('seconds', self.seconds), ('first output after (s)', self.first),
+                ('outcome', self.outcome()), ('flag', self.flag()), ('seconds', self.seconds), ('first output after (s)', self.first),
                 ('finish reason', self.finish), ('usage', self.usage), ('reply headers', self.headers or '')]
         parts = ['\n'.join('%s: %s' % row for row in head),
                  '=== CHECKS BY THE PIPELINE ===\n' + '\n'.join(
@@ -244,7 +260,7 @@ class Record:
                  '=== THINKING ===\n' + thinking[:LIMIT]]
         put(self.file, '\n\n'.join(parts) + '\n')
         row = {'n': self.n, 'file': self.file, 'step': self.step, 'provider': self.host, 'key': self.key,
-               'model': self.model, 'outcome': self.outcome(), 'status': self.status, 'seconds': self.seconds,
+               'model': self.model, 'outcome': self.outcome(), 'flag': self.flag(), 'status': self.status, 'seconds': self.seconds,
                'first': self.first, 'sent_chars': len(self.input), 'reply_chars': len(content),
                'thinking_chars': len(thinking), 'finish': self.finish, 'why': self.why()[:600]}
         put('index.jsonl', json.dumps(row, ensure_ascii=False) + '\n', 'a')
@@ -287,6 +303,7 @@ def attach(record, r, streaming):
         record.body = r.text[:LIMIT]
         record.close()
         return
+    record.streamed = True
     lines, shut = r.iter_lines, r.close
 
     def iter_lines(*args, **kw):
@@ -450,6 +467,37 @@ def read_lines(path):
         return []
 
 
+def said(row):
+    return row['outcome'] + (' [%s]' % row['flag'] if row.get('flag') else '')
+
+
+def reason(row):
+    """What was wrong, without the step's name, so that equal failures can be counted."""
+    why = ' '.join(row['why'].split())
+    if why.startswith(row['step'] + ': '):
+        why = why[len(row['step']) + 2:]
+    if row['outcome'] in ('accepted', 'replied'):
+        return row.get('flag') or ''
+    head = row['outcome'] + (' [%s]' % row['flag'] if row.get('flag') else '')
+    return head + (': ' + why if why else '')
+
+
+def top_reasons(bad):
+    """The five most common failure reasons of each model, with example request numbers."""
+    models = {}
+    for r in bad:
+        text = reason(r)
+        key = re.sub(r'[0-9a-f]{8,}|\d+', 'N', text)[:120]
+        found = models.setdefault('%s %s' % (r['provider'], r['model']), {}).setdefault(key, [text, []])
+        found[1].append(r['n'])
+    out = []
+    for name, found in sorted(models.items()):
+        out.append('- %s' % name)
+        out += ['  - %d× %s (%s)' % (len(numbers), text[:220], ', '.join('#%d' % n for n in numbers[:5]))
+                for text, numbers in sorted(found.values(), key=lambda v: -len(v[1]))[:5]]
+    return out or ['None.']
+
+
 def summarise(folder, package=None):
     """SUMMARY.md from what is on disk, so it also works after a killed run. Returns the short part."""
     rows = {}
@@ -465,7 +513,7 @@ def summarise(folder, package=None):
     if package and os.path.isdir(package):
         shutil.copytree(package, os.path.join(folder, 'package'), dirs_exist_ok=True)
     rows = [rows[n] for n in sorted(rows)]
-    bad = [r for r in rows if r['outcome'] not in ('accepted', 'replied')]
+    bad = [r for r in rows if r['outcome'] not in ('accepted', 'replied') or r.get('flag')]
 
     models, steps = {}, {}
     for r in rows:
@@ -477,19 +525,21 @@ def summarise(folder, package=None):
         for r in group:
             found[r['outcome']] = found.get(r['outcome'], 0) + 1
         times = [r['seconds'] for r in group if r['seconds'] is not None]
-        return '%d requests (%s), average %.0f s' % (len(group), ', '.join(
-            '%d %s' % (v, k) for k, v in sorted(found.items())), sum(times) / max(1, len(times)))
+        flagged = sum(1 for r in group if r.get('flag'))
+        return '%d requests (%s), %d empty or cut off, average %.0f s' % (len(group), ', '.join(
+            '%d %s' % (v, k) for k, v in sorted(found.items())), flagged, sum(times) / max(1, len(times)))
 
     env = os.environ.get
     top = ['# Code reel debug', 'Run %s, attempt %s, commit %s' % (env('GITHUB_RUN_NUMBER', '-'),
            env('GITHUB_RUN_ATTEMPT', '-'), env('GITHUB_SHA', '-')[:8]),
            '%d requests, %d with a problem' % (len(rows), len(bad)), '', '## By model']
     top += ['- %s: %s' % (name, counts(group)) for name, group in sorted(models.items())]
-    out = top + ['', '## By step, in order of the requests']
+    out = top + ['', '## Top failure reasons by model'] + top_reasons(bad)
+    out += ['', '## By step, in order of the requests']
     out += ['- **%s**: %s' % (name, ' → '.join('#%d %s %s: %s' % (r['n'], r['model'].split('/')[-1], r['key'],
-            r['outcome']) for r in group)) for name, group in steps.items()]
+            said(r)) for r in group)) for name, group in steps.items()]
     out += ['', '## Every problem']
-    out += ['- #%d %s | %s %s | %s | %s | `%s`' % (r['n'], r['step'], r['model'], r['key'], r['outcome'],
+    out += ['- #%d %s | %s %s | %s | %s | `%s`' % (r['n'], r['step'], r['model'], r['key'], said(r),
             ' '.join(r['why'].split())[:300], r['file']) for r in bad] or ['None.']
     warnings = [v for v in log if '::warning::' in v or 'Traceback' in v]
     out += ['', '## Warnings', '```'] + (warnings or ['none']) + ['```']

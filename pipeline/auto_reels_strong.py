@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Auto and story reels only (the code video reels do not use this file): one script step, led by the strong models.
+"""Auto and story reels only (the code video reels do not use this file): one script step, led by the big models.
 
 install() runs after auto_reels_text.install() and changes three things.
-  Order: GLM 5.3 (OpenRouter), Nemotron 3.5 Super (NVIDIA, then OpenRouter), the other big models, then the rest.
-    In the creative steps a rate limit is waited out on the strong models before any other model is used.
+  Order: NVIDIA's big models (GLM 5.3, Nemotron 3.5 Super, the others), OpenRouter's big models, then the rest of
+    NVIDIA, the rest of OpenRouter and Groq. In the creative steps a rate limit is waited out on NVIDIA's big models first.
   Writing: one script call replaces the drafts, judges and editor. The fact check runs first and the writer gets its findings.
-  Empty replies: the strong models get more answer room, Nemotron thinks less in checks and after a cut-off.
+  Empty replies: the big models get more answer room, Nemotron thinks less in checks and after a cut-off.
 """
 import json
 import random
@@ -17,34 +17,47 @@ import requests
 
 import auto_generate as ag
 import auto_reels_writer as writer
+import code_reel_nvidia as nv
 
 CREATIVE = ('topic brief', 'script', 'visual plan', 'picture plan', 'picture check')
 CHECKS = ('fact check', 'picture check', 'caption words')
-STRONG_ONLY = ('picture check',)   # a small model rewriting a strong model's plans can spoil them: skip the check instead
-OTHER_BIG = (('glm53flash',), ('intellect4',), ('inkling', 'small'), ('nemotron3ultra',), ('kimik3',), ('step5',),
-             ('deepseek',), ('minimaxm3',), ('gptoss120b',))
-ROOM = 32000          # answer limit of the strong models, so that thinking cannot use all of it
-PATIENCE = 40 * 60    # after this long the run stops waiting for the strong models, to stay inside the job's time limit
+BIG_ONLY = ('picture check',)      # a small model rewriting a big model's plans can spoil them: skip the check instead
+NVIDIA_GLM = 'z-ai/glm-5.3'   # on build.nvidia.com; the code reels' list only looks for the Flash version
+# the big models of each service, best first, matched on the model name with only its letters and digits
+NVIDIA_BIG = (r'^glm53$', r'nemotron35super', r'^glm53flash', r'kimik3', r'step5', r'inkling.*small', r'nemotron3ultra',
+              r'minimaxm3', r'deepseekv41')
+OPENROUTER_BIG = (r'^glm53$', r'intellect4', r'nemotron35super', r'nemotron3ultra')
+ROOM = 32000          # answer limit of the big models, so that thinking cannot use all of it
+PATIENCE = 40 * 60    # after this long the run stops waiting for NVIDIA's big models, to stay inside the job's time limit
 MAX_WORDS, HARD_WORDS = 12, 15   # over 12 words is sent back once, after that up to 15 passes
 
 
-def rank(provider, creative=True):
-    """(tier, place in the tier). Tier 0 is strong, 1 the other big models, 2 the rest."""
-    name, model = provider[0], provider[3]
-    base = model.split(':')[0]
-    plain = re.sub(r'[^a-z0-9]', '', base.split('/')[-1].lower())
-    if base == 'z-ai/glm-5.3':
-        return 0, 0 if creative else 3   # checks do not spend its small free daily quota first
-    if 'nemotron35super' in plain:
-        return 0, 1 if name.startswith('nvidia') else 2
-    for n, parts in enumerate(OTHER_BIG):
-        if all(p in plain for p in parts):
-            return 1, n
-    return 2, 0
+def plain_name(model):
+    return re.sub(r'[^a-z0-9]', '', model.split(':')[0].split('/')[-1].lower())
 
 
-def strong(model):
-    return rank(('', '', '', model))[0] == 0
+def rank(provider):
+    """(group, place in it). 0 NVIDIA's big models, 1 OpenRouter's big, 2 NVIDIA's others, 3 OpenRouter's others, 4 Groq."""
+    service, model = provider[0].split('-')[0], provider[3]
+    if service == 'groq':
+        return 4, 0
+    nvidia = service == 'nvidia'
+    for place, pattern in enumerate(NVIDIA_BIG if nvidia else OPENROUTER_BIG):
+        if re.search(pattern, plain_name(model)):
+            return (0 if nvidia else 1), place
+    return (2 if nvidia else 3), 0
+
+
+def glm_answers():
+    """The same start check the other NVIDIA models get."""
+    import auto_reels_text as text
+    works, note = False, 'no key'
+    for key in nv.keys():
+        works, note = text.probe(nv.NVIDIA, key, NVIDIA_GLM)
+        if note not in ('HTTP 401', 'HTTP 403'):
+            break
+    print('[auto] model check: %s | %s | %s' % (NVIDIA_GLM, 'OK' if works else 'SKIP', note), flush=True)
+    return works
 
 
 def install(steps):
@@ -52,68 +65,80 @@ def install(steps):
     base_bench, base_check_story = ag.bench, ag.check_story
     local = writer.LANE
     started = time.time()
-    ag.TOTAL_LIMIT = 900   # a long answer must not get the strong model dropped for the run
+    glm = glm_answers()
+    ag.TOTAL_LIMIT = 900   # a long answer must not get a big model dropped for the run
     ag.MAX_WAIT = 600
 
     def providers():
-        out = sorted(base_providers(), key=lambda p: rank(p, getattr(local, 'creative', True)))
-        only = getattr(local, 'only', None)   # 'strong', 'rest' or None for all
-        if only:
-            out = [p for p in out if (rank(p)[0] == 0) == (only == 'strong')]
-        return out
+        out = base_providers()
+        if glm and NVIDIA_GLM not in getattr(local, 'skip', ()):
+            keys = nv.keys()
+            n = getattr(local, 'n', 0) % max(1, len(keys))
+            out = ([('nvidia-key%d' % (keys.index(k) + 1), nv.NVIDIA, k, NVIDIA_GLM) for k in keys[n:] + keys[:n]]
+                   + [p for p in out if not (p[1] == nv.NVIDIA and p[3] == NVIDIA_GLM)])
+        groups = getattr(local, 'groups', None)   # None for all
+        return sorted((p for p in out if groups is None or rank(p)[0] in groups), key=rank)
 
-    def bench(*args, **kw):
-        # a rate limit counts for every model of that key, not only for those this step may use
-        only, local.only = getattr(local, 'only', None), None
+    def bench(key=None, model=None, seconds=None):
+        # NVIDIA's rate limit cools the whole key. For any model but Nemotron only that model is cooled, so that a busy
+        # GLM cannot keep Nemotron from getting its turn.
+        if seconds and key and model is None and 'nemotron-3.5-super' not in getattr(local, 'model', ''):
+            model = getattr(local, 'model', None) or None
+        groups, skip = getattr(local, 'groups', None), getattr(local, 'skip', set())
+        local.groups, local.skip = None, set()   # what is cooled is not limited to this step's models
         try:
-            base_bench(*args, **kw)
+            base_bench(key, model, seconds)
         finally:
-            local.only = only
+            local.groups, local.skip = groups, skip
 
     def complete(url, key, body):
         model, step = body['model'], getattr(local, 'step', '')
         cut = getattr(local, 'cut', set())
+        service = 'nvidia' if url == nv.NVIDIA else 'groq' if 'groq.com' in url else 'openrouter'
+        big = rank((service, url, key, model))[0] <= 1
         sent = dict(body)
-        if strong(model):
+        if big:
             sent['max_tokens'] = max(body['max_tokens'], ROOM)
-        if 'integrate.api.nvidia.com' in url and 'nemotron-3.5-super' in model and (step in CHECKS or model in cut):
+        if service == 'nvidia' and 'nemotron-3.5-super' in model and (step in CHECKS or model in cut):
             sent['reasoning_effort'] = 'low'
         start = time.time()
         try:
             r, text = base_complete(url, key, sent)
         except requests.RequestException as ex:
-            if not strong(model) or time.time() - start > 120:
+            if not big or time.time() - start > 120:
                 raise   # the usual rule: the model is set aside
             print('[auto] %s gave no reply, trying it once more | %s' % (model, str(ex)[:120]), flush=True)
             time.sleep(10)
             r, text = base_complete(url, key, sent)
         if r.status_code == 400 and sent != body:   # the bigger limit or the setting was refused
             r, text = base_complete(url, key, body)
+        if service == 'openrouter' and r.status_code == 429:
+            # failed tries count against its small daily limit: one try per model in a step
+            local.skip = getattr(local, 'skip', set()) | {model}
         if r.status_code < 400 and getattr(r, 'stopped', '') == 'length':
             cut.add(model)
         return r, text
 
     def ask(prompt, check, size, avoid=None):
         step = next((name for start, name in steps if prompt.startswith(start)), 'other')
-        local.step, local.cut, local.only = step, set(), None
-        local.creative = step in CREATIVE
-        patient = local.creative and time.time() - started < PATIENCE
-        if step in STRONG_ONLY and not patient:
+        local.step, local.cut, local.groups = step, set(), None
+        patient = step in CREATIVE and time.time() - started < PATIENCE
+        if step in BIG_ONLY and not patient:
             raise SystemExit('no time left for the ' + step)
         if patient:
-            local.only = 'strong'
+            local.groups = (0,)
         local.tries = 3 if patient else 2   # bad answers before a model is left
         try:
             try:
                 return base_ask(prompt, check, size, avoid)
             except SystemExit:
-                if not patient or step in STRONG_ONLY:
+                if not patient:
                     raise
-                print('[auto] the strong models did not answer the %s, trying the others' % step, flush=True)
-                local.only, local.tries = 'rest', 2
+                print("[auto] NVIDIA's big models did not answer the %s, trying the next ones" % step, flush=True)
+                local.groups, local.tries = (1,) if step in BIG_ONLY else (1, 2, 3, 4), 2
                 return base_ask(prompt, check, size, avoid)
         finally:
-            local.only = None
+            local.groups = None
 
     def check_story(gemini):
         plain, asked = base_check_story(gemini), []

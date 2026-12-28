@@ -16,6 +16,7 @@ ORDER = (('glm53', 'flash'), ('nemotron35super', '120b'), ('inkling', 'mini'), (
          ('nemotron35lightning',), ('minimaxm31',), ('nemotron', 'bolt'), ('lagunaxs21',), ('nemotron3', 'nano', 'omni'))
 KNOWN = ('z-ai/glm-5.3-flash', 'nvidia/nemotron-3.5-super-vl-120b-a12b')   # used if the list cannot be read
 WORKING = []   # model IDs that answered the start check, in order
+SMALLEST = 8000   # a model is never asked for an answer limit below this
 
 
 def keys():
@@ -123,7 +124,35 @@ def install(base, ag):
                     lane.models[:] = [m for m in order if m in lane.models]
         return done
 
+    # A refused answer size is remembered for that model only, not for the key that was using it.
+    def get_cap(self):
+        return self.__dict__.get('caps', {}).get(self.models[0] if self.models else None, 32000)
+
+    def set_cap(self, value):
+        self.__dict__.setdefault('caps', {})[self.models[0] if self.models else None] = value
+
+    send = base.stream
+    limits = {}   # model -> the largest answer size it took after refusing a bigger one
+
+    def stream(url, key, body):
+        # Every step asks for the size it needs. Only a model that refuses it gets less.
+        if url != NVIDIA or isinstance(body['messages'][-1]['content'], list):
+            return send(url, key, body)
+        model, need = body['model'], body['max_tokens']
+        room = min(need, limits.get(model, need))
+        while True:
+            r, text = send(url, key, dict(body, max_tokens=room))
+            if r.status_code != 400 or room <= SMALLEST:
+                break
+            room = max(SMALLEST, room // 2)
+            print('[nvidia] %s refused the request: trying a limit of %d' % (model, room), flush=True)
+        if r.status_code < 400 and room < need:
+            limits[model] = room
+        return r, text
+
     par.TRIES = 2   # bad answers per model
 
+    base.stream = stream
     chain.writers, chain.new_order = writers, new_order
     par.Writers.__init__, par.Writers.run, par.Lane.fail = init, run, fail
+    par.Lane.cap = property(get_cap, set_cap)

@@ -1,0 +1,109 @@
+name: All Reels Schedule
+
+# One timer for the three kinds of reel. It checks every 5 minutes and starts each one that is due, with posting on,
+# at random gaps (start to start). GitHub can start scheduled runs late, so a gap can sometimes be longer.
+#   auto   Auto Reels (other accounts)     3 to 5 h   off: variable AUTO_REELS_SCHEDULE=off   needs ZERNIO_API_KEY
+#   code   Auto Reels, code video shorts   5 to 7 h   off: variable AUTO_CODE_SCHEDULE=off
+#   story  Story Reels                     3 to 6 h   off: variable STORY_REELS_SCHEDULE=off  needs ZERNIO_API_KEY_STORIES
+# Run it by hand: "due" starts only what is due; picking a reel (or "all") starts it at once, even if it is off.
+# Changing jobs/auto_code_schedule_kick starts a code reel at once. Reels due together start 5 minutes apart.
+# State: state/auto_schedule.json, state/auto_code_schedule.json, state/story_schedule.json.
+on:
+  schedule:
+    - cron: "3-58/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      reel:
+        description: "Which reel to start"
+        type: choice
+        options: [due, auto, code, story, all]
+        default: due
+  push:
+    branches: [main]
+    paths:
+      - "jobs/auto_code_schedule_kick"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: all-reels-schedule
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Start the reels whose time has come
+        env:
+          PICK: ${{ inputs.reel || 'due' }}
+          HAS_ZERNIO: ${{ secrets.ZERNIO_API_KEY != '' }}
+          HAS_ZERNIO_STORIES: ${{ secrets.ZERNIO_API_KEY_STORIES != '' }}
+          AUTO_SWITCH: ${{ vars.AUTO_REELS_SCHEDULE }}
+          CODE_SWITCH: ${{ vars.AUTO_CODE_SCHEDULE }}
+          STORY_SWITCH: ${{ vars.STORY_REELS_SCHEDULE }}
+        run: |
+          set +e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          started=0
+          failed=0
+
+          say() { echo "$1: $2"; }
+
+          # Save the next due time on main. No reel starts unless this worked, or it would start again every 5 minutes.
+          save() { # file next message
+            for try in 1 2 3 4 5; do
+              git fetch -q origin main && git reset -q --hard origin/main &&
+                mkdir -p state && echo "{\"next\": $2}" > "$1" &&
+                git add "$1" && git commit -q -m "$3 [skip ci]" &&
+                git push -q origin HEAD:main && return 0
+              sleep $((try * 5))
+            done
+            return 1
+          }
+
+          reel() { # key workflow state min_minutes spread switch ready message
+            key=$1 workflow=$2 state=$3 min=$4 spread=$5 switch=$6 ready=$7 message=$8
+            forced=false
+            if [ "$PICK" = "$key" ] || [ "$PICK" = "all" ]; then forced=true; fi
+            if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+              [ "$key" = "code" ] || return 0
+              forced=true
+            fi
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$PICK" != "due" ] && [ "$forced" = "false" ]; then return 0; fi
+            if [ "$forced" = "false" ] && [ "$switch" = "off" ]; then say "$key" "switched off"; return 0; fi
+            if [ "$ready" != "true" ]; then echo "::warning::$key: not started, its Zernio secret is missing"; return 0; fi
+
+            # the newest due time on main, not the one from when this run began
+            git fetch -q origin main && git reset -q --hard origin/main || return 1
+            now=$(date +%s)
+            next=$(jq -r '.next // 0' "$state" 2>/dev/null)
+            [[ "$next" =~ ^[0-9]+$ ]] || next=0
+            if [ "$forced" = "false" ] && [ "$now" -lt "$next" ]; then
+              say "$key" "next reel after $(TZ=Asia/Kolkata date -d @$next '+%H:%M IST')"; return 0
+            fi
+            busy=$(gh run list --workflow "$workflow" --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length') || return 1
+            if [ "$busy" != "0" ]; then say "$key" "a reel is still being made: waiting"; return 0; fi
+
+            if [ "$started" != "0" ]; then sleep 300; fi
+            next=$(( $(date +%s) + 60 * (min + RANDOM % spread) ))
+            save "$state" "$next" "$message" || return 1
+            gh workflow run "$workflow" --ref main -f post=true || return 1
+            started=$((started + 1))
+            echo "Started the $key reel. The next one is due after $(TZ=Asia/Kolkata date -d @$next '+%H:%M IST')." | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+
+          # minimum minutes and spread: with up to 5 min until the next check they give the gaps listed at the top
+          reel auto  auto_reels.yml      state/auto_schedule.json      180 116 "$AUTO_SWITCH"  "$HAS_ZERNIO"         "Auto reels schedule"      || { echo "::error::auto: could not start"; failed=1; }
+          reel code  auto_reels_code.yml state/auto_code_schedule.json 300 116 "$CODE_SWITCH"  true                  "Auto code reels schedule" || { echo "::error::code: could not start"; failed=1; }
+          reel story story_reels.yml     state/story_schedule.json     180 176 "$STORY_SWITCH" "$HAS_ZERNIO_STORIES" "Story reels schedule"     || { echo "::error::story: could not start"; failed=1; }
+          exit $failed

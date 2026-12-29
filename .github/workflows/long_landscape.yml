@@ -1,27 +1,26 @@
 name: Long Landscape Video
 
-# YouTube long landscape video (1920x1080) from a package JSON: prepare -> flow_cloud OR flow (laptop) -> make -> upload. ENGLISH or HINDI.
+# YouTube long landscape video (1920x1080) from a package JSON: prepare -> flow_cloud -> make -> upload. ENGLISH or HINDI.
 # Start: push jobs/long_package.json (best for 200+ scenes) or Actions > Long Landscape Video > Run workflow and paste the package.
 # Re-run the SAME package without touching it: change jobs/rerun.txt and push (the package file stays identical, so its saved
 # voice cache, and the images already made for it, are still used).
 # Package = same shape as the Shorts package (title, description, scenes with narration + image_prompt, optional hashtags + voice_style), any length.
 #
-# IMAGE MODE (package key image_mode, see README.md). The package alone decides; there is no run input, no repository variable and no
-# environment flag that changes the mode. All images of a landscape video are made in Flow, in ONE of two places:
-#   "cloud"  (the DEFAULT when the key is missing, empty or not understood)  Flow Cloud: Google Flow on a GITHUB VM (job flow_cloud).
-#   "laptop" Flow Laptop: Google Flow in the real signed-in Chrome on the HOME LAPTOP (job flow, self-hosted runner).
-#   Short spellings also work: laptop = laptop, flow_laptop, flow, home; cloud = cloud, flow_cloud, vm, github.
-# Two different setups, two different logins and sessions:
-#   Flow Cloud:  login workflow 'Flow Cloud Login Refresh'; the session is saved in the cache flow-cloud-session-* (history in flow-cloud-history-*).
-#   Flow Laptop: login workflow 'Flow Manual Login'; the signed-in browser profile lives on the home laptop.
+# IMAGES: every run makes all its images on FLOW CLOUD (Google Flow on a GITHUB VM, job flow_cloud). The package key image_mode is ignored.
+#   Login workflow 'Flow Cloud Login Refresh'; the session is saved in the cache flow-cloud-session-* (history in flow-cloud-history-*).
+#   The Flow Laptop job (job "flow") is still in this file but does not run.
+#
+# 6-HOUR LIMIT: when the Flow Cloud job runs out of time with images still missing, job "continue" starts this workflow again with the same
+#   package (taken from this run's long-prep artifact). The new run gets the finished images back from Google Drive and makes only the missing
+#   ones. At most LONG_CONTINUE_MAX (default 8) continuation runs; the variable LONG_CONTINUE = off switches it off. No continuation when the
+#   run made no new image, the Drive copy was not confirmed, Flow blocks stopped it (long_autorerun.yml handles that) or a newer run is waiting.
 #
 # PHONE IP (Flow Cloud only): with secret TS_AUTHKEY + variable TS_EXIT_NODE set, only the Camoufox browser goes through the phone's Tailscale
 #   exit node (flow-batch/phone_exit.sh). Without TS_AUTHKEY the browser uses the GitHub VM network.
 #
-# ONE SET OF IMAGES FOR BOTH MODES: both jobs use the SAME Google Drive folder, <DRIVE_FOLDER or FlowBatch>/long-<package id>. The package id is
-#   the hash of the package WITHOUT its image_mode key, so changing image_mode and re-running gives the same id. Each job first copies everything
-#   already on Drive back (images made by the other mode too) and makes ONLY the missing images; the make job joins the images of both modes.
-#   (A package that never had an image_mode key has an id made from the whole file; decide the key before the first run.)
+# IMAGE FOLDER: Google Drive <DRIVE_FOLDER or FlowBatch>/long-<package id>. The package id is the hash of the package WITHOUT its image_mode
+#   key, so it stays the same between runs. Each run first copies everything already on Drive back and makes ONLY the missing images.
+#   (A package that never had an image_mode key has an id made from the whole file.)
 #
 # SAME ENGINE IN BOTH MODES (flow-batch/run_long_laptop.js; BOTH jobs start it through run_long_cloud.js since 2026-12-15):
 #   one live browser and ONE Flow tab for every batch of a pass: no reload between batches. Inside a batch an "unusual activity" block is retried
@@ -42,30 +41,22 @@ name: Long Landscape Video
 #       description + style (a voice_style in the package wins), Whisper/WhisperX language hi with the Hindi aligner, YouTube language hi.
 #       Hinglish narration is read as native Hindi; its scene timing comes from WhisperX hearing the voice (the Hindi aligner reads Devanagari only).
 #
-#   prepare:    GitHub-hosted. Reads the image mode and the package id from the package. Voice in big chunks (kept per chunk in a cache), word
+#   prepare:    GitHub-hosted. Reads the package and its id. Voice in big chunks (kept per chunk in a cache), word
 #               timing per chunk, scene start times, scene-tagged Flow prompts.
 #               Variables (en): LONG_GEMINI_VOICE (default Puck), LONG_GEMINI_STYLE (default: the reel-narrator style).
 #               Variables (hi): LONG_HI_GEMINI_VOICE (default Iapetus), LONG_HI_GEMINI_STYLE (default: the Shorts Hindi style).
 #               A voice_style written in the package wins for that video. Shorts are not affected.
 #   flow_cloud: Flow Cloud (GitHub VM, CAMOUFOX (stealth Firefox) under xvfb, direct engine; the Chromium + ZAPI extension setup was replaced
-#               on the branch camoufox-flow-cloud, progress: flow-batch/CAMOUFOX_PROGRESS.md). Runs only in mode "cloud". Pass 1 up to 205 min,
-#               pass 2 (fresh browser, only what is missing) up to 115 min more (2026-12-15: was 190 + 110; the job limit of GitHub-hosted runners
-#               is 360 min, so this is about all that fits). After the run the images go to Google Drive and the copy is
+#               on the branch camoufox-flow-cloud, progress: flow-batch/CAMOUFOX_PROGRESS.md). Pass 1 up to 205 min,
+#               pass 2 (fresh browser, only what is missing) up to 115 min more, shortened so it ends by minute 335 of the job (the job limit of
+#               GitHub-hosted runners is 360 min). After the run the images go to Google Drive and the copy is
 #               CHECKED with rclone; without a verified Drive copy they are also uploaded as the "long-images" artifact (make uses that).
-#               The job fails when an image is still missing, so no video is made from a half set; run the same package again to continue.
+#               The job fails when an image is still missing, so no video is made from a half set (see 6-HOUR LIMIT above).
 #               Needs the repository secret RCLONE_CONF and a Flow Cloud login session (Flow Cloud Login Refresh).
-#   flow:       Flow Laptop (HOME LAPTOP, self-hosted runner, the real signed-in Google Chrome that Flow Manual Login set up, window hidden
-#               off-screen, same setup as "Flow Batch Images"). Runs only in mode "laptop". Finished images that an earlier failed / cancelled run left
-#               on the laptop (never uploaded) are RESCUED into flow-batch/long_images and sent to Drive at once (recover_images.js).
-#               Pass 1 up to 525 min; pass 2 restarts Chrome and makes only what is still missing (up to 170 min more). (2026-12-15: was 330 + 120;
-#               batches of 5 with 45-90 s between images and 2-6 min pauses are slower than the old laptop pace, and a self-hosted job may run long.)
-#               After the run the images
-#               go to Google Drive, the copy is CHECKED with rclone, and only then are they deleted from the laptop. Without a verified Drive copy
-#               they stay on the laptop and are also uploaded as the "long-images" artifact. Needs the repository secret RCLONE_CONF.
-#               The laptop must be on, signed in to Windows, with the runner running; otherwise this job waits in the queue.
-#   Both Flow jobs: model Nano Banana Lite (it matches the Flow name "Nano Banana 2 Lite"), aspect landscape. These settings are fixed here
-#               and are NOT read from repository variables any more. ZAPI Random delay and idle cursor drift are as before.
-#   make:       GitHub-hosted. Takes the images from Google Drive (both modes) or the artifact (Drive copy not confirmed) and only joins
+#   flow:       Flow Laptop (HOME LAPTOP, self-hosted runner). NOT USED: the image mode is always cloud.
+#   Flow settings: model Nano Banana Lite (it matches the Flow name "Nano Banana 2 Lite"), aspect landscape. These settings are fixed here
+#               and are NOT read from repository variables any more.
+#   make:       GitHub-hosted. Takes the images from Google Drive or the artifact (Drive copy not confirmed) and only joins
 #               images + voice into output/video.mp4. No image generation, no voice, no music, no transitions, no pan/zoom, no captions.
 #               Keeps a release + artifact copy, and a copy on Google Drive (<DRIVE_FOLDER or FlowBatch>/long-videos, pipeline/drive_host.py,
 #               videos older than 90 days are removed). output/metadata.json has title + description.
@@ -74,9 +65,7 @@ name: Long Landscape Video
 #                 en: secrets YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN | hi: secrets YT_HI_CLIENT_ID, YT_HI_CLIENT_SECRET, YT_HI_REFRESH_TOKEN
 #                 (scope youtube.upload). Variables: YT_UPLOAD=off (no upload), YT_PRIVACY / YT_HI_PRIVACY (private default | unlisted | public),
 #                 YT_CATEGORY (22), YT_LANGUAGE (en videos; a Hindi video always uploads as hi), YT_MADE_FOR_KIDS (false), YT_TAGS / YT_HI_TAGS (comma separated).
-# Variables still read: DRIVE_FOLDER (default FlowBatch), FLOW_WINDOW (hidden = default, visible = watch it; laptop only), LONG_LANGUAGE and the
-#               voice / YouTube variables above. The old FLOW_LONG_ASPECT / FLOW_LONG_MODEL / FLOW_LONG_CHUNK / FLOW_LONG_PAUSE_MIN / FLOW_LONG_PAUSE_MAX
-#               variables are no longer read.
+# Variables still read: DRIVE_FOLDER (default FlowBatch), LONG_LANGUAGE, LONG_CONTINUE, LONG_CONTINUE_MAX and the voice / YouTube variables above.
 
 on:
   push:
@@ -86,13 +75,21 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package JSON (title, description, scenes with narration + image_prompt, optional image_mode cloud|laptop). Leave empty to use jobs/long_package.json"
+        description: "Package JSON (title, description, scenes with narration + image_prompt). Leave empty to use jobs/long_package.json"
         required: false
         default: ""
       language:
         description: "Language: en or hi (empty = the package field language, else the variable LONG_LANGUAGE, else en)"
         required: false
         default: ""
+      resume_run_id:
+        description: "Set by the automatic continuation: run id to take the package from. Leave empty."
+        required: false
+        default: ""
+      resume_count:
+        description: "Set by the automatic continuation: number of continuations so far. Leave as 0."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -105,6 +102,9 @@ jobs:
   prepare:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
     outputs:
       vid: ${{ steps.pkg.outputs.vid }}
       drive_sub: ${{ steps.pkg.outputs.drive_sub }}
@@ -119,14 +119,20 @@ jobs:
           PACKAGE_INPUT: ${{ inputs.package }}
           LANG_INPUT: ${{ inputs.language }}
           LANG_VAR: ${{ vars.LONG_LANGUAGE }}
+          RESUME_RUN_ID: ${{ inputs.resume_run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ] || [ -z "$PACKAGE_INPUT" ]; then
+          if [ -n "$RESUME_RUN_ID" ]; then
+            gh run download "$RESUME_RUN_ID" --repo "$GITHUB_REPOSITORY" --name long-prep --dir /tmp/resume
+            cp "$(find /tmp/resume -name package.json | head -1)" /tmp/package.json
+            echo "Continuing run $RESUME_RUN_ID with its package"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] || [ -z "$PACKAGE_INPUT" ]; then
             [ -f jobs/long_package.json ] && cp jobs/long_package.json /tmp/package.json
           else
             printf '%s' "$PACKAGE_INPUT" > /tmp/package.json
           fi
           if [ ! -s /tmp/package.json ]; then echo "::error::No package (push jobs/long_package.json or paste it)"; exit 1; fi
-          # Package id: the hash of the package WITHOUT its image_mode key, so switching cloud <-> laptop keeps the same id (same voice cache,
+          # Package id: the hash of the package WITHOUT its image_mode key, so it keeps the same id (same voice cache,
           # same Google Drive image folder). A package without the key keeps the plain file hash.
           VID=$(python3 - <<'PY'
           import hashlib, json
@@ -161,32 +167,12 @@ jobs:
           echo "lang=$LANGV" >> "$GITHUB_OUTPUT"
           echo "Language: $LANGV"
 
-      # The package key image_mode picks where Flow makes the images: cloud (the DEFAULT) or laptop. Nothing else can change it.
-      - name: Image mode (package key image_mode, cloud by default)
+      # Every long video run makes its images on Flow Cloud. The package key image_mode cannot change that.
+      - name: Image mode (always Flow Cloud)
         id: mode
         run: |
-          python3 - <<'PY'
-          import json, os
-          raw = ''
-          try:
-              d = json.load(open('/tmp/package.json', encoding='utf-8'))
-              if isinstance(d, dict):
-                  raw = str(d.get('image_mode') or '')
-          except Exception:
-              pass
-          key = raw.strip().lower().replace('-', '_').replace(' ', '_')
-          laptop = {'laptop', 'flow_laptop', 'flow', 'home', 'home_laptop'}
-          cloud = {'', 'cloud', 'flow_cloud', 'vm', 'github', 'github_vm'}
-          if key in laptop:
-              mode = 'laptop'
-          else:
-              mode = 'cloud'
-              if key not in cloud:
-                  print('::warning::image_mode "' + raw + '" is not understood, using the default: cloud')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-              f.write('mode=' + mode + '\n')
-          print('Image mode: ' + mode + (' (package key image_mode: "' + raw + '")' if raw else ' (default, the package has no image_mode)'))
-          PY
+          echo "mode=cloud" >> "$GITHUB_OUTPUT"
+          echo "Image mode: cloud (the package key image_mode is ignored)"
 
       - uses: actions/setup-python@v5
         with:
@@ -248,6 +234,9 @@ jobs:
           path: flow-batch/long/voice_chunks
           key: long-voice-${{ steps.pkg.outputs.vid }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Keep the package with the prep files (a continuation run reads it from there)
+        run: cp /tmp/package.json flow-batch/long/package.json
+
       - name: Upload voice, timing and prompts
         uses: actions/upload-artifact@v4
         with:
@@ -256,14 +245,15 @@ jobs:
             flow-batch/long/long_flow.json
             flow-batch/long/long_meta.json
             flow-batch/long/long_voice.wav
+            flow-batch/long/package.json
           retention-days: 3
 
   # ---------------------------------------------------------------------------------------------------------------------------------
-  # FLOW CLOUD: Google Flow in CAMOUFOX (stealth Firefox) on a GITHUB VM (ubuntu, xvfb). Runs only when the package says image_mode "cloud"
-  # (default). Same engine as the laptop (run_long_laptop.js through run_long_cloud.js, direct engine). FLOW_BROWSER=camoufox makes
+  # FLOW CLOUD: Google Flow in CAMOUFOX (stealth Firefox) on a GITHUB VM (ubuntu, xvfb). Every long video run uses this job.
+  # Same engine as the laptop (run_long_laptop.js through run_long_cloud.js, direct engine). FLOW_BROWSER=camoufox makes
   # run_long_cloud.js swap use_profile_session.js for camoufox_session.js: each batch child starts its OWN Camoufox (no shared CDP browser,
   # so ensure_browser.js is NOT run here). Login: the 'Flow Cloud Login Refresh' workflow (cache flow-cloud-session-*, cookies.json is
-  # injected into Camoufox and saved back). Images: Google Drive <DRIVE_FOLDER or FlowBatch>/long-<package id>, same folder as the laptop job.
+  # injected into Camoufox and saved back). Images: Google Drive <DRIVE_FOLDER or FlowBatch>/long-<package id>.
   # To go back to Chromium: set FLOW_BROWSER: chromium and put "node ensure_browser.js &&" back before node run_long_cloud.js.
   # ---------------------------------------------------------------------------------------------------------------------------------
   flow_cloud:
@@ -273,9 +263,13 @@ jobs:
     timeout-minutes: 360
     outputs:
       drive_ok: ${{ steps.drive.outputs.verified }}
+      resume: ${{ steps.limit.outputs.resume }}
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/flow-batch/pw-browsers
     steps:
+      - name: Note when this job started (for the 6-hour limit)
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -323,7 +317,7 @@ jobs:
       - name: Check that a saved Flow Cloud login session exists
         run: |
           if [ ! -s flow-batch/session/cookies.json ]; then
-            echo "::error::No saved Flow Cloud login session. Run the 'Flow Cloud Login Refresh' workflow once, then re-run this workflow. (To use the home laptop instead, put \"image_mode\": \"laptop\" in the package.)"
+            echo "::error::No saved Flow Cloud login session. Run the 'Flow Cloud Login Refresh' workflow once, then re-run this workflow."
             exit 1
           fi
           echo "Saved Flow Cloud session found"
@@ -341,13 +335,16 @@ jobs:
         id: sub
         run: echo "name=${{ needs.prepare.outputs.drive_sub }}" >> "$GITHUB_OUTPUT"
 
-      - name: Get the images of earlier runs of this package back from Google Drive (made by Flow Cloud or Flow Laptop)
+      - name: Get the images of earlier runs of this package back from Google Drive
         working-directory: flow-batch
         env:
           RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
           DRIVE_FOLDER: ${{ vars.DRIVE_FOLDER }}
-        # The same package gets its Drive images back whichever mode made them, so only the missing ones are made.
+        # The same package gets its Drive images back, so only the missing ones are made.
         run: node drive_restore.js "${{ steps.sub.outputs.name }}" long_images "${{ needs.prepare.outputs.vid }}"
+
+      - name: Count the images this run starts with
+        run: echo "IMAGES_BEFORE=$(find flow-batch/long_images -type f -name 'scene_*' -size +10000c 2>/dev/null | wc -l)" >> "$GITHUB_ENV"
 
       - name: Route the browser through my phone (Tailscale exit node)
         env:
@@ -384,11 +381,22 @@ jobs:
         # Camoufox is started by each batch itself (camoufox_session.js); it needs the xvfb display, so the run stays inside xvfb-run.
         run: xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c "mkdir -p \"$HOME\" && node run_long_cloud.js"
 
+      - name: Time left for pass 2
+        id: p2
+        if: always() && steps.pass1.outcome == 'failure'
+        # The job is killed at 360 min. Pass 2 is over by minute 335, so the Drive upload and the hand-over still run.
+        run: |
+          LEFT=$(( 325 - ($(date +%s) - JOB_START) / 60 ))
+          if [ "$LEFT" -gt 115 ]; then LEFT=115; fi
+          echo "budget=$LEFT" >> "$GITHUB_OUTPUT"
+          echo "timeout=$((LEFT + 10))" >> "$GITHUB_OUTPUT"
+          echo "Pass 2 budget: $LEFT min"
+
       - name: Flow Cloud images, pass 2 (fresh browser, only what is still missing)
         id: pass2
-        if: always() && steps.pass1.outcome == 'failure'
+        if: always() && steps.pass1.outcome == 'failure' && steps.p2.outputs.budget >= 15
         continue-on-error: true
-        timeout-minutes: 125
+        timeout-minutes: ${{ fromJSON(steps.p2.outputs.timeout || '125') }}
         working-directory: flow-batch
         env:
           FLOW_BROWSER: camoufox
@@ -398,7 +406,7 @@ jobs:
           FLOW_ASPECT: landscape
           FLOW_MODEL: Nano Banana Lite
           FLOW_URL: https://flow.google.com/
-          LONG_BUDGET_MIN: "115"
+          LONG_BUDGET_MIN: ${{ steps.p2.outputs.budget }}
           FLOW_BLOCK_WAITS: "4-8"
           LONG_FRESH_CAP: "10"
           LONG_BLOCK_SESSIONS: "10"
@@ -457,8 +465,49 @@ jobs:
         working-directory: flow-batch
         run: node run_long.js --check
 
+      - name: Did the 6-hour limit cut this run short?
+        id: limit
+        if: ${{ !cancelled() }}
+        working-directory: flow-batch
+        env:
+          DRIVE_OK: ${{ steps.drive.outputs.verified }}
+        run: |
+          if GITHUB_STEP_SUMMARY= node run_long.js --check > /dev/null; then exit 0; fi
+          MIN=$(( ($(date +%s) - JOB_START) / 60 ))
+          HAVE=$(find long_images -type f -name 'scene_*' -size +10000c 2>/dev/null | wc -l)
+          echo "Job time: $MIN min. Images: $IMAGES_BEFORE at the start, $HAVE now."
+          if [ "$MIN" -lt 300 ]; then echo "Stopped before the time limit: no continuation."; exit 0; fi
+          if [ -f long_debug/rotation_stop.flag ] || node -e "process.exit(require('./block_state').stopped() ? 0 : 1)"; then echo "Stopped by Flow blocks: Long Landscape Auto Resume handles that."; exit 0; fi
+          if [ "$HAVE" -le "$IMAGES_BEFORE" ]; then echo "::warning::No new image in this run: no continuation."; exit 0; fi
+          if [ "$DRIVE_OK" != "true" ]; then echo "::warning::The Drive copy was not confirmed: no continuation."; exit 0; fi
+          echo "resume=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::6-hour limit reached with images missing: a continuation run will be started."
+
+  # 6-hour limit reached with images still missing: start this workflow again with the same package (see the header).
+  continue:
+    needs: [prepare, flow_cloud]
+    if: ${{ !cancelled() && needs.flow_cloud.outputs.resume == 'true' && vars.LONG_CONTINUE != 'off' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start the continuation run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANGV: ${{ needs.prepare.outputs.lang }}
+          COUNT: ${{ inputs.resume_count || '0' }}
+          MAX: ${{ vars.LONG_CONTINUE_MAX || '8' }}
+        run: |
+          if [ "$COUNT" -ge "$MAX" ]; then echo "::error::All $MAX continuation runs are used. Run the workflow again by hand."; exit 1; fi
+          NEWER="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/long_landscape.yml/runs?per_page=10" --jq "[.workflow_runs[] | select(.id > $GITHUB_RUN_ID and .status != \"completed\")] | length")"
+          if [ "$NEWER" != "0" ]; then echo "::warning::A newer long video run is waiting: no continuation, so that run is not replaced."; exit 0; fi
+          gh workflow run long_landscape.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f resume_run_id="$GITHUB_RUN_ID" -f resume_count="$((COUNT + 1))" -f language="$LANGV"
+          echo "Continuation $((COUNT + 1)) of $MAX started."
+
   # ---------------------------------------------------------------------------------------------------------------------------------
-  # FLOW LAPTOP: ALL images are made on the HOME LAPTOP (real signed-in Chrome, hidden). Runs only when the package says image_mode "laptop".
+  # FLOW LAPTOP: NOT USED (the image mode is always cloud). Kept so it can be switched back on in the "Image mode" step of prepare.
   # Images -> Google Drive (checked) -> deleted from the laptop. The job id stays "flow" (Long Landscape Auto Resume watches that name).
   # 2026-12-15: the images are made exactly like on Flow Cloud: run_long_cloud.js (batches of 5, 45-90 s between images, 2-6 min pauses with
   # browsing) and the DIRECT image engine (no ZAPI extension: Chrome starts with --disable-extensions because of FLOW_NO_EXT=1, and every
@@ -529,7 +578,7 @@ jobs:
       - name: Check that a saved login session exists
         run: |
           if [ ! -s flow-batch/session/cookies.json ]; then
-            echo "::error::No saved Flow Laptop login session on this laptop. Run the 'Flow Manual Login' workflow once, then re-run this workflow. (To use Flow Cloud instead, remove image_mode from the package or set it to \"cloud\".)"
+            echo "::error::No saved Flow Laptop login session on this laptop. Run the 'Flow Manual Login' workflow once, then re-run this workflow."
             exit 1
           fi
           echo "Saved Flow Laptop session found"

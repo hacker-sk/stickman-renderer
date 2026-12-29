@@ -67,7 +67,7 @@ catch(e){if(/^unknown (?:pose|face|time|camera move|bg|who|animal|thing|fx) "(?!
 return ''}finally{x.reset()}};
 {const A=globalThis.A,[known,poses,faces,times,moves]=%s,
 must=(what,v,ok)=>{if(v!=null&&!ok.includes(v))throw new Error('unknown '+what+' "'+v+'". Use one of: '+ok.join(' '))},
-keys=(call,o)=>{if(!__depth)for(const k in o)if(!known.includes(k))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
+keys=(call,o)=>{if(!__depth)for(const k in o)if(!known.includes(k)&&!(call==='A.fx'&&k==='background'))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
 for(const [name,at,check] of [['who',4,o=>{must('pose',o.pose,poses);must('pose',o.pose2,poses);must('face',o.face,faces)}],['animal',4],['thing',4],['bg',1,o=>must('time',o.time,times)],['fx',1]]){
 const plain=A&&A[name];if(plain)A[name]=(...a)=>{if(window.__strict){const o=a[at]||{};keys('A.'+name,o);if(check)check(o)}return plain(...a)}}
 const cam=A&&A.cam;if(cam)A.cam=(...a)=>{if(window.__strict)must('camera move',a[0],moves);return cam(...a)}}

@@ -6,8 +6,18 @@ No model is called.
 """
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import traceback
+
+# The workflow's "Save the report" step rebases onto main and pushes there, whatever branch it runs on. On any other
+# branch: put the committed report back before anything else can fail, and write the new one outside the repository,
+# so that step has nothing to commit. The report is still in the run's log.
+OFF_MAIN = os.environ.get('GITHUB_REF', 'refs/heads/main') != 'refs/heads/main'
+if OFF_MAIN:
+    subprocess.run(['git', 'checkout', '-q', 'HEAD', '--', 'state/library_check.txt'],
+                   cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), check=False)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import code_reel_studio  # noqa: E402,F401  (the same imports as a real run)
@@ -17,7 +27,7 @@ import code_reel_run as base  # noqa: E402
 
 TIMES = ('dawn', 'day', 'dusk', 'night', 'monsoon', 'sepia')
 MOVES = ('push', 'pull', 'left', 'right', 'up', 'tilt', 'shake')
-REPORT = os.path.join(lib.ROOT, 'state', 'library_check.txt')
+REPORT = os.path.join(tempfile.gettempdir() if OFF_MAIN else os.path.join(lib.ROOT, 'state'), 'library_check.txt')
 OUT, FAILS = [], []
 
 

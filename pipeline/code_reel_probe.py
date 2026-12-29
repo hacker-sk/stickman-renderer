@@ -23,6 +23,7 @@ import code_reel_debug  # noqa: E402
 import code_reel_fixes  # noqa: E402
 import code_reel_guard  # noqa: E402
 import code_reel_nvidia  # noqa: E402
+import code_reel_order  # noqa: E402
 import code_reel_parallel  # noqa: E402
 import code_reel_quality  # noqa: E402
 import code_reel_review  # noqa: E402
@@ -89,7 +90,7 @@ def variety():
 def main():
     code_reel_debug.start()
     keys = code_reel_nvidia.keys()
-    chosen = code_reel_nvidia.candidates()
+    chosen = code_reel_order.nvidia_models(code_reel_nvidia.candidates())
     text = sorted({(url, key, model) for name, url, key, model in ag.providers() if not name.startswith(('groq', 'nvidia'))})
     picture = [{'type': 'text', 'text': 'What colour is this picture? One word.'},
                {'type': 'image_url', 'image_url': {'url': check_models.red_png()}}]
@@ -132,7 +133,7 @@ def main():
     # if every model failed, the check itself may be at fault: then skip nothing
     if failed < sum(1 for j in jobs if j[3] == 'text'):
         ag.DEAD.update(dead)
-    code_reel_nvidia.WORKING[:] = [m for m in chosen if m in working]
+    code_reel_nvidia.WORKING[:] = code_reel_order.second_look(ag, chosen, working, check) if keys else []
     if keys:
         base.REVIEWERS = tuple(m for m in base.REVIEWERS if m in seeing)
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
@@ -141,6 +142,7 @@ def main():
             fh.write('### Model check\n\n' + '\n\n'.join(lines) + '\n')
     variety()
     code_library.attach(code_reel)
+    code_reel_order.first(base, ag, code_reel)
     code_reel_nvidia.install(base, ag)
     code_reel_chain.install(base, ag, code_reel)
     code_reel_quality.install(base, ag, code_reel)
@@ -149,6 +151,7 @@ def main():
     code_reel_fixes.install(code_reel)
     full_screen()
     code_reel_parallel.install(base, ag, code_reel)
+    code_reel_order.install(base, ag)
     code_reel_debug.hook(base, ag)
     base.main()
 

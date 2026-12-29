@@ -6,6 +6,8 @@ import time
 
 import requests
 
+import code_reel_order as order
+
 # maths helpers live on H, not on T
 WRONG_HELPER = re.compile(r'(?<![\w.$])T\.(lerp|clamp|R)\s*\(')
 USES_T = re.compile(r'(?<![\w.$])T\.(seg|ease|back|at|cam|guy|draw|arrow|burst|particles|waves|hills|mesh|label|wipe)\s*\(')
@@ -60,13 +62,15 @@ def install(base, ag):
         try:
             r, text = send(url, key, body)
         except requests.RequestException as ex:
-            if 'out of time' not in str(ex) and 'groq.com' not in url:
+            if 'out of time' not in str(ex) and 'groq.com' not in url and (picture or not order.silent(ag, url, key, model)):
                 bad.add((key, model, picture))
                 orm = sys.modules.get('code_reel_openrouter')
                 if orm and 'openrouter.ai' in url and not picture:
                     orm.GONE.add(model)
             raise
         code = r.status_code
+        if code < 400:
+            order.answered(model)
         if nvidia and code >= 400:
             if code == 429 and ag.DAILY.search(r.text):
                 ag.bench(key)
@@ -75,7 +79,7 @@ def install(base, ag):
                     wait = float(r.headers.get('retry-after') or 60)
                 except ValueError:
                     wait = 60.0
-                ag.bench(key, None, max(wait, 5) + 2)
+                ag.COOL[pair] = max(ag.COOL.get(pair, 0), time.time() + max(wait, 5) + 2)   # this model alone
             elif code in (401, 402):
                 ag.bench(key)
             elif code >= 500:

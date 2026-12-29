@@ -10,6 +10,10 @@ import re
 import sys
 import time
 
+import requests
+
+import code_reel_order as order
+
 MAIN = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
 NVIDIA = 'https://integrate.api.nvidia.com/v1/chat/completions'
 GROQ = 'https://api.groq.com/openai/v1/chat/completions'
@@ -57,7 +61,7 @@ def drop(ag, models, key=None, model=None):
 
 def make_ask(base, ag, orm):
     def ask(what, prompt, parse, size, think=True, models=None, images=(), tries=6):
-        everyone = writers(ag, orm)
+        everyone = order.arrange(writers(ag, orm))
         if images:   # picture review: only models that can see
             everyone = [p for p in everyone if p[2] == MAIN and p[0] == NVIDIA and MAIN in base.REVIEWERS]
             if os.environ.get('OPENROUTER_API_KEY'):
@@ -67,7 +71,7 @@ def make_ask(base, ag, orm):
         elif what.startswith(('scenes', 'repair', 'all scenes')):
             prompt += SCENE_RULES
         note, errors, answered, rejected, waited = '', [], 0, {}, 0.0
-        sizes = {}
+        sizes, held = {}, 0.0
         while answered < tries:
             if USED[0] >= BUDGET:
                 raise SystemExit('request budget used up (%d) at %s' % (BUDGET, what))
@@ -84,6 +88,19 @@ def make_ask(base, ag, orm):
             if not alive:
                 break
             ready = [p for p in alive if ag.COOL.get((p[1], p[2]), 0) <= time.time()]
+            # the steps everything else is built on wait for NVIDIA's big models instead of moving down
+            first = [p for p in alive if order.big(p[0], p[2])] if what in order.WAIT_STEPS else []
+            if first and held < order.WAIT:
+                if not any(p in ready for p in first):
+                    wait = max(1.0, min(ag.COOL[(p[1], p[2])] for p in first) - time.time() + 1)
+                    if held + wait > order.WAIT:
+                        held = order.WAIT
+                        continue
+                    print('[chain] waiting %d seconds for NVIDIA' % wait, flush=True)
+                    time.sleep(wait)
+                    held += wait
+                    continue
+                ready = [p for p in ready if p in first]
             if not ready:
                 wait = min(ag.COOL[(p[1], p[2])] for p in alive) - time.time() + 1
                 if waited + wait > 240:
@@ -121,7 +138,7 @@ def make_ask(base, ag, orm):
                         LIMITS[pair] = LIMITS.get(pair, 0) + 1
                         if ag.DAILY.search(r.text):
                             drop(ag, everyone, key=key, model=None if host == 'openrouter' else model)
-                        elif LIMITS[pair] >= LIMIT_TRIES[host]:
+                        elif LIMITS[pair] >= LIMIT_TRIES[host] and not order.big(url, model):
                             ag.DEAD.add(pair)
                         else:
                             try:
@@ -158,6 +175,12 @@ def make_ask(base, ag, orm):
             except Exception as ex:  # noqa            # silent or broken: do not wait for it again
                 errors.append('%s: %s' % (model, str(ex)[:200]))
                 print('[chain] no reply:', errors[-1], flush=True)
+                if order.big(url, model):
+                    # no reply: already rested by code_reel_guard. 'skipped' while not resting: it is written off
+                    if not isinstance(ex, requests.RequestException) or (
+                            str(ex).startswith('skipped') and ag.COOL.get(pair, 0) <= time.time()):
+                        rejected[pair] = rejected.get(pair, 0) + 1
+                    continue
                 if host == 'groq':
                     rejected[pair] = rejected.get(pair, 0) + 1
                     ag.COOL[pair] = time.time() + 20

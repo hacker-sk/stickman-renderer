@@ -59,6 +59,9 @@ Module.prototype._compile = function (content, filename) {
 // the Camoufox host runs every batch inside itself, so the fix is loaded there
 if (ENTRY === "camoufox_host.js" && !process.argv[2]) require("./direct_wait_fix");
 
+// phone drops mid-run: reconnect, wait, then stop the run (phone_link.js)
+try { require("./phone_link"); } catch (e) { console.log("::warning::phone_link.js not loaded (" + String(e && e.message).slice(0, 120) + ")"); }
+
 // without rotation one account makes every picture: say which
 const oneAccount = () => { try { console.log("FLOW ACCOUNT: no rotation, account " + require("./accounts").active() + " alone makes every picture of this pass"); } catch (e) {} };
 if (ENTRY === "run_long_cloud.js" && (process.env.FLOW_ROTATE === "off" || process.env.FLOW_BROWSER !== "camoufox")) oneAccount();

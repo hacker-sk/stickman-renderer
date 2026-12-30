@@ -1,0 +1,98 @@
+name: Stock Video
+
+# Package (jobs/stock.json) -> voice -> footage from free libraries -> captions + music -> video in Releases.
+# Start: push jobs/stock.json, or Actions > Stock Video > Run workflow and paste a package. Nothing is posted anywhere.
+# Optional secrets (a missing one only skips that library): PEXELS_API_KEY, PIXABAY_API_KEY, COVERR_API_KEY,
+# UNSPLASH_ACCESS_KEY, KLIPY_API_KEY (memes), FREESOUND_API_KEY (sound effects).
+
+on:
+  push:
+    paths:
+      - "jobs/stock.json"
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package JSON (empty = jobs/stock.json)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-video
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/ffmpeg-static
+          key: ffmpeg-static-v1
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-debs
+          key: make-apt-debs-v1
+
+      - name: Install ffmpeg and fonts
+        run: |
+          bash pipeline/setup_ffmpeg.sh
+          bash pipeline/setup_fonts.sh
+
+      - name: Install Python packages
+        run: |
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt -r requirements.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/torch
+          key: whisperx-large-v3-turbo-hi-v2
+
+      - name: Make the video
+        env:
+          PACKAGE_INPUT: ${{ inputs.package }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: |
+          if [ -n "$PACKAGE_INPUT" ]; then printf '%s' "$PACKAGE_INPUT" > /tmp/stock.json; else cp jobs/stock.json /tmp/stock.json; fi
+          python pipeline/stock_video.py /tmp/stock.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stock-video
+          path: output
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep a copy as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "stock-video-${{ github.run_number }}" output/video.mp4 output/report.json output/credits.txt \
+            --title "Stock video ${{ github.run_number }}" --notes "Made by run ${{ github.run_id }}" --latest=false

@@ -1,38 +1,34 @@
 # Stock Video package (jobs/stock.json)
 
 Write a new package here and push it: that starts the Stock Video workflow. The result of the last run is in
-jobs/stock_report.md (which libraries work, what each scene used, warnings).
+jobs/stock_report.md (what each scene used, footage scores, warnings).
+
+## House style (fixed by Shrikant)
+- NEVER background music. Only sound effects, and only where they add something.
+- No glitch effect. No effect or transition without a reason; the default is a hard cut and a slow zoom.
+- Footage must be the most relevant option. If nothing fits, the scene shows big words instead.
+- A layer only when it adds a joke, a clue or emphasis. Most scenes have none. One picture layer per scene at most.
+- Captions are off unless `captions: true`.
+
+Style of his example videos: a hook, then clips and memes as visual answers to each line, punch-in zoom on a face,
+question marks popping around a confused face, a headline card over a clip, big word-by-word text on a dark background.
 
 ## Top level
-`title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation), `mood`
-(for the BGM library), `music` (optional search text for an online track instead), `bgm`, `captions` (true/false),
-`voice_style`, `audience`, `selftest` (true only when checking the system), `scenes`.
+`title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation),
+`captions`, `voice_style`, `audience`, `selftest`, `scenes`.
 
 ## Scene
 - `narration`: the spoken line.
-- `search`: list of English queries, best first. `visual`: what the picture must show.
-- `type`: auto, video, image, meme (footage is a GIF), art (museum works), archive (old films, photos), space (NASA), color.
-- `source`: force one library (pexels, pixabay, mixkit, nasa, met, archive_video, wikimedia, videezy ...).
-- `shots`: number of cuts in the scene (1-6).
-- `on`: a word of the narration; the move and `fx` happen at that word.
+- `search`: English queries, best first (up to 3). `visual`: exactly what the picture must show.
+- `type`: auto, video, image, meme (GIF), art, archive, space, color, words (kinetic text; optional `words`: phrases
+  whose first word is in the narration).
+- `source`, `shots` (1-6), `on` (trigger word), `focus_on`.
 - `move`: static, slow_in, slow_out, dolly, pan_left, pan_right, pulse, punch_in, snap_zoom, crash_zoom, focus, shake.
-- `focus_on`: what to frame and zoom on ("the man's eyes", "the knife").
-- `look`: replaces the genre look. `fx`: added at the `on` word. Names: bw, sepia, warm, cold, red, vivid, dark,
-  vignette, grain, old_film, vhs, glitch, letterbox, mirror, slowmo, freeze, flash, bw_hit, red_hit, invert, blur_hit.
-- `transition`: cut, flash, fade, whip, blur, glitch, zoom.
-- `sfx`: list of names or {name, on, volume}. Built in: pop, ding, boom, whoosh, riser, glitch, scratch, heartbeat.
-  Any other name is searched ("vine boom", "crow", "record scratch").
-- `layers`: list, each with `kind`, optional `on` (word), `dur` (seconds), `pos` (center, top, bottom, tl, tr, bl, br, full),
-  `size` (share of width), `anim` (pop, slide, shake, float).
-  - meme: `search` (GIF libraries, falls back to an icon). reddit: `subreddit`. memegen: `template`, `lines`.
-  - emoji: `emoji`. icon: `search`. image: `search`. any: `url`.
-  - greenscreen: `search` (keyed out). overlay: `search` (fire, smoke, light leak, snow on black, screen-blended).
-  - text: `text`. arrow, circle: point at the focused subject.
-
-## Directing
-- One idea per layer; do not cover the subject or the captions. Use a layer only when it adds a joke, a clue or emphasis.
-- history: archive and art, slow moves, maps and portraits, circle or arrow on the key detail.
-- science, education, what_if: show the thing, text for the number or term, focus on the detail, riser before the reveal.
-- comedy, roast: short shots, set up then hit: punch_in + meme/emoji on the punch word, scratch + freeze + bw_hit.
-- thriller, crime: few layers, dolly in, focus_on clues, heartbeat and riser, red_hit or glitch on the twist.
-- compilation: one strong clip per item, whip transitions, a numbered text layer.
+- `look` / `fx`: bw, sepia, warm, cold, red, vivid, dark, vignette, grain, old_film, vhs, letterbox, mirror, slowmo,
+  freeze, flash, bw_hit, red_hit, invert, blur_hit.
+- `transition`: cut, flash, fade, whip, blur, zoom.
+- `sfx`: names or {name, on, volume}. Built in: pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched.
+- `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
+  - card: `title`, optional `label`, optional `search` (picture).
+  - text: `text`, or `symbol` ("?") to pop it around the subject.
+  - meme, reddit, memegen, emoji, icon, image, greenscreen, overlay, arrow, circle.

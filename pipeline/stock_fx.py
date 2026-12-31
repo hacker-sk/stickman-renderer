@@ -136,7 +136,9 @@ def composite(base, layers, out, frames):
     for i, l in enumerate(layers, 1):
         _, _, _, fmt = probe(l['path'])
         if is_still(fmt):
-            args += ['-loop', 1, '-framerate', FPS, '-i', l['path']]
+            png = str(l['path']) + '.still.png'  # only a real image file can be looped
+            ff('-i', l['path'], '-frames:v', 1, png)
+            args += ['-loop', 1, '-framerate', FPS, '-i', png]
         elif 'gif' in fmt:
             args += ['-ignore_loop', 0, '-i', l['path']]
         else:

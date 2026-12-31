@@ -20,6 +20,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import music_picker  # noqa: E402
+import render_hindi  # noqa: E402
 from pipeline import align_forced, gemini, voice_patch  # noqa: E402
 
 W, H, FPS = 1080, 1920, 30
@@ -336,21 +337,28 @@ def render_shot(path, kind, frames, out):
 
 
 def tts(text, style, out):
-    body = {'contents': [{'parts': [{'text': 'Say this in a ' + style + ' voice: ' + text}]}],
-            'generationConfig': {'responseModalities': ['AUDIO'], 'speechConfig': {
-                'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': voice_patch.VOICE_NAME}}}}}
-    j = gemini_call(voice_patch.voice_payload()['gemini_models'], body)
-    part = next(p['inlineData'] for p in j['candidates'][0]['content']['parts'] if 'inlineData' in p)
-    data = base64.b64decode(part['data'])
-    if data[:4] == b'RIFF':
-        out.write_bytes(data)
-        return
-    rate = re.search(r'rate=(\d+)', part.get('mimeType', ''))
-    with wave.open(str(out), 'wb') as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(int(rate.group(1)) if rate else 24000)
-        wf.writeframes(data)
+    """Uses render_hindi's Gemini call: the 3.x voice models take the style in its own field, so it is not read aloud."""
+    nwords = len(text.split())
+    last = ''
+    for model in voice_patch.voice_payload()['gemini_models']:
+        for _ in range(2):
+            try:
+                pcm = render_hindi.gemini_tts_audio(text, voice_patch.VOICE_NAME, model, style)
+                secs = len(pcm) / 48000.0
+                if not nwords * 0.18 <= secs <= nwords * 0.8 + 5:
+                    raise RuntimeError('voice is %.1f s for %d words' % (secs, nwords))
+                with wave.open(str(out), 'wb') as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(24000)
+                    wf.writeframes(pcm)
+                log('voice made with', model, round(secs, 1), 's')
+                return
+            except Exception as e:  # noqa
+                last = str(e)
+                log('voice try failed (' + model + '):', last[:160])
+                time.sleep(6)
+    raise RuntimeError('No voice: ' + last)
 
 
 def word_times(words, dur, voice, lang):

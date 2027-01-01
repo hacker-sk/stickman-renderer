@@ -19,6 +19,25 @@ MAX_SOUND = 3.0       # seconds
 GW, GH = 160, 160
 FOCUS = {}            # clip or scene file -> where the subject is (x, y), from the footage check
 BOUNDS = []           # second at which each scene ends
+SMALL_QUOTA = ('humor_api', 'coverr', 'unsplash', 'giphy')  # dropped for the run once their limit is reached
+
+
+# ------------------------------------------------------------------ spent quotas
+_run_lib = sv.run_lib
+
+
+def run_lib(item, q):
+    """A spent quota is not always "429": Humor API answers 402 and Unsplash can answer 403."""
+    found = _run_lib(item, q)
+    name = item[0].__name__
+    spent = tuple(name + ': ' + code + ' ' for code in ('402', '403', '429'))
+    if name in SMALL_QUOTA and name not in stock_director.DEAD and any(e.startswith(spent) for e in sv.ERRORS):
+        stock_director.DEAD.add(name)
+        sv.log(name, 'limit reached, not used again in this run')
+    return found
+
+
+sv.run_lib = run_lib
 
 
 # ------------------------------------------------------------------ sound

@@ -22,7 +22,8 @@ sv = polish.sv
 fx, lib, web = sv.fx, sv.lib, sv.web
 RATE = polish.RATE
 MIN_SCORE = 6
-BED_UNDER_DB = -18    # a background sound against the usual level of the voice
+BED_UNDER_DB = -18    # a mood sound under whole scenes, against the usual level of the voice
+HIT_UNDER_DB = -12    # one tied to a phrase, so the moment is felt
 BED_SCENES = 3        # a background sound never runs longer than this many scenes
 MEME_SECONDS = 4.5
 MAX_CLIPS = 36        # clips sent in the one scoring call
@@ -34,6 +35,7 @@ BEDS = []             # requests for background sounds
 PAUSES = []           # seconds of silence after each scene
 PAUSE_AT = {}         # scene number -> second at which its silence starts
 TIMES = []            # word timings after the pauses were added
+HEARD = []            # the word timings the video was built with
 ROWS = []             # lines for the report
 
 PAGE_TEXT = """(ext) => {
@@ -362,7 +364,8 @@ def tts(text, style, out):
 
 
 def word_times(words, dur, voice, lang):
-    return list(TIMES) if TIMES else _word_times(words, dur, voice, lang)
+    HEARD[:] = TIMES or _word_times(words, dur, voice, lang)
+    return list(HEARD)
 
 
 # ------------------------------------------------------------------ mixing
@@ -378,6 +381,40 @@ def loop(a, length):
         mixed = out[len(out) - join:] * (1 - ramp) + a[:join] * ramp
         out = np.concatenate([out[:len(out) - join], mixed, a[join:]])
     return out[:length]
+
+
+def find_word(words, key):
+    """Position of the spoken word that holds the trigger word, or None."""
+    clean = lambda t: re.sub(r'[^\w\u0900-\u097f]', '', str(t or ''))
+    key = clean(key)
+    return next((i for i, (w, _, _) in enumerate(words) if key and key in clean(w)), None)
+
+
+def window(bed):
+    """(start, end) in seconds: the phrase from `on` to `until` or for `dur`, else whole scenes."""
+    first = bed['scene']
+    last = min(first + bed['span'], len(polish.BOUNDS)) - 1
+    start = polish.BOUNDS[first - 1] if first else 0.0
+    end = polish.BOUNDS[last]
+    before = sum(COUNTS[:first])
+    words = HEARD[before:before + sum(COUNTS[first:last + 1])]
+    at = 0
+    if bed.get('on'):
+        found = find_word(words, bed['on'])
+        if found is None:
+            sv.note('trigger word not found', bed['on'])
+        else:
+            at = found
+            start = max(start, words[at][1] - 0.15)
+    if bed.get('until'):
+        found = find_word(words[at:], bed['until'])
+        if found is None:
+            sv.note('trigger word not found', bed['until'])
+        else:
+            end = min(end, words[at + found][2] + 0.35)
+    elif bed.get('dur'):
+        end = min(end, start + float(bed['dur']))
+    return start, end
 
 
 def mix_sounds(voice, items, out):
@@ -405,18 +442,20 @@ def mix_sounds(voice, items, out):
         mix = polish.samples(result)
         level = polish.voice_level(polish.samples(voice))
         for b in beds:
-            first = b['scene']
-            last = min(first + b['span'], len(polish.BOUNDS)) - 1
-            start = polish.BOUNDS[first - 1] if first else 0.0
-            i, j = int(start * RATE), min(len(mix), int(polish.BOUNDS[last] * RATE))
+            begin, stop = window(b)
+            i, j = int(begin * RATE), min(len(mix), int(stop * RATE))
             clip = polish.samples(PICKED[b['id']][0], 40)
-            if j - i < RATE // 2 or len(clip) < RATE // 2:
+            heard = np.nonzero(np.abs(clip) > 0.02)[0]
+            clip = clip[heard[0]:] if len(heard) else clip[:0]  # start on the sound, not on silence
+            if j - i < RATE // 2 or len(clip) < RATE // 10:
                 continue
-            bed = loop(clip, j - i)
+            bed = loop(clip, j - i) if len(clip) >= RATE // 2 else np.pad(clip, (0, max(0, j - i - len(clip))))[:j - i]
             rms = polish.voice_level(bed)
             want = min(2.5, max(0.3, float(b.get('volume') or 0.4) / 0.4))
-            bed = bed * min(level * 10 ** (BED_UNDER_DB / 20) / max(rms, 1e-6) * want, 12.0)
-            rise, fall = min(len(bed) // 3, RATE // 2), min(len(bed) // 3, RATE * 3 // 4)
+            under = HIT_UNDER_DB if b.get('on') else BED_UNDER_DB
+            bed = bed * min(level * 10 ** (under / 20) / max(rms, 1e-6) * want, 12.0)
+            rise = min(len(bed) // 4, RATE // 20 if b.get('on') else RATE // 2)
+            fall = min(len(bed) // 3, RATE // 2)
             bed[:rise] *= np.linspace(0, 1, rise, dtype=np.float32)
             bed[len(bed) - fall:] *= np.linspace(1, 0, fall, dtype=np.float32)
             mix[i:j] += bed

@@ -5,7 +5,9 @@ jobs/stock_report.md (what each scene used, footage scores, sounds, warnings).
 
 ## House style (fixed by Shrikant)
 - NEVER one background track across the video, and never his own music library. All sound comes from the providers:
-  effects, meme sounds, and short background sounds (`ambience`) under the scenes that need a mood.
+  effects, meme sounds, and short background sounds (`ambience`).
+- A background sound is NOT needed on every line. Use one only to raise the impact of a particular line or phrase,
+  timed to that moment. Most lines have none.
 - No glitch effect. No effect or transition without a reason; the default is a hard cut and a slow zoom.
 - Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
   screen only when the words themselves are the point.
@@ -32,9 +34,9 @@ question marks popping around a confused face, a headline card over a clip, big 
 7. VFX: prefer green-screen clips (Pixabay videos among them), placed where the action happens.
 8. 3D: prefer a 3D-render video clip. Use a floating model only when the object is the point and no footage shows it.
 9. Sound: the voice is always on top. An effect needs a visible event or a joke and starts on it; usually one per
-   scene at most. A background sound follows the mood of the story (suspense, curiosity, adventure, fear, awkward
-   crickets) and changes or stops when the mood does. Leave some scenes with none. A meme sound with talking in it
-   goes in a pause (`pause_after` on the scene, `at: pause` on the sound), never over the narration.
+   scene at most. A background sound (suspense, curiosity, adventure, fear, awkward crickets) starts on the phrase
+   it lifts (`on`) and stops when that moment ends (`until` or `dur`). A meme sound with talking in it goes in a
+   pause (`pause_after` on the scene, `at: pause` on the sound), never over the narration.
 10. No automatic re-check of the rendered video (it would use up the Gemini limit). Get it right in the package:
     show Shrikant the scene plan (picture, joke or meaning, sound, timing) before pushing.
 
@@ -58,8 +60,9 @@ question marks popping around a confused face, a headline card over a clip, big 
 - `sfx`: names or objects. Object fields: `name`, `search` (up to 3 queries), `want` (what it should do), `on`
   (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`.
   Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched and scored.
-- `ambience`: a short background sound that starts with this scene: a name, or {name, search, want, volume,
-  scenes (1-3)}.
+- `ambience`: a background sound for a moment in this scene: {name, search, want, volume, on (word it starts on),
+  until (word it ends on) or dur (seconds), scenes (1-3, if the moment runs on)}. Without `on` it covers the whole
+  scene, more quietly.
 - `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
   - card: `title`, optional `label`, optional `search` (picture).
   - text: `text`, or `symbol` ("?") to pop it around the subject.

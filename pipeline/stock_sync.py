@@ -1,6 +1,7 @@
 """Timing rules on top of stock_sound.py: cuts on spoken words, short clips never looped to fill time, sudden punch zooms
 instead of constant slow zooms, sounds landed on words, no dead air. No extra API calls.
 Run: python pipeline/stock_sync.py jobs/stock.json"""
+import math
 import sys
 import wave
 from pathlib import Path
@@ -16,6 +17,8 @@ MAX_SHOT, MAX_STILL, MIN_SHOT = 2.8, 2.0, 0.8
 PICKS, SEEN, DL, CUTS, CREDITS = [], [], {}, [], set()
 TONE = ['']
 DEAD = set()
+TRIGGERED = set()  # scenes that name a trigger word, an effect or a move: only these get a zoom on a word
+HITS = ('flash', 'bw_hit', 'red_hit', 'invert', 'blur_hit', 'freeze')
 
 
 # ------------------------------------------------------------------ words
@@ -31,10 +34,17 @@ def scene_start(n):
 
 
 # ------------------------------------------------------------------ cuts
-def cuts(total, limits, marks, hit):
-    """[(start, end, asset number, pass)]. Ends snap to a spoken word; a clip never runs past its own limit."""
+def cuts(total, limits, marks, hit, more=None):
+    """[(start, end, asset number, pass)]. Ends snap to a spoken word. more() fetches one more asset (it returns that
+    asset's limit, or None) and is asked before any clip is used a second time."""
     out, t, i = [], 0.0, 0
     while total - t > 0.01:
+        if i >= len(limits) and more:
+            extra = more()
+            if extra:
+                limits.append(extra)
+            else:
+                more = None
         k, again = i % len(limits), i // len(limits)
         end = t + limits[k]
         if total - end < MIN_SHOT:
@@ -52,6 +62,8 @@ _find, _download = sv.find_assets, sv.download
 
 
 def find_assets(scene, genre, audience, skip, want):
+    # long lines need more than one good asset, so search on until there are enough
+    want = max(want, min(3, math.ceil(len(str(scene.get('narration', '')).split()) / 6)))
     picks = _find(scene, genre, audience, skip, want)
     PICKS[:], SEEN[:] = picks, [skip]
     return picks
@@ -76,6 +88,24 @@ def length_of(path):
     return max(MIN_SHOT, min(MAX_SHOT, dur)), False
 
 
+def piece(path, start, seconds, out):
+    """`seconds` of a clip from `start`. A clip that runs out holds its last frame instead of starting over."""
+    fx.ff('-ss', round(start, 3), '-i', path, '-vf',
+          'fps=%d,scale=trunc(iw/2)*2:trunc(ih/2)*2,tpad=stop_mode=clone:stop_duration=%.3f' % (fx.FPS, seconds + 0.2),
+          '-t', round(seconds + 0.1, 3), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18',
+          '-pix_fmt', 'yuv420p', out)
+    return out
+
+
+def on_canvas(path, point):
+    """An odd-shaped picture is shown whole over a blurred copy, so the point to zoom on moves with it."""
+    w, h, _, fmt = fx.probe(path)
+    if not fx.is_still(fmt) or not fx.odd_shape(w, h):
+        return point
+    k = min(fx.BW / w, fx.BH / h)
+    return 0.5 + (point[0] - 0.5) * w * k / fx.BW, 0.5 + (point[1] - 0.5) * h * k / fx.BH
+
+
 def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=(), transition='cut'):
     name = Path(out).stem
     if src is None or not name.startswith('s') or '_' not in name:
@@ -86,34 +116,38 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
     marks = [round(a - base, 3) for _, a, _ in scene_words(n)]
     first = DL.get(str(src)) or {'url': '', 'kind': kind}
     assets = [(src, first.get('kind', kind), focus) + length_of(src)]
-    for c in list(PICKS):
-        if sum(a[3] for a in assets) >= total:
-            break
-        if c['url'] == first['url']:
-            continue
-        path = sv.download(c)
-        if not path:
-            continue
-        assets.append((path, c['kind'], c.get('focus') or (.5, .5)) + length_of(path))
-        SEEN[0].add(c['url'])
-        CREDITS.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
+    queue = [c for c in PICKS if c['url'] != first['url']]
+
+    def more():
+        while queue:
+            c = queue.pop(0)
+            path = sv.download(c)
+            if path:
+                assets.append((path, c['kind'], c.get('focus') or (.5, .5)) + length_of(path))
+                SEEN[0].add(c['url'])
+                CREDITS.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
+                return assets[-1][3]
+        return None
+
     word = min(marks, key=lambda m: abs(m - hit)) if marks else hit
-    parts = []
-    for j, (a, b, k, again) in enumerate(cuts(total, [x[3] for x in assets], marks, word)):
+    parts, reached, repeats = [], {}, 0
+    for j, (a, b, k, again) in enumerate(cuts(total, [assets[0][3]], marks, word, more)):
         path, akind, point, _, still = assets[k]
         size = round(b * fx.FPS) - round(a * fx.FPS)
         if size < 1:
             continue
+        need = size / fx.FPS
         keep = [x for x in looks if x != 'tv']
-        has_hit = a <= word < b
+        has_hit = n in TRIGGERED and a <= word < b
         if not has_hit:
-            keep = [x for x in keep if x not in ('flash', 'bw_hit', 'red_hit', 'invert', 'blur_hit', 'freeze')]
+            keep = [x for x in keep if x not in HITS]
         inside = [m - a for m in marks if 0.4 < m - a < b - a - 0.3]
         at, how = 0.3, 'static'
         if has_hit:
-            at = max(0.0, word - a)  # effects fire on the trigger word
+            # effects fire on the trigger word; a cut landing on it still shows the wide view first, then zooms
+            at = max(0.2, word - a)
             # a move the scene asked for is kept; otherwise a sudden zoom on the word
-            how = move if move not in ('slow_in', 'slow_out') else ('punch_in' if at > 0.2 else 'static')
+            how = move if move not in ('slow_in', 'slow_out') else 'punch_in'
         elif still and inside:
             at, how = inside[len(inside) // 2], 'punch_in'
         # a clip that has to come back is framed differently: in the TV, then tight
@@ -123,14 +157,28 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
             at, how = 0.0, 'punch_in'
         part = Path(str(out) + '.%d.mp4' % j)
         try:
-            _shot(path, akind, size, part, how, point, at, keep, transition if j == 0 else 'cut')
+            use = path
+            if not still:
+                dur = fx.probe(path)[2]
+                start = reached.get(k, 0.0)
+                if k in reached and start + need > dur + 0.4:
+                    start, repeats = 0.0, repeats + 1  # nothing new left in this clip
+                if start or dur < need:
+                    use = piece(path, start, need, Path(str(part) + '.src.mp4'))
+                    reached[k] = start + need
+                else:
+                    reached[k] = need + (dur * 0.25 if dur > need * 3 + 4 else 0.0)  # where fx.shot starts
+            elif again:
+                repeats += 1
+            _shot(use, akind, size, part, how, on_canvas(use, point), at, keep, transition if j == 0 else 'cut')
         except Exception as e:  # noqa
             sv.note('cut scene %d' % (n + 1), e)
             _shot(None, '', size, part)
         parts.append(part)
     sv.concat(parts, out)
     polish.FOCUS[str(out)] = focus
-    CUTS.append('- scene %d: %.1f s, %d shots from %d clips' % (n + 1, total, len(parts), len(assets)))
+    CUTS.append('- scene %d: %.1f s, %d shots from %d clips%s' % (
+        n + 1, total, len(parts), len(assets), ', %d repeated' % repeats if repeats else ''))
 
 
 _composite = fx.composite
@@ -328,6 +376,10 @@ def make(pkg, report):
                    'documentary music scores 0-5 unless asked for')
     for s in pkg['scenes']:
         s['shots'] = 1  # one call per scene; the cuts are planned here
+    for n, s in enumerate(x for x in pkg['scenes'] if str(x.get('narration', '')).strip()):
+        if (s.get('on') or s.get('fx') or s.get('move') not in (None, 'slow_in', 'slow_out')
+                or set(s.get('look') or []) & set(HITS)):
+            TRIGGERED.add(n)
     _make(pkg, report)
     if CREDITS:
         with open(sv.OUT / 'credits.txt', 'a', encoding='utf-8') as fh:

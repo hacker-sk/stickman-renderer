@@ -103,6 +103,7 @@ def words_screen(scene):
         phrases = [' '.join(w[i:i + 2]) for i in range(0, len(w), 2)]
     scene['layers'] = [{'kind': 'text', 'style': 'big', 'text': '\\N'.join(p.split()), 'on': p.split()[0], 'dur': 60,
                         'pos': 'center'} for p in phrases]
+    scene['layers'][0]['on'] = ''
 
 
 def find_assets(scene, genre, audience, skip, want):
@@ -189,13 +190,14 @@ def title_bar(l):
     probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
     while size > 30 and probe.textlength(title, font=font(title, size)) > 1180:
         size -= 4
-    im = Image.new('RGBA', (1400, 130), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
     left = 170 if number else 0
+    wide_bar = left + int(probe.textlength(title, font=font(title, size))) + 60
+    im = Image.new('RGBA', (wide_bar, 130), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
     if number:
         d.rectangle((0, 0, 169, 129), fill=(255, 255, 255, 255))
         d.text((85, 65), number, font=font(number, 76), fill=(15, 15, 15, 255), anchor='mm')
-    d.rectangle((left, 0, 1399, 129), fill=(190, 208, 75, 255))
+    d.rectangle((left, 0, wide_bar - 1, 129), fill=(190, 208, 75, 255))
     d.text((left + 30, 65), title, font=font(title, size), fill=(15, 15, 15, 255), anchor='lm')
     return save_png(im, 'title')
 
@@ -229,10 +231,13 @@ def layer_asset(l, line, audience):
         l.setdefault('pos', 'bl' if wide() else 'bottom')
         return card(l), 'pip', None, CARD
     if kind == 'title':
-        l.setdefault('size', 0.72 if wide() else 0.94)
+        from PIL import Image
+        bar = title_bar(l)
+        share = 0.72 if wide() else 0.94
+        l.setdefault('size', share * min(1.0, Image.open(bar).width / 1300))
         l.setdefault('anim', 'slide')
         l.setdefault('pos', 'lower')
-        return title_bar(l), 'pip', None, CARD
+        return bar, 'pip', None, CARD
     if kind == 'sticker':
         l.setdefault('size', 0.17 if wide() else 0.3)
         l.setdefault('pos', 'tr')

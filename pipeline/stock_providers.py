@@ -2,6 +2,7 @@
 A library whose key is missing is skipped."""
 import os
 import re
+from pathlib import Path
 from urllib.parse import quote
 
 import requests
@@ -9,7 +10,8 @@ import requests
 UA = {'User-Agent': 'stock-video/2.0 (personal project; https://github.com/hacker-sk/stickman-renderer)'}
 SECRETS = ['PEXELS_API_KEY', 'PIXABAY_API_KEY', 'COVERR_API_KEY', 'UNSPLASH_ACCESS_KEY', 'KLIPY_API_KEY', 'GIPHY_API_KEY',
            'HUMOR_API_KEY', 'FREESOUND_API_KEY', 'JAMENDO_CLIENT_ID', 'SMITHSONIAN_API_KEY', 'EUROPEANA_API_KEY',
-           'DVIDS_API_KEY', 'XENO_CANTO_API_KEY']
+           'DVIDS_API_KEY', 'XENO_CANTO_API_KEY', 'POLY_PIZZA_KEY']
+MINE = Path(__file__).resolve().parents[1] / 'my_assets'
 
 
 ORIENT = 'landscape'  # set by the director from the package
@@ -41,6 +43,19 @@ def best_file(files, key):
     area = lambda f: (f.get('width') or 0) * (f.get('height') or 0)
     ok = [f for f in files if min(f.get('width') or 0, f.get('height') or 0) >= 720]
     return (min(ok, key=area) if ok else max(files, key=area))[key]
+
+
+def mine(folder, q):
+    """Files the owner put in my_assets/, matched by the words in their names."""
+    words = {w for w in re.findall(r'\w+', q.lower()) if len(w) > 2}
+    hits = []
+    for f in sorted((MINE / folder).glob('*')):
+        if f.is_file() and not f.name.startswith('.') and f.suffix.lower() != '.md':
+            n = len(words & set(re.findall(r'\w+', f.stem.lower().replace('_', ' '))))
+            if n >= min(2, len(words)):
+                hits.append((n, f))
+    kind = {'video': 'video', 'image': 'photo', 'meme': 'meme', 'sfx': 'audio'}[folder]
+    return [cand('my_assets', kind, str(f), '', 'own file ' + f.name) for _, f in sorted(hits, key=lambda h: -h[0])[:4]]
 
 
 # ---------------------------------------------------------------- video
@@ -217,6 +232,14 @@ def smithsonian(q):
             yield cand('smithsonian', 'photo', media[0]['content'], media[0].get('thumbnail'), row.get('title'))
 
 
+def pixabay_art(q):
+    for kind in ('illustration', 'vector'):
+        d = get('https://pixabay.com/api/', {'key': env('PIXABAY_API_KEY'), 'q': q[:100], 'per_page': 3,
+                                             'image_type': kind, 'safesearch': 'true'})
+        for h in d.get('hits', [])[:2]:
+            yield cand('pixabay', 'photo', h['largeImageURL'], h['webformatURL'], h.get('user'), h.get('pageURL'))
+
+
 # ---------------------------------------------------------------- memes, GIFs
 def urls_in(node):
     if isinstance(node, str) and node.startswith('http'):
@@ -334,7 +357,7 @@ LIBS = {
     'video': [(pexels_video, 'PEXELS_API_KEY'), (pixabay_video, 'PIXABAY_API_KEY'), (coverr, 'COVERR_API_KEY'), (wikimedia_video, '')],
     'photo': [(pexels_photo, 'PEXELS_API_KEY'), (pixabay_photo, 'PIXABAY_API_KEY'), (unsplash, 'UNSPLASH_ACCESS_KEY'),
               (openverse, ''), (wikimedia_photo, '')],
-    'art': [(met, ''), (cleveland, ''), (artic, ''), (smithsonian, 'SMITHSONIAN_API_KEY'), (europeana, 'EUROPEANA_API_KEY')],
+    'art': [(pixabay_art, 'PIXABAY_API_KEY'), (met, ''), (cleveland, ''), (artic, ''), (smithsonian, 'SMITHSONIAN_API_KEY'), (europeana, 'EUROPEANA_API_KEY')],
     'archive': [(archive_video, ''), (loc, ''), (wikimedia_video, ''), (dvids_video, 'DVIDS_API_KEY'), (wikimedia_photo, '')],
     'space': [(nasa_video, ''), (nasa_photo, '')],
     'meme': [(klipy, 'KLIPY_API_KEY'), (giphy, 'GIPHY_API_KEY'), (humor_api, 'HUMOR_API_KEY')],

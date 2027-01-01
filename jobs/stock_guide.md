@@ -37,4 +37,9 @@ question marks popping around a confused face, a headline card over a clip, big 
   - text: `text`, or `symbol` ("?") to pop it around the subject.
   - title: numbered heading bar along the bottom (`number`, `text`).
   - sticker: round picture in a corner (`search` or `url`).
+  - model: a turning 3D model (`search`, a simple object name such as chair, clock, camera).
   - meme, reddit, memegen, emoji, icon, image, greenscreen, overlay, arrow, circle.
+
+## Sources
+API libraries (keys as repo secrets), download-page sites (pipeline/stock_web.py) and own files in my_assets/.
+`pipeline/stock_probe.py` (push jobs/probe.json) reports which sources work: see jobs/probe_report.md.

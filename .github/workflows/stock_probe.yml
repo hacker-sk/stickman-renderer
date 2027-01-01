@@ -1,0 +1,64 @@
+name: Stock Sources Check
+
+# Which footage, meme, sound and 3D sources work right now. Start: push jobs/probe.json, or Run workflow.
+
+on:
+  push:
+    paths:
+      - "jobs/probe.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          bash pipeline/setup_ffmpeg.sh
+          pip install requests playwright
+          python -m playwright install chromium
+
+      - name: Check the sources
+        env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          HUMOR_API_KEY: ${{ secrets.HUMOR_API_KEY }}
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
+          SMITHSONIAN_API_KEY: ${{ secrets.SMITHSONIAN_API_KEY }}
+          EUROPEANA_API_KEY: ${{ secrets.EUROPEANA_API_KEY }}
+          DVIDS_API_KEY: ${{ secrets.DVIDS_API_KEY }}
+          XENO_CANTO_API_KEY: ${{ secrets.XENO_CANTO_API_KEY }}
+          POLY_PIZZA_KEY: ${{ secrets.POLY_PIZZA_KEY }}
+        run: python pipeline/stock_probe.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-check
+          path: output
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save the report in the repo
+        run: |
+          cp output/probe_report.md jobs/probe_report.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs/probe_report.md
+          git commit -m "Stock sources report [skip ci]" || exit 0
+          git pull --rebase && git push

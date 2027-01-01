@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import stock_3d  # noqa: E402
 from pipeline import stock_video as sv  # noqa: E402
 
 fx, lib = sv.fx, sv.lib
@@ -238,6 +239,21 @@ def layer_asset(l, line, audience):
         l.setdefault('anim', 'slide')
         l.setdefault('pos', 'lower')
         return bar, 'pip', None, CARD
+    if kind == 'model':
+        l.setdefault('size', 0.36 if wide() else 0.6)
+        l.setdefault('anim', 'none')
+        l.setdefault('pos', 'center')
+        q = str(l.get('search') or '')
+        found = stock_3d.search(q)
+        for c in (rank(line, q, found, audience) or found)[:3]:
+            try:
+                sv.download.n += 1
+                out = stock_3d.render(c, sv.TMP / ('model_%03d.mov' % sv.download.n))
+                return out, 'pip', None, c
+            except Exception as e:  # noqa
+                sv.note('3D model ' + c['provider'], e)
+        sv.note('model', 'nothing found for ' + q)
+        return None
     if kind == 'sticker':
         l.setdefault('size', 0.17 if wide() else 0.3)
         l.setdefault('pos', 'tr')

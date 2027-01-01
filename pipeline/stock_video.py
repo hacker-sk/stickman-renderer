@@ -75,16 +75,20 @@ def search(q, kinds, skip, source=None, use_web=True):
         lists = list(ex.map(lambda x: run_lib(x, q), fns))
     if source in web.SITES:
         lists = [web.search(source, q)]
-    elif use_web and 'video' in kinds and not source:
-        lists += web.video_sites(q)
-    if use_web and 'meme' in kinds and not source:
-        lists.append(web.search('tenor_web', q))
+    elif use_web and not source:
+        for kind, site_kind in (('video', 'video'), ('meme', 'meme')):
+            if kind in kinds:
+                lists += web.several(site_kind, q)
     lists = [[c for c in l if c['url'] not in skip] for l in lists]
     lists = sorted([l for l in lists if l], key=lambda l: (USED.get(l[0]['provider'], 0), random.random()))
     out = []
     for i in range(3):
         out += [l[i] for l in lists if i < len(l)]
-    return out[:9]
+    own = []
+    for kind, folder in (('video', 'video'), ('photo', 'image'), ('meme', 'meme'), ('sfx', 'sfx')):
+        if kind in kinds and not source:
+            own += [c for c in lib.mine(folder, q) if c['url'] not in skip]
+    return (own + out)[:9]
 
 
 def gemini_call(models, body):
@@ -162,6 +166,8 @@ def rank(line, wanted, cands, audience, focus_on=''):
 
 def download(c, limit_mb=90):
     try:
+        if os.path.isfile(c['url']):  # own file, or one a site's Download button gave
+            return Path(c['url'])
         r = requests.get(c['url'], headers=lib.UA, stream=True, timeout=60)
         r.raise_for_status()
         download.n += 1
@@ -274,15 +280,18 @@ def layer_asset(l, line, audience):
 
 
 def find_sound(name):
-    if name in fx.SOUNDS:
+    own = lib.mine('sfx', name)
+    if name in fx.SOUNDS and not own:
         out = TMP / (name + '.wav')
         fx.sound(name, out)
         return out, None
-    found = search(name, ['sfx'], set(), use_web=False) or web.search('mixkit_sfx', name)
-    for c in found[:3]:
-        path = download(c, 15)
-        if path:
-            return path, c
+    # own files, then the libraries, then the sound sites: the next is tried when a download fails
+    for found in (lambda: own, lambda: search(name, ['sfx'], set(), use_web=False),
+                  lambda: [c for l in web.several('audio', name, want=3) for c in l]):
+        for c in found()[:3]:
+            path = download(c, 15)
+            if path:
+                return path, c
     note('sound', 'not found: ' + name)
     return None, None
 
@@ -417,8 +426,8 @@ def selftest():
                                                           '' if ok or not found else ', file not downloadable'))
             except Exception as e:  # noqa
                 lines.append('- FAIL: %s: %s' % (fn.__name__, lib.redact(e)))
-    for name, (kind, _) in web.SITES.items():
-        found = web.search(name, 'whoosh' if kind == 'audio' else 'ocean')
+    for name, (kind, _, _) in web.SITES.items():
+        found = web.search(name, {'audio': 'whoosh', 'meme': 'laugh'}.get(kind, 'ocean'))
         ok = bool(found) and reachable(found[0]['url'])
         why = next((w for w in web.WARNINGS if w.startswith(name + ':')), '')
         lines.append('- %s: web %s (%d results) %s' % ('OK' if ok else 'FAIL', name, len(found), why[:120]))

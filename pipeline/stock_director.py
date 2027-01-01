@@ -19,8 +19,31 @@ for g, v in list(sv.GENRES.items()):
     sv.GENRES[g] = ([], ['slow_in', 'slow_out'], 'cut', v[3])
 for table in (fx.LOOKS, fx.TRANSITIONS, fx.SOUNDS):
     table.pop('glitch', None)
-for i in range(6):
-    fx.POS['w%d' % i] = (.5, .27 + .095 * i)
+DEAD = set()
+_run_lib = sv.run_lib
+
+
+def run_lib(item, q):
+    """A library that says "too many requests" is left alone for the rest of the run."""
+    name = item[0].__name__
+    if name in DEAD:
+        return []
+    before = len(sv.ERRORS)
+    found = _run_lib(item, q)
+    if any('429' in e for e in sv.ERRORS[before:] if e.startswith(name)):
+        DEAD.add(name)
+    return found
+
+
+def wide():
+    return fx.W > fx.H
+
+
+def set_format(name):
+    vertical = str(name).lower() in ('vertical', 'portrait', '9:16', 'short')
+    fx.W, fx.H = (1080, 1920) if vertical else (1920, 1080)
+    fx.BW, fx.BH = fx.W * 3 // 2, fx.H * 3 // 2
+    lib.ORIENT = 'portrait' if vertical else 'landscape'
 
 
 def small_thumb(c):
@@ -50,16 +73,17 @@ def rank(line, wanted, cands, audience, focus_on=''):
         return []
     ask = ('Choose footage for one line of a video.\nLine: ' + line + '\nWanted picture: ' + wanted + '\nAudience: ' + audience +
            '\nScore EVERY candidate 0-10. 9-10: exactly the wanted subject, action and mood. 6-8: clearly shows the idea. '
-           '0-5: generic, only loosely related, watermarked, blurry or full of text. Also give the point to frame as x,y between '
+           '0-5: generic, only loosely related, blurry or full of text. A recognisable reaction moment that lands the joke counts as '
+           'exact. Set watermark true if a stock-site name or logo is printed across the picture. Also give the point to frame as x,y between '
            '0 and 1: the centre of ' + (focus_on or 'the main subject or face') +
-           '. Reply as JSON {"scores": [{"i": 0, "score": 7, "focus": [0.5, 0.4]}]}')
+           '. Reply as JSON {"scores": [{"i": 0, "score": 7, "watermark": false, "focus": [0.5, 0.4]}]}')
     try:
         j = sv.gemini_call(sv.VISION_MODELS, {'contents': [{'parts': [{'text': ask}] + parts}],
                                               'generationConfig': {'responseMimeType': 'application/json'}})
         rows = []
         for b in sv.gemini.extract_json(sv.gemini.response_text(j))['scores']:
             i, score = int(b['i']), float(b['score'])
-            if 0 <= i < len(kept) and score >= MIN_SCORE:
+            if 0 <= i < len(kept) and score >= MIN_SCORE and not b.get('watermark'):
                 f = b.get('focus') or [0.5, 0.5]
                 rows.append((score, i, [min(1.0, max(0.0, float(f[0]))), min(1.0, max(0.0, float(f[1])))]))
         rows.sort(key=lambda r: -r[0])
@@ -67,19 +91,18 @@ def rank(line, wanted, cands, audience, focus_on=''):
             SCORES.append('- %s: best %.0f/10 (%s), %d options compared' % (wanted[:60], rows[0][0], kept[rows[0][1]]['provider'], len(kept)))
         return [dict(kept[i], focus=f) for _, i, f in rows]
     except Exception as e:  # noqa
-        sv.note('vision check (assets used unchecked)', e)
-        return kept
+        sv.note('vision check (web clips skipped, they cannot be checked for watermarks)', e)
+        return [c for c in kept if c['provider'] not in sv.web.SITES or c['provider'] == 'tenor_web']
 
 
 def words_screen(scene):
-    """Big words appearing as they are spoken, on a plain patterned background."""
+    """Huge words, one short phrase at a time as it is spoken, on a plain patterned background."""
     phrases = scene.get('words')
     if not phrases:
         w = scene['narration'].split()
-        step = max(1, math.ceil(len(w) / 5))
-        phrases = [' '.join(w[i:i + step]) for i in range(0, len(w), step)]
-    scene['layers'] = [{'kind': 'text', 'text': p, 'on': p.split()[0], 'dur': 60, 'pos': 'w%d' % i}
-                       for i, p in enumerate(phrases[:6])]
+        phrases = [' '.join(w[i:i + 2]) for i in range(0, len(w), 2)]
+    scene['layers'] = [{'kind': 'text', 'style': 'big', 'text': '\\N'.join(p.split()), 'on': p.split()[0], 'dur': 60,
+                        'pos': 'center'} for p in phrases]
 
 
 def find_assets(scene, genre, audience, skip, want):
@@ -92,6 +115,8 @@ def find_assets(scene, genre, audience, skip, want):
         return []
     if genre == 'history' and 'art' not in kinds:
         kinds = kinds + ['art']
+    if typ == 'auto' and genre in ('comedy', 'roast', 'compilation'):
+        kinds = ['meme', 'video']  # reaction clips first, like the examples
     queries = scene.get('search') or []
     queries = [queries] if isinstance(queries, str) else queries
     wanted = str(scene.get('visual') or ', '.join(queries))
@@ -119,7 +144,7 @@ def card(l):
     """A headline card: optional label bar, bold title, optional picture."""
     from PIL import Image, ImageDraw, ImageOps
     title, label = str(l.get('title', '')), str(l.get('label', ''))
-    f = font(title, 66)
+    f = font(title, 84)
     probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
     lines, cur = [], ''
     for w in title.split():
@@ -139,7 +164,7 @@ def card(l):
             except Exception as e:  # noqa
                 sv.note('card picture', e)
     top = 100 if label else 40
-    height = top + 92 * len(lines) + (560 if picture else 0) + 40
+    height = top + 112 * len(lines) + (560 if picture else 0) + 40
     im = Image.new('RGBA', (1000, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, 999, height - 1), 36, fill=(255, 255, 255, 255))
@@ -147,25 +172,74 @@ def card(l):
         d.rounded_rectangle((40, 30, 60 + probe.textlength(label, font=font(label, 44)) + 20, 92), 10, fill=(200, 20, 30, 255))
         d.text((60, 34), label, font=font(label, 44), fill=(255, 255, 255, 255))
     for i, line in enumerate(lines):
-        d.text((40, top + 92 * i), line, font=f, fill=(15, 15, 15, 255))
+        d.text((40, top + 112 * i), line, font=f, fill=(15, 15, 15, 255))
     if picture:
-        im.paste(picture, (40, top + 92 * len(lines) + 20))
+        im.paste(picture, (40, top + 112 * len(lines) + 20))
     sv.download.n += 1
     path = sv.TMP / ('card_%03d.png' % sv.download.n)
     im.save(path)
     return path
 
 
+def title_bar(l):
+    """Numbered heading along the bottom, as in "01 | OLD MAN STEVE WAS A MISTAKE"."""
+    from PIL import Image, ImageDraw
+    number, title = str(l.get('number', '')), str(l.get('text', '')).upper()
+    size = 64
+    probe = ImageDraw.Draw(Image.new('RGB', (10, 10)))
+    while size > 30 and probe.textlength(title, font=font(title, size)) > 1180:
+        size -= 4
+    im = Image.new('RGBA', (1400, 130), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    left = 170 if number else 0
+    if number:
+        d.rectangle((0, 0, 169, 129), fill=(255, 255, 255, 255))
+        d.text((85, 65), number, font=font(number, 76), fill=(15, 15, 15, 255), anchor='mm')
+    d.rectangle((left, 0, 1399, 129), fill=(190, 208, 75, 255))
+    d.text((left + 30, 65), title, font=font(title, size), fill=(15, 15, 15, 255), anchor='lm')
+    return save_png(im, 'title')
+
+
+def save_png(im, name):
+    sv.download.n += 1
+    path = sv.TMP / ('%s_%03d.png' % (name, sv.download.n))
+    im.save(path)
+    return path
+
+
+def circle_crop(path):
+    from PIL import Image, ImageDraw, ImageOps
+    im = ImageOps.fit(Image.open(path).convert('RGBA'), (600, 600))
+    mask = Image.new('L', (600, 600), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 599, 599), fill=255)
+    im.putalpha(mask)
+    ImageDraw.Draw(im).ellipse((5, 5, 594, 594), outline=(255, 255, 255, 255), width=12)
+    return save_png(im, 'sticker')
+
+
+CARD = {'provider': 'card', 'credit': '', 'page': ''}
 _layer_asset = sv.layer_asset
 
 
 def layer_asset(l, line, audience):
     kind = l.get('kind')
     if kind == 'card':
-        l.setdefault('size', 0.86)
+        l.setdefault('size', 0.44 if wide() else 0.86)
         l.setdefault('anim', 'slide')
-        l.setdefault('pos', 'bottom')
-        return card(l), 'pip', None, {'provider': 'card', 'credit': '', 'page': ''}
+        l.setdefault('pos', 'bl' if wide() else 'bottom')
+        return card(l), 'pip', None, CARD
+    if kind == 'title':
+        l.setdefault('size', 0.72 if wide() else 0.94)
+        l.setdefault('anim', 'slide')
+        l.setdefault('pos', 'lower')
+        return title_bar(l), 'pip', None, CARD
+    if kind == 'sticker':
+        l.setdefault('size', 0.17 if wide() else 0.3)
+        l.setdefault('pos', 'tr')
+        found = _layer_asset(dict(l, kind='image'), line, audience)
+        return (circle_crop(found[0]), 'pip', None, found[3]) if found else None
+    if wide():
+        l.setdefault('size', 0.34)
     if kind in ('greenscreen', 'overlay'):
         q = str(l.get('search') or '')
         phrase = q + (' green screen' if kind == 'greenscreen' else ' black background')
@@ -185,42 +259,118 @@ def layer_asset(l, line, audience):
     return _layer_asset(l, line, audience)
 
 
+def text_event(l, t0, t1, focus):
+    cx, cy = fx.POS.get(l.get('pos'), (.5, .3))
+    body = str(l.get('text', '')).replace('\n', '\\N')
+    pop = '\\fscx40\\fscy40\\t(0,140,\\fscx100\\fscy100)'
+    return 'Dialogue: 1,%s,%s,%s,{\\an5\\blur1.2\\pos(%d,%d)%s}%s' % (
+        sv.ts(t0), sv.ts(t1), l.get('style') or 't', int(cx * fx.W), int(cy * fx.H), pop, body)
+
+
 _graphic = sv.graphic
 
 
 def graphic(l, t0, t1, focus):
     """A text layer with 'symbol' pops that symbol around the subject, one after another."""
-    if not l.get('symbol'):
+    if l['kind'] != 'text':
         return _graphic(l, t0, t1, focus)
+    if not l.get('symbol'):
+        return text_event(l, t0, t1, focus)
     out = []
-    spots = [(-.28, -.14), (.27, -.17), (-.33, .05), (.31, .03), (-.12, -.23), (.16, .14)]
+    spots = [(-.22, -.18), (.21, -.22), (-.3, .08), (.28, .04), (-.09, -.3), (.14, .2)]
     for i, (dx, dy) in enumerate(spots):
-        fx.POS['s%d' % i] = (min(.92, max(.08, focus[0] + dx)), min(.9, max(.08, focus[1] + dy)))
+        fx.POS['s%d' % i] = (min(.92, max(.08, focus[0] + dx)), min(.88, max(.12, focus[1] + dy)))
         at = min(t0 + i * 0.12, t1 - 0.1)
-        out.append(_graphic({'kind': 'text', 'text': l['symbol'], 'pos': 's%d' % i}, at, t1, focus))
+        out.append(text_event({'text': l['symbol'], 'pos': 's%d' % i, 'style': 'q'}, at, t1, focus))
     return '\n'.join(out)
+
+
+def seconds(stamp):
+    h, m, sec = stamp.split(':')
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def subtitles(words, extra, path, show_captions):
+    rows = [r for e in extra for r in e.split('\n')]
+    cut = [r.split(',', 4) for r in rows]
+    big = sorted((c for c in cut if c[3] == 'big'), key=lambda c: seconds(c[1]))
+    for now, later in zip(big, big[1:]):
+        if seconds(later[1]) < seconds(now[2]):
+            now[2] = later[1]  # the next phrase replaces this one
+    rows = [','.join(c) for c in cut]
+    size = fx.W if not wide() else fx.H
+    head = ('[Script Info]\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n'
+            'Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\n'
+            'Style: c,Noto Sans Devanagari,%d,&H00FFFFFF,&H00000000,1,1,6,2,2,80,80,%d\n'
+            'Style: t,Noto Sans Devanagari,%d,&H0000E6FF,&H00000000,1,1,12,4,5,60,60,0\n'
+            'Style: big,Noto Sans Devanagari,%d,&H00FFFFFF,&H00505050,1,1,6,6,5,40,40,0\n'
+            'Style: q,Noto Sans Devanagari,%d,&H00FFFFFF,&H00000000,1,1,8,4,5,0,0,0\n'
+            'Style: g,Noto Sans Devanagari,80,&H0000FFFF,&H00000000,1,1,6,0,5,0,0,0\n\n[Events]\n'
+            'Format: Layer,Start,End,Style,Text\n') % (
+        fx.W, fx.H, size * 8 // 100, fx.H * 6 // 100 if wide() else 430, size * 18 // 100, size * 30 // 100, size * 26 // 100)
+    if show_captions:
+        group = []
+        for w in words:
+            group.append(w)
+            if len(group) == 4 or w[0][-1] in '.?!\u0964' or w is words[-1]:
+                rows.append('Dialogue: 0,%s,%s,c,%s' % (sv.ts(group[0][1]), sv.ts(group[-1][2] + 0.1), ' '.join(x[0] for x in group)))
+                group = []
+    path.write_text(head + '\n'.join(rows) + '\n', encoding='utf-8')
 
 
 def backdrop():
     from PIL import Image, ImageDraw
-    path = sv.TMP / 'backdrop.png'
+    w, h = fx.W, fx.H
+    path = sv.TMP / ('backdrop_%d.png' % w)
     if not path.exists():
-        im = Image.new('RGB', (1080, 1920), (17, 17, 20))
+        im = Image.new('RGB', (w, h), (17, 17, 20))
         d = ImageDraw.Draw(im)
-        for row in range(-100, 2100, 70):
-            d.line([(x, row + 45 * math.sin(x / 130 + row / 190) + 25 * math.sin(x / 47)) for x in range(0, 1100, 12)],
+        for row in range(-100, h + 180, 70):
+            d.line([(x, row + 45 * math.sin(x / 130 + row / 190) + 25 * math.sin(x / 47)) for x in range(0, w + 24, 12)],
                    fill=(40, 40, 46), width=3)
         im.save(path)
     return path
 
 
+def tv_frame():
+    """A television on the patterned background with a clear hole for the screen. Returns (png, x, y, w, h)."""
+    from PIL import Image, ImageDraw
+    w, h = fx.W, fx.H
+    sw, sh = (w * 56 // 100, h * 66 // 100) if wide() else (w * 80 // 100, h * 46 // 100)
+    sw, sh = sw // 2 * 2, sh // 2 * 2
+    x, y = (w - sw) // 2, (h - sh) // 2 - h // 40
+    path = sv.TMP / ('tv_%d.png' % w)
+    if not path.exists():
+        im = Image.open(backdrop()).convert('RGBA')
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((x - 60, y - 60, x + sw + 60, y + sh + 110), 50, fill=(28, 26, 26, 255), outline=(90, 80, 70, 255), width=8)
+        for i in range(3):
+            cx = x + sw - 60 - i * 80
+            d.ellipse((cx - 22, y + sh + 35, cx + 22, y + sh + 79), fill=(110, 100, 90, 255))
+        d.rounded_rectangle((x - 14, y - 14, x + sw + 14, y + sh + 14), 44, fill=(8, 8, 8, 255))
+        d.rounded_rectangle((x, y, x + sw, y + sh), 34, fill=(0, 0, 0, 0))
+        im.save(path)
+    return path, x, y, sw, sh
+
+
 _shot = fx.shot
 
 
-def shot(src, kind, frames, out, *a, **k):
+def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=(), transition='cut'):
     if src is None:
         src, kind = backdrop(), 'photo'
-    _shot(src, kind, frames, out, *a, **k)
+        move = 'slow_in'
+    if 'tv' not in looks:
+        return _shot(src, kind, frames, out, move, focus, hit, looks, transition)
+    inner = str(out) + '.inner.mp4'
+    _shot(src, kind, frames, inner, move, focus, hit, [n for n in looks if n != 'tv'], 'cut')
+    png, x, y, sw, sh = tv_frame()
+    graph = (f'[0:v]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},pad={fx.W}:{fx.H}:{x}:{y}[s];'
+             f'[s][1:v]overlay=0:0')
+    if fx.TRANSITIONS.get(transition):
+        graph += ',' + fx.TRANSITIONS[transition]
+    fx.ff('-i', inner, '-loop', 1, '-framerate', fx.FPS, '-i', png, '-filter_complex', graph + ',format=yuv420p',
+          '-frames:v', frames, *fx.ENC, out)
 
 
 _make = sv.make
@@ -230,10 +380,13 @@ def make(pkg, report):
     pkg['bgm'] = False  # never background music; only the sound effects a scene asks for
     pkg.pop('music', None)
     pkg.setdefault('captions', False)
+    set_format(pkg.get('format', 'landscape'))
     for s in pkg['scenes']:
+        if s.get('frame') == 'tv':
+            s['look'] = list(s.get('look') or []) + ['tv']
         pictures, keep = 0, []
         for l in s.get('layers') or []:
-            if l.get('kind') not in ('text', 'arrow', 'circle'):
+            if l.get('kind') not in ('text', 'arrow', 'circle', 'title'):
                 pictures += 1
                 if pictures > 1:
                     sv.note('layers', 'only one picture layer per scene, dropped ' + str(l.get('kind')))
@@ -244,7 +397,9 @@ def make(pkg, report):
     report += ['', 'Footage scores:'] + SCORES
 
 
-sv.rank, sv.find_assets, sv.layer_asset, sv.graphic, sv.make, fx.shot = rank, find_assets, layer_asset, graphic, make, shot
+fx.POS['lower'] = (.5, .86)
+sv.run_lib, sv.rank, sv.find_assets, sv.layer_asset = run_lib, rank, find_assets, layer_asset
+sv.graphic, sv.subtitles, sv.make, fx.shot = graphic, subtitles, make, shot
 
 if __name__ == '__main__':
     sv.main()

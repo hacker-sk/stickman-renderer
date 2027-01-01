@@ -26,8 +26,10 @@ LOOKS = {
 }
 TRANSITIONS = {'cut': '', 'flash': LOOKS['flash'].replace('{t}', '0'), 'fade': 'fade=t=in:d=0.3',
                'whip': "dblur=angle=0:radius=60:enable='lt(t,0.16)'", 'blur': "gblur=sigma=22:enable='lt(t,0.2)'",
-               'glitch': "rgbashift=rh=30:bh=-30:enable='lt(t,0.2)'", 'zoom': ''}
+               'glitch': "rgbashift=rh=30:bh=-30:enable='lt(t,0.2)'", 'zoom': '',
+               'static': "drawbox=c=gray:t=fill:enable='lt(t,0.2)',noise=alls=100:allf=t+u:enable='lt(t,0.2)'"}
 SOUNDS = {
+    'static': 'anoisesrc=d=0.22:a=0.3',
     'pop': 'sine=f=620:d=0.09,afade=t=out:st=0.02:d=0.07',
     'ding': 'sine=f=1320:d=0.6,afade=t=out:st=0.05:d=0.55',
     'boom': 'sine=f=55:d=0.8,afade=t=out:st=0.1:d=0.7,volume=4',
@@ -83,6 +85,15 @@ def camera(move, n, k, fx, fy, entry_zoom):
     return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={W}x{H}:fps={FPS}"
 
 
+def odd_shape(w, h):
+    return bool(w and h) and not 0.72 < (w / h) / (W / H) < 1.4
+
+
+def fitted():
+    return (f'split[a][b];[a]scale={BW}:{BH}:force_original_aspect_ratio=increase,crop={BW}:{BH},boxblur=30:2[bg];'
+            f'[b]scale={BW}:{BH}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2')
+
+
 def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=(), transition='cut'):
     """One base shot. src None = dark background."""
     fx, fy = focus
@@ -94,9 +105,8 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
         w, h, dur, fmt = probe(src)
         if is_still(fmt):
             canvas = str(out) + '.png'
-            if w > h * 0.8:  # not tall: whole picture over a blurred copy
-                vf = (f'split[a][b];[a]scale={BW}:{BH}:force_original_aspect_ratio=increase,crop={BW}:{BH},boxblur=30:2[bg];'
-                      f'[b]scale={BW}:{BH}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2')
+            if odd_shape(w, h):
+                vf = fitted()
             else:
                 vf = f'scale={BW}:{BH}:force_original_aspect_ratio=increase,crop={BW}:{BH}'
             ff('-i', src, '-vf', vf, '-frames:v', 1, canvas)
@@ -111,9 +121,12 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
                 inp = ['-stream_loop', -1, '-i', src]
             if 'slowmo' in looks:
                 pre.append('setpts=1.8*PTS')
-            pre += [f'fps={FPS}', f'scale={BW}:{BH}:force_original_aspect_ratio=increase',
-                    f"crop={BW}:{BH}:x='(iw-{BW})*{fx}':y='(ih-{BH})*{fy}'"]
-            fx = fy = 0.5 if w > h else fy
+            if odd_shape(w, h):
+                pre += [f'fps={FPS}', fitted()]
+                fx = fy = 0.5
+            else:
+                pre += [f'fps={FPS}', f'scale={BW}:{BH}:force_original_aspect_ratio=increase',
+                        f"crop={BW}:{BH}:x='(iw-{BW})*{fx}':y='(ih-{BH})*{fy}'"]
     chain += pre + ['setsar=1', camera(move, frames, k, fx, fy, transition == 'zoom')]
     if 'freeze' in looks and k > 0:
         chain.append(f'trim=end_frame={k + 1},tpad=stop_mode=clone:stop={frames - k}')

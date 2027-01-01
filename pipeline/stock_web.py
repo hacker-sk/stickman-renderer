@@ -1,6 +1,7 @@
 """Free-download sites without a usable API: open the search page in a browser and take the media files it offers.
 No logins and no CAPTCHA solving. A site that blocks automation is skipped for the rest of the run."""
 from urllib.parse import quote, urlparse
+import re
 
 from pipeline.stock_providers import cand, redact
 
@@ -13,6 +14,7 @@ SITES = {
     'dareful': ('video', 'https://dareful.com/?s={q}'),
     'beachfront': ('video', 'https://www.beachfrontbroll.com/search?q={q}'),
     'mixkit_sfx': ('audio', 'https://mixkit.co/free-sound-effects/{slug}/'),
+    'tenor_web': ('meme', 'https://tenor.com/search/{slug}-gifs'),  # no API since June 2026
 }
 
 HARVEST = """(ext) => {
@@ -65,7 +67,7 @@ def search(name, q):
     kind, template = SITES[name]
     if name in _STATE['dead']:
         return []
-    ext = 'mp3|wav' if kind == 'audio' else 'mp4|webm'
+    ext = {'audio': 'mp3|wav', 'meme': 'gif'}.get(kind, 'mp4|webm')
     words = q.lower().split()
     slugs = ['-'.join(words)] + ([words[-1]] if len(words) > 1 and '{slug}' in template else [])
     found = []
@@ -78,9 +80,20 @@ def search(name, q):
                 follow = [l for l in links if urlparse(l).netloc == host and l != url and any(w in l.lower() for w in words)]
                 for link in list(dict.fromkeys(follow))[:2]:
                     media += visit(link, ext)[0][:2]
-            for u, poster in media:
-                if u.startswith('http') and u not in [c['url'] for c in found]:
-                    found.append(cand(name, kind, u, poster, name, url))
+            own = '.'.join(urlparse(url).netloc.split('.')[-2:])
+            for u, _poster in media:
+                host = urlparse(u).netloc
+                # other hosts on these pages are paid stock adverts with watermarks
+                if host != own and not host.endswith('.' + own):
+                    note = name + ': skipped files from ' + host
+                    if u.startswith('http') and note not in WARNINGS:
+                        WARNINGS.append(note)
+                    continue
+                if name == 'tenor_web':
+                    u = re.sub(r'AAAA[A-Za-z0-9](?=/[^/]+\.gif)', 'AAAAC', u)  # full-size copy
+                if u not in [c['url'] for c in found]:
+                    # no poster: the check must see a real frame, watermark included
+                    found.append(cand(name, kind, u, '', name, url))
             if found:
                 break
     except PermissionError as e:
@@ -88,7 +101,7 @@ def search(name, q):
         WARNINGS.append(name + ': ' + str(e))
     except Exception as e:  # noqa
         WARNINGS.append(name + ': ' + redact(e))
-    return found[:3]
+    return found[:6 if kind == 'meme' else 3]
 
 
 def video_sites(q, count=2):

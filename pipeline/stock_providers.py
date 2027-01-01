@@ -12,6 +12,9 @@ SECRETS = ['PEXELS_API_KEY', 'PIXABAY_API_KEY', 'COVERR_API_KEY', 'UNSPLASH_ACCE
            'DVIDS_API_KEY', 'XENO_CANTO_API_KEY']
 
 
+ORIENT = 'landscape'  # set by the director from the package
+
+
 def env(name):
     return os.environ.get(name, '').strip()
 
@@ -42,7 +45,7 @@ def best_file(files, key):
 
 # ---------------------------------------------------------------- video
 def pexels_video(q):
-    d = get('https://api.pexels.com/videos/search', {'query': q, 'per_page': 4, 'orientation': 'portrait'},
+    d = get('https://api.pexels.com/videos/search', {'query': q, 'per_page': 4, 'orientation': ORIENT},
             {'Authorization': env('PEXELS_API_KEY')})
     for v in d.get('videos', []):
         files = [f for f in v.get('video_files', []) if f.get('file_type') == 'video/mp4' and f.get('width')]
@@ -125,7 +128,7 @@ def dvids_video(q):
 
 # ---------------------------------------------------------------- photos, artwork
 def pexels_photo(q):
-    d = get('https://api.pexels.com/v1/search', {'query': q, 'per_page': 4, 'orientation': 'portrait'},
+    d = get('https://api.pexels.com/v1/search', {'query': q, 'per_page': 4, 'orientation': ORIENT},
             {'Authorization': env('PEXELS_API_KEY')})
     for p in d.get('photos', []):
         yield cand('pexels', 'photo', p['src']['large2x'], p['src']['medium'], p.get('photographer'), p.get('url'))

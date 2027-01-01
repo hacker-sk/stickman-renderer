@@ -77,6 +77,8 @@ def search(q, kinds, skip, source=None, use_web=True):
         lists = [web.search(source, q)]
     elif use_web and 'video' in kinds and not source:
         lists += web.video_sites(q)
+    if use_web and 'meme' in kinds and not source:
+        lists.append(web.search('tenor_web', q))
     lists = [[c for c in l if c['url'] not in skip] for l in lists]
     lists = sorted([l for l in lists if l], key=lambda l: (USED.get(l[0]['provider'], 0), random.random()))
     out = []

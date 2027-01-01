@@ -1,10 +1,11 @@
 # Stock Video package (jobs/stock.json)
 
 Write a new package here and push it: that starts the Stock Video workflow. The result of the last run is in
-jobs/stock_report.md (what each scene used, footage scores, warnings).
+jobs/stock_report.md (what each scene used, footage scores, sounds, warnings).
 
 ## House style (fixed by Shrikant)
-- NEVER background music. Only sound effects, and only where they add something.
+- NEVER one background track across the video, and never his own music library. All sound comes from the providers:
+  effects, meme sounds, and short background sounds (`ambience`) under the scenes that need a mood.
 - No glitch effect. No effect or transition without a reason; the default is a hard cut and a slow zoom.
 - Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
   screen only when the words themselves are the point.
@@ -30,8 +31,10 @@ question marks popping around a confused face, a headline card over a clip, big 
 6. Movement goes somewhere: zoom toward a face or detail, slow pan or zoom on still art. No random shake.
 7. VFX: prefer green-screen clips (Pixabay videos among them), placed where the action happens.
 8. 3D: prefer a 3D-render video clip. Use a floating model only when the object is the point and no footage shows it.
-9. Sound: the voice is always on top. A sound needs a visible event or a joke and starts on it. Usually one per
-   scene at most. Levels, fade-out and the cut at the scene's end are automatic (`volume` 0.4 is normal).
+9. Sound: the voice is always on top. An effect needs a visible event or a joke and starts on it; usually one per
+   scene at most. A background sound follows the mood of the story (suspense, curiosity, adventure, fear, awkward
+   crickets) and changes or stops when the mood does. Leave some scenes with none. A meme sound with talking in it
+   goes in a pause (`pause_after` on the scene, `at: pause` on the sound), never over the narration.
 10. No automatic re-check of the rendered video (it would use up the Gemini limit). Get it right in the package:
     show Shrikant the scene plan (picture, joke or meaning, sound, timing) before pushing.
 
@@ -51,7 +54,12 @@ question marks popping around a confused face, a headline card over a clip, big 
   freeze, flash, bw_hit, red_hit, invert, blur_hit.
 - `transition`: cut, flash, fade, whip, blur, zoom, static (TV noise, for a change of section).
 - `frame`: tv (the clip plays on a television screen).
-- `sfx`: names or {name, on, volume}. Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched.
+- `pause_after`: seconds of silence after the line (up to 3), for a meme sound or a beat.
+- `sfx`: names or objects. Object fields: `name`, `search` (up to 3 queries), `want` (what it should do), `on`
+  (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`.
+  Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched and scored.
+- `ambience`: a short background sound that starts with this scene: a name, or {name, search, want, volume,
+  scenes (1-3)}.
 - `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
   - card: `title`, optional `label`, optional `search` (picture).
   - text: `text`, or `symbol` ("?") to pop it around the subject.
@@ -59,6 +67,11 @@ question marks popping around a confused face, a headline card over a clip, big 
   - sticker: round picture in a corner (`search` or `url`).
   - model: a turning 3D model (`search`, a simple object name such as chair, clock, camera).
   - meme, reddit, memegen, emoji, icon, image, greenscreen, overlay, arrow, circle.
+
+## How sounds are chosen
+Freesound, Openverse, MyInstants and the sound sites are searched; their titles, tags, length and popularity make a
+shortlist of 3; one Gemini call listens to all of them and scores them. Under 6/10 is not used. If Gemini cannot
+score (rate limit or error), the best of the shortlist is used, or the built-in sound for a built-in name.
 
 ## Sources
 API libraries (keys as repo secrets), download-page sites (pipeline/stock_web.py) and own files in my_assets/.

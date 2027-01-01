@@ -24,13 +24,16 @@ question marks popping around a confused face, a headline card over a clip, big 
    reaction, and the reaction lands on the punch word, not before it.
 4. Timing. Change the picture on the key word. Shots run about 1.5 to 4 s; a layer stays long enough to read
    (about 1.5 to 3 s); leave a short beat after a punchline.
-5. Layout and size. Never cover a face or the main subject. Keep inside safe margins. Size follows importance.
+5. Layout and size. Leave `pos` empty and the layer is placed beside the subject, where the footage is calmest.
+   Put it on the subject only when that is the point (`pos: subject`, arrow, circle, question marks). Size follows
+   importance.
 6. Movement goes somewhere: zoom toward a face or detail, slow pan or zoom on still art. No random shake.
 7. VFX: prefer green-screen clips (Pixabay videos among them), placed where the action happens.
 8. 3D: prefer a 3D-render video clip. Use a floating model only when the object is the point and no footage shows it.
-9. Sound: the voice is always on top. A sound needs a visible event or a joke, starts on it, is short and ends with
-   its scene. Usually one per scene at most.
-10. After the render, check frames and loudness before calling it good.
+9. Sound: the voice is always on top. A sound needs a visible event or a joke and starts on it. Usually one per
+   scene at most. Levels, fade-out and the cut at the scene's end are automatic (`volume` 0.4 is normal).
+10. No automatic re-check of the rendered video (it would use up the Gemini limit). Get it right in the package:
+    show Shrikant the scene plan (picture, joke or meaning, sound, timing) before pushing.
 
 ## Top level
 `title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation),

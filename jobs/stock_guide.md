@@ -6,7 +6,8 @@ jobs/stock_report.md (what each scene used, footage scores, warnings).
 ## House style (fixed by Shrikant)
 - NEVER background music. Only sound effects, and only where they add something.
 - No glitch effect. No effect or transition without a reason; the default is a hard cut and a slow zoom.
-- Footage must be the most relevant option. If nothing fits, the scene shows big words instead.
+- Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
+  screen only when the words themselves are the point.
 - A layer only when it adds a joke, a clue or emphasis. Most scenes have none. One picture layer per scene at most.
 - Captions are off unless `captions: true`.
 - Landscape 1920x1080 unless `format: vertical`.
@@ -14,6 +15,22 @@ jobs/stock_report.md (what each scene used, footage scores, warnings).
 
 Style of his example videos: a hook, then clips and memes as visual answers to each line, punch-in zoom on a face,
 question marks popping around a confused face, a headline card over a clip, big word-by-word text on a dark background.
+
+## Editing rules (check every package against these before pushing)
+1. Plan before searching. Give each scene one job: hook, setup, example, turn, punchline or payoff.
+2. Reason test. For every layer, effect, sound and transition, say in one sentence what it adds to the story or the
+   joke. If you cannot, remove it. Never add something only to try out a feature.
+3. Picture the meaning of the line, not its nouns. Metaphors and memes answer the line; a joke is setup, then
+   reaction, and the reaction lands on the punch word, not before it.
+4. Timing. Change the picture on the key word. Shots run about 1.5 to 4 s; a layer stays long enough to read
+   (about 1.5 to 3 s); leave a short beat after a punchline.
+5. Layout and size. Never cover a face or the main subject. Keep inside safe margins. Size follows importance.
+6. Movement goes somewhere: zoom toward a face or detail, slow pan or zoom on still art. No random shake.
+7. VFX: prefer green-screen clips (Pixabay videos among them), placed where the action happens.
+8. 3D: prefer a 3D-render video clip. Use a floating model only when the object is the point and no footage shows it.
+9. Sound: the voice is always on top. A sound needs a visible event or a joke, starts on it, is short and ends with
+   its scene. Usually one per scene at most.
+10. After the render, check frames and loudness before calling it good.
 
 ## Top level
 `title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation),

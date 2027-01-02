@@ -1,0 +1,43 @@
+name: Stock dry run
+
+# The real Stock Video code with stand-in Gemini, voice and footage. No secrets, no quota, nothing posted.
+on:
+  push:
+    paths:
+      - "tests/stock_dryrun.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: ~/ffmpeg-static
+          key: ffmpeg-static-v1
+      - name: Install
+        run: |
+          bash pipeline/setup_ffmpeg.sh
+          bash pipeline/setup_fonts.sh
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt -r requirements.txt playwright cairosvg
+      - name: Dry run
+        run: python tests/stock_dryrun.py
+      - name: Save the result
+        if: always()
+        run: |
+          [ -f jobs/stock_dryrun_report.md ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs/stock_dryrun_report.md
+          git commit -m "Stock dry run report [skip ci]" || exit 0
+          git pull --rebase && git push

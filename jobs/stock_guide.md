@@ -1,13 +1,15 @@
 # Stock Video package (jobs/stock.json)
 
-Write a new package here and push it: that starts the Stock Video workflow. The result of the last run is in
-jobs/stock_report.md (what each scene used, footage scores, sounds, warnings).
+Write a new package here and push it: that starts the Stock Video workflow. To save a package without rendering, put
+`[skip ci]` in the commit message, then start it later from Actions > Stock Video > Run workflow. The result of the
+last run is in jobs/stock_report.md (what each scene used, footage scores, sounds, warnings, where the time went) and
+jobs/stock_run_log.txt (every step).
 
 ## House style (fixed by Shrikant)
 - NEVER one background track across the video, and never his own music library. All sound comes from the providers:
   effects, meme sounds, and short background sounds (`ambience`).
 - A background sound is NOT needed on every line. Use one only to raise the impact of a particular line or phrase,
-  timed to that moment. Most lines have none.
+  timed to that moment. Most lines have none. It must suit the mood: comic for a roast, not documentary music.
 - No glitch effect. No effect or transition without a reason; the default is a hard cut on a still frame, with a
   zoom only on a trigger word.
 - Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
@@ -39,7 +41,7 @@ question marks popping around a confused face, a headline card over a clip, big 
    it lifts (`on`) and stops when that moment ends (`until` or `dur`). A meme sound with talking in it goes in a
    pause (`pause_after` on the scene, `at: pause` on the sound), never over the narration.
 10. No automatic re-check of the rendered video (it would use up the Gemini limit). Get it right in the package:
-    show Shrikant the scene plan (picture, joke or meaning, sound, timing) before pushing.
+    show Shrikant the scene plan (picture, joke or meaning, sound, timing) before rendering.
 
 ## Top level
 `title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation),
@@ -51,19 +53,21 @@ question marks popping around a confused face, a headline card over a clip, big 
 - `search`: English queries, best first (up to 3). `visual`: exactly what the picture must show.
 - `type`: auto, video, image, meme (GIF), art, archive, space, color, words (kinetic text; optional `words`: phrases
   whose first word is in the narration).
-- `source`, `shots` (1-6), `on` (trigger word), `focus_on`.
+- `source`, `on` (trigger word), `focus_on`.
 - `move`: static, slow_in, slow_out, dolly, pan_left, pan_right, pulse, punch_in, snap_zoom, crash_zoom, focus, shake.
 - `look` / `fx`: bw, sepia, warm, cold, red, vivid, dark, vignette, grain, old_film, vhs, letterbox, mirror, slowmo,
   freeze, flash, bw_hit, red_hit, invert, blur_hit.
 - `transition`: cut, flash, fade, whip, blur, zoom, static (TV noise, for a change of section).
-- `frame`: tv (the clip plays on a television screen).
+- `frame` (scene or cut): tv, phone, laptop, polaroid, cinema, post (drawn), or green:tv, green:phone,
+  green:billboard (green-screen clips found online). Stills, repeated clips and plain backgrounds get a frame or a
+  moving overlay automatically.
 - `pause_after`: seconds of silence after the line (up to 3), for a meme sound or a beat.
 - `sfx`: names or objects. Object fields: `name`, `search` (up to 3 queries), `want` (what it should do), `on`
   (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`.
   Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched and scored.
 - `ambience`: a background sound for a moment in this scene: {name, search, want, volume, on (word it starts on),
-  until (word it ends on) or dur (seconds), scenes (1-3, if the moment runs on)}. Without `on` it covers the whole
-  scene, more quietly.
+  until (word it ends on) or dur (seconds), scenes (1-3, if the moment runs on)}. Without `on` it starts with the
+  scene, more quietly. It always stops with the speech, and before a pause.
 - `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
   - card: `title`, optional `label`, optional `search` (picture).
   - text: `text`, or `symbol` ("?") to pop it around the subject.
@@ -76,8 +80,9 @@ question marks popping around a confused face, a headline card over a clip, big 
 The engine renders these as written.
 - `cuts`: list of visuals in order. Each: `on` (word it starts on; the first starts with the scene), `search`,
   `visual`, `type`, `source`, `focus_on`, `move` (none = still), `hit` (word the move and `fx` fire on), `look`, `fx`,
-  `frame`, `transition`, `fallback`. Any number; no automatic re-cutting, zoom or TV frame. A short clip is followed
-  by the next best clip found for the scene; if none is left and over 1.5 s remain, a `fallback` visual fills it.
+  `frame`, `transition`, `fallback`. Any number; no automatic re-cutting. A short clip is followed by the next best
+  clip found for the scene; if none is left and over 1.5 s remain, a `fallback` visual fills it.
+- `on`, `until` and `hit` are ONE word of the narration.
 - `fallback` (on a cut or a scene): what to show if the search finds nothing, tried in order. Each is a metaphor or
   meme search (`search`, `visual`, `type`), a 3D object (`type: model`, `search`) or `text` to put on screen (a fact
   goes here, checked by you). Without it, or if it fails too, Gemini suggests a metaphor, meme or object, and the

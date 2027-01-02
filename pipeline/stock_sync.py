@@ -1,7 +1,10 @@
 """Timing rules on top of stock_sound.py: cuts on spoken words, short clips never looped to fill time, sudden punch zooms
 instead of constant slow zooms, sounds landed on words, no dead air.
 A package may direct a scene itself (`cuts`, stacked `layers`, several `ambience`): then it is rendered as written.
+A visual with no literal footage falls back to: the package's own `fallback`, a metaphor or meme, a 3D object, and
+last the spoken words on screen. It is never left blank.
 Run: python pipeline/stock_sync.py jobs/stock.json"""
+import re
 import sys
 import wave
 from pathlib import Path
@@ -9,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline import stock_3d  # noqa: E402
 from pipeline import stock_sound as snd  # noqa: E402  (installs the earlier layers)
 
 sv, fx, polish = snd.sv, snd.fx, snd.polish
@@ -19,7 +23,10 @@ TONE = ['']
 DEAD = set()
 TRIGGERED = set()  # scenes that name a trigger word, an effect or a move: only these get a zoom on a word
 HITS = ('flash', 'bw_hit', 'red_hit', 'invert', 'blur_hit', 'freeze')
-SCENES, INDEX, PLAN = [], {}, {}  # narrated scenes, id(scene) -> number, number -> one pick per package cut
+SCENES, INDEX, PLAN = [], {}, {}  # narrated scenes, id(scene) -> number, number -> what each planned visual shows
+HOLD = 0.6  # the longest a clip's last frame is held while there is other footage to use
+GAP = 1.5   # a longer hole than this, with no clip left, gets a stand-in of its own
+CTX = ['', '']  # genre, audience
 
 
 # ------------------------------------------------------------------ words
@@ -62,21 +69,122 @@ def cuts(total, limits, marks, hit, more=None):
 _find, _download = sv.find_assets, sv.download
 
 
+def footage(cfg, line, genre, audience, skip):
+    """The usual scored search for one visual. [] = nothing fits."""
+    before = len(sv.ERRORS)
+    try:
+        picks = _find(dict(cfg, narration=line), genre, audience, skip, 1)
+    except Exception as e:  # noqa
+        sv.note('search', e)
+        return []
+    if not picks:  # this run has more to try than a words screen
+        sv.ERRORS[before:] = [x for x in sv.ERRORS[before:] if not x.startswith('scene: nothing relevant')]
+    return picks
+
+
+def ideas(line, wanted):
+    """([other pictures that say the same thing], one object for a 3D model)."""
+    ask = ('No footage was found for one line of a light video.\nLine: ' + line + '\nWanted picture: ' + wanted +
+           '\nSuggest 2 other visuals that still put the idea across: a visual metaphor or a well-known meme reaction. '
+           'Also name one simple everyday object that stands for the idea, to show as a 3D model. Search phrases are in '
+           'English, 2-5 words. Reply as JSON {"ideas": [{"type": "meme", "search": "...", "visual": "..."}], '
+           '"object": "..."}. type is meme, video or image.')
+    try:
+        j = sv.gemini_call(sv.VISION_MODELS, {'contents': [{'parts': [{'text': ask}]}],
+                                              'generationConfig': {'responseMimeType': 'application/json'}})
+        d = sv.gemini.extract_json(sv.gemini.response_text(j))
+        found = [x for x in d.get('ideas') or [] if isinstance(x, dict) and x.get('search')]
+        return found[:2], str(d.get('object') or '')
+    except Exception as e:  # noqa
+        sv.note('stand-in ideas', e)
+        return [], ''
+
+
+def model(query, line, audience):
+    """A turning 3D object as a clip, or None."""
+    try:
+        found = stock_3d.search(query)
+        for c in (sv.rank(line, query, found, audience) if found else [])[:2]:
+            try:
+                sv.download.n += 1
+                out = stock_3d.render(c, sv.TMP / ('standin_%03d.mov' % sv.download.n))
+                CREDITS.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
+                return out
+            except Exception as e:  # noqa
+                sv.note('3D model ' + c['provider'], e)
+    except Exception as e:  # noqa
+        sv.note('3D stand-in', e)
+    return None
+
+
+def stand_in(cfg, line, genre, audience, skip):
+    """What to show when there is no literal footage: {'picks'}, {'model'} or {'text'}. None = the spoken words."""
+    def attempt(x):
+        if x.get('text'):
+            return {'text': str(x['text'])}
+        if str(x.get('type')).lower() == 'model':
+            q = x.get('search') or ''
+            made = model(str(q[0] if isinstance(q, list) else q), line, audience)
+            return {'model': made} if made else None
+        picks = footage(x, line, genre, audience, skip)
+        return {'picks': picks} if picks else None
+
+    own = cfg.get('fallback') or []
+    for x in [own] if isinstance(own, (dict, str)) else own:
+        got = attempt({'search': [x]} if isinstance(x, str) else x)
+        if got:
+            return got
+    wanted = str(cfg.get('visual') or cfg.get('search') or line)
+    more, thing = ideas(line, wanted)
+    for x in more:
+        kind = str(x.get('type') or 'meme').lower()
+        got = attempt({'type': kind if kind in ('meme', 'video', 'image') else 'meme', 'search': x['search'],
+                       'visual': x.get('visual') or str(x['search'])})
+        if got:
+            return got
+    return attempt({'type': 'model', 'search': thing}) if thing else None
+
+
+def tell(where, entry):
+    used = ('other footage: ' + entry['picks'][0]['provider'] if entry.get('picks') else
+            'a 3D object' if entry.get('model') else 'words on screen')
+    sv.note('no literal footage', where + ', used ' + used)
+
+
 def find_assets(scene, genre, audience, skip, want):
     n = INDEX.get(id(scene))
+    line = scene['narration']
+    CTX[:] = [genre, audience]
+    picks = []
     if scene.get('cuts'):
-        picks, PLAN[n] = [], []
+        PLAN[n] = []
         for i, c in enumerate(scene['cuts']):
-            found = []
-            if c.get('search'):
-                used = skip | {p['url'] for p in picks}
-                found = _find(dict(c, narration=scene['narration']), genre, audience, used, 1)
+            used = skip | {p['url'] for p in picks}
+            typ = str(c.get('type') or 'auto').lower()
+            found = footage(c, line, genre, audience, used) if c.get('search') and typ != 'words' else []
+            entry = {'picks': found}
             if not found:
-                sv.note('cut', 'scene %d cut %d: no footage' % ((n or 0) + 1, i + 1))
-            PLAN[n].append(found[0] if found else None)
-            picks += found[:1]
+                entry = (stand_in(c, line, genre, audience, used) if typ != 'words' else None) or {}
+                if typ != 'words':
+                    tell('scene %d cut %d' % ((n or 0) + 1, i + 1), entry)
+            PLAN[n].append(entry)
+            picks += (entry.get('picks') or [])[:1]
     else:
-        picks = _find(scene, genre, audience, skip, want)
+        draft = dict(scene)  # a failed search writes a words screen into what it is given
+        before = len(sv.ERRORS)
+        picks = _find(draft, genre, audience, skip, want)
+        entry = None
+        if not picks and str(scene.get('type') or 'auto').lower() not in ('words', 'color'):
+            entry = stand_in(scene, line, genre, audience, skip)
+        if entry:
+            sv.ERRORS[before:] = [x for x in sv.ERRORS[before:] if not x.startswith('scene: nothing relevant')]
+            tell('scene %d' % ((n or 0) + 1), entry)
+            if entry.get('picks'):
+                picks = entry['picks']
+            else:
+                PLAN[n] = [entry]
+        elif 'layers' in draft:
+            scene['layers'] = draft['layers']
     # the layers were set aside so that none is dropped; a words screen keeps its own underneath
     scene['layers'] = (scene.get('layers') or []) + scene.pop('_layers', [])
     for l in scene['layers']:
@@ -130,11 +238,100 @@ def on_canvas(path, point):
     return 0.5 + (point[0] - 0.5) * w * k / fx.BW, 0.5 + (point[1] - 0.5) * h * k / fx.BH
 
 
-def planned(n, frames, out, looks, transition):
-    """The scene exactly as its `cuts` say: each one starts on its word and runs to the next."""
+def clips_for(entry, spare, taken, need):
+    """([(path, seconds, is still, focus, kind)], seconds left over). A short clip is followed by the next best one."""
+    own = entry.get('picks') or []
+    out, left = [], need
+    for i, pick in enumerate(own + spare):
+        if left <= 0.01:
+            break
+        if i and (pick['url'] in SEEN[0] or pick['url'] in taken):
+            continue
+        path = download(pick)
+        if not path:
+            continue
+        _, _, dur, fmt = fx.probe(path)
+        still = fx.is_still(fmt) or dur <= 0
+        take = left if still or dur >= left - HOLD else max(MIN_SHOT, dur)
+        if left - take < MIN_SHOT:
+            take = left
+        out.append((path, take, still, pick.get('focus') or (.5, .5), pick['kind']))
+        left -= take
+        SEEN[0].add(pick['url'])
+        CREDITS.add((pick['provider'] + ': ' + pick['credit'] + ' ' + pick['page']).strip())
+    return out, max(0.0, left)
+
+
+def visuals(n, c, entry, spare, taken, need):
+    """What fills one cut, in order: [(path, seconds, is still, focus, kind, stand-in without a clip)]."""
+    if not entry.get('picks'):
+        return [(None, need, False, None, '', entry)]
+    clips, left = clips_for(entry, spare, taken, need)
+    other = None
+    if left > GAP or not clips:
+        other = stand_in(c, SCENES[n]['narration'], CTX[0], CTX[1], set(SEEN[0])) or {}
+        if other.get('picks'):
+            more, left = clips_for(other, [], set(), left)
+            clips += more
+            other = None if left <= GAP else {}
+    out = [x + (None,) for x in clips]
+    if other is not None and left > 0.01:
+        out.append((None, left, False, None, '', other))
+    elif left > 0.01 and out:  # only a short stretch is left: the last clip stays on
+        out[-1] = (out[-1][0], out[-1][1] + left) + out[-1][2:]
+    return out
+
+
+def words_clip(n, start, size, part, text=''):
+    """The spoken words (or the package's `text`) popping up on the plain background."""
+    plain, ass = Path(str(part) + '.bg.mp4'), Path(str(part) + '.ass')
+    _shot(None, '', size, plain)
+    need, base = size / fx.FPS, scene_start(n)
+    said = [(w, t - base) for w, t, _ in scene_words(n)]
+    mine = [x for x in said if start - 0.05 <= x[1] < start + need - 0.05] or said[-2:]
+    groups = [mine[i:i + 2] for i in range(0, len(mine), 2)]
+    if text or not groups:
+        events = [(0.0, need, text)]
+    else:
+        begins = [0.0] + [max(0.0, g[0][1] - start) for g in groups[1:]]
+        events = [(a, b, ' '.join(w for w, _ in g)) for g, a, b in zip(groups, begins, begins[1:] + [need])]
+    rows = ['Dialogue: 0,%s,%s,big,{\\fscx40\\fscy40\\t(0,140,\\fscx100\\fscy100)}%s' % (
+        sv.ts(a), sv.ts(b), t.replace('{', '').replace('}', '').replace('\n', '\\N')) for a, b, t in events]
+    ass.write_text('[Script Info]\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n'
+                   'Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,Bold,BorderStyle,Outline,Shadow,Alignment,'
+                   'MarginL,MarginR,MarginV\nStyle: big,Noto Sans Devanagari,%d,&H00FFFFFF,&H00505050,1,1,6,6,5,60,60,0\n\n'
+                   '[Events]\nFormat: Layer,Start,End,Style,Text\n' % (fx.W, fx.H, min(fx.W, fx.H) * 15 // 100) +
+                   '\n'.join(rows) + '\n', encoding='utf-8')
+    fx.ff('-i', plain, '-vf', 'ass=%s:fontsdir=/usr/share/fonts/truetype/noto' % ass, '-frames:v', size, *fx.ENC, part)
+
+
+def model_clip(mov, size, part):
+    plain = Path(str(part) + '.bg.mp4')
+    _shot(None, '', size, plain)
+    composite(plain, [{'path': mov, 'mode': 'pip', 't0': 0.0, 't1': size / fx.FPS, 'pos': 'center', 'anim': 'none',
+                       'loop': True, 'size': 0.36 if fx.W > fx.H else 0.6}], part, size)
+
+
+def late_effects(part, names, t, size):
+    """Effects named on the whole scene, fired on its word inside whichever visual is showing then."""
+    k = int(t * fx.FPS)
+    chain = []
+    if 'freeze' in names and 0 < k < size:
+        chain.append('trim=end_frame=%d,tpad=stop_mode=clone:stop=%d' % (k + 1, size - k))
+    chain += [fx.LOOKS[x].replace('{t}', str(round(t, 3))) for x in names if x in fx.LOOKS]
+    if chain:
+        done = Path(str(part) + '.fx.mp4')
+        fx.ff('-i', part, '-vf', ','.join(chain), '-frames:v', size, *fx.ENC, done)
+        done.replace(part)
+
+
+def planned(n, frames, out, looks, hit, transition):
+    """The scene as its `cuts` say: each one starts on its word and runs to the next."""
     total = frames / fx.FPS
     base, words = scene_start(n), scene_words(n)
-    plan = SCENES[n]['cuts']
+    plan = SCENES[n].get('cuts') or [{}]
+    late = [x for x in looks if x in HITS]
+    looks = [x for x in looks if x not in HITS]
 
     def when(key, first=0):
         i = snd.find_word(words[first:], key) if key else None
@@ -149,46 +346,77 @@ def planned(n, frames, out, looks, transition):
             sv.note('cut', 'scene %d cut %d: word not usable, spaced evenly' % (n + 1, i + 1))
             t = starts[-1] + (total - starts[-1]) / (len(plan) - i + 1)
         starts.append(t)
-    parts = []
-    for j, (c, a, b) in enumerate(zip(plan, starts, starts[1:] + [total])):
-        size = round(b * fx.FPS) - round(a * fx.FPS)
+    parts, held = [], 0.0
+    taken = {e['picks'][0]['url'] for e in PLAN[n] if e.get('picks')}
+    spare = [p for e in PLAN[n] for p in (e.get('picks') or [])[1:]]
+    for j, (c, entry, a, b) in enumerate(zip(plan, PLAN[n], starts, starts[1:] + [total])):
+        first = round(a * fx.FPS)
+        size = round(b * fx.FPS) - first
         if size < 1:
             continue
-        part = Path(str(out) + '.%d.mp4' % j)
-        pick = PLAN[n][j]
+        start = first / fx.FPS
+        own_fx = list(c.get('fx') or [])
+        mine = list(looks) + list(c.get('look') or []) + own_fx + (['tv'] if c.get('frame') == 'tv' else [])
+        mine = list(dict.fromkeys(mine))
+        word = when(c.get('hit'))[0]
         try:
-            path = download(pick) if pick else None
-            if not path:
-                _shot(None, '', size, part)
-            else:
-                SEEN[0].add(pick['url'])
-                CREDITS.add((pick['provider'] + ': ' + pick['credit'] + ' ' + pick['page']).strip())
-                use, need = path, size / fx.FPS
-                if not length_of(path)[1] and fx.probe(path)[2] < need:
-                    use = piece(path, 0, need, Path(str(part) + '.src.mp4'))
-                t = when(c.get('hit'))[0]
-                more_looks = list(c.get('look') or []) + list(c.get('fx') or [])
-                if c.get('frame') == 'tv':
-                    more_looks.append('tv')
-                _shot(use, pick['kind'], size, part, c.get('move') or 'static',
-                      on_canvas(use, pick.get('focus') or (.5, .5)), max(0.2, t - a) if t is not None else 0.2,
-                      list(dict.fromkeys(looks + more_looks)), c.get('transition') or (transition if not j else 'cut'))
+            shows = visuals(n, c, entry, (entry.get('picks') or [])[1:] + spare, taken, size / fx.FPS)
         except Exception as e:  # noqa
             sv.note('cut scene %d' % (n + 1), e)
-            _shot(None, '', size, part)
-        parts.append(part)
+            shows = [(None, size / fx.FPS, False, None, '', {})]
+        done = 0.0
+        for k, (path, take, still, focus, kind, other) in enumerate(shows):
+            begin = round((start + done) * fx.FPS)
+            frames_here = (first + size if k >= len(shows) - 1 else round((start + done + take) * fx.FPS)) - begin
+            done += take
+            if frames_here < 1:
+                continue
+            at_start = begin / fx.FPS
+            end = at_start + frames_here / fx.FPS
+            part = Path(str(out) + '.%d_%d.mp4' % (j, k))
+            try:
+                if path:
+                    use, need = path, frames_here / fx.FPS
+                    dur = 0 if still else fx.probe(path)[2]
+                    if not still and dur < need:
+                        use = piece(path, 0, need, Path(str(part) + '.src.mp4'))
+                        held += need - dur
+                    struck = (k == 0) if word is None else (at_start <= max(word, a) < end)
+                    how = (c.get('move') or 'static') if struck else 'static'
+                    keep = mine if struck else [x for x in mine if x not in HITS]
+                    at = max(0.2, word - at_start) if word is not None and struck else 0.2
+                    _shot(use, kind, frames_here, part, how, on_canvas(use, focus), at, keep,
+                          c.get('transition') or (transition if not j and not k else 'cut'))
+                elif other.get('model'):
+                    model_clip(other['model'], frames_here, part)
+                else:
+                    words_clip(n, at_start, frames_here, part, other.get('text', ''))
+            except Exception as e:  # noqa
+                sv.note('cut scene %d' % (n + 1), e)
+                try:
+                    words_clip(n, at_start, frames_here, part)
+                except Exception:  # noqa
+                    _shot(None, '', frames_here, part)
+            if at_start <= hit < end:
+                try:
+                    late_effects(part, [x for x in late if x not in own_fx], hit - at_start, frames_here)
+                except Exception as e:  # noqa
+                    sv.note('scene effect %d' % (n + 1), e)
+            parts.append(part)
     sv.concat(parts, out)
-    polish.FOCUS[str(out)] = next((p.get('focus') for p in PLAN[n] if p and p.get('focus')), (.5, .5))
-    CUTS.append('- scene %d: %.1f s, %d cuts as written in the package' % (n + 1, total, len(parts)))
+    polish.FOCUS[str(out)] = next((e['picks'][0].get('focus') for e in PLAN[n]
+                                   if e.get('picks') and e['picks'][0].get('focus')), (.5, .5))
+    CUTS.append('- scene %d: %.1f s, %d visuals for %d cuts%s' % (
+        n + 1, total, len(parts), len(plan), ', %.1f s held on a last frame' % held if held > HOLD else ''))
 
 
 def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=(), transition='cut'):
     name = Path(out).stem
-    if src is None or not name.startswith('s') or '_' not in name:
-        return _shot(src, kind, frames, out, move, focus, hit, looks, transition)
-    n = int(name[1:].split('_')[0])
+    n = int(name[1:].split('_')[0]) if re.fullmatch(r's\d+_\d+', name) else None
     if n in PLAN:
-        return planned(n, frames, out, [x for x in looks if x not in HITS], transition)
+        return planned(n, frames, out, list(looks), hit, transition)
+    if src is None or n is None:
+        return _shot(src, kind, frames, out, move, focus, hit, looks, transition)
     total = frames / fx.FPS
     base = scene_start(n)
     marks = [round(a - base, 3) for _, a, _ in scene_words(n)]
@@ -226,12 +454,12 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
             at = max(0.2, word - a)
             # a move the scene asked for is kept; otherwise a sudden zoom on the word
             how = move if move not in ('slow_in', 'slow_out') else 'punch_in'
-        elif still and inside:
+        elif still and inside and move != 'static':
             at, how = inside[len(inside) // 2], 'punch_in'
         # a clip that has to come back is framed differently: in the TV, then tight
         if 'tv' in looks or (again == 1) or (still and again == 0 and n % 2):
             keep.append('tv')
-        elif again > 1:
+        elif again > 1 and move != 'static':
             at, how = 0.0, 'punch_in'
         part = Path(str(out) + '.%d.mp4' % j)
         try:
@@ -454,6 +682,24 @@ def plan(pkg):
     return reqs, counts
 
 
+# ------------------------------------------------------------------ score every sound, not only the first batch
+_score = snd.score
+
+
+def score(reqs):
+    """One listening call takes MAX_CLIPS clips, so a package with many sounds is scored in several."""
+    marks, start = {}, 0
+    while start < len(reqs):
+        end, count = start, 0
+        while end < len(reqs) and count + len(reqs[end]['clips']) <= snd.MAX_CLIPS:
+            count += len(reqs[end]['clips'])
+            end += 1
+        end = max(end, start + 1)
+        marks.update({(r + start, k): v for (r, k), v in _score(reqs[start:end]).items()})
+        start = end
+    return marks
+
+
 # ------------------------------------------------------------------ Gemini sometimes nests the point to frame
 _extract = sv.gemini.extract_json
 
@@ -484,6 +730,9 @@ def make(pkg, report):
     SCENES[:] = narrated(pkg)
     for n, s in enumerate(SCENES):
         INDEX[id(s)] = n
+        for x in [s] + list(s.get('cuts') or []):
+            if str(x.get('move')).lower() == 'none':
+                x['move'] = 'static'
         for i, l in enumerate(s.get('layers') or []):
             if isinstance(l.get('pos'), list):  # an exact spot, as [x, y] from 0 to 1
                 name = 'at%d_%d' % (n, i)
@@ -505,7 +754,7 @@ def make(pkg, report):
 
 sv.find_assets, sv.download, fx.shot, fx.composite = find_assets, download, shot, composite
 snd._tts, snd._mix, snd.fit, snd.request, snd.choose, snd.openverse = raw_tts, mix_effects, fit, request, choose, openverse
-sv.tts, sv.gemini.extract_json, sv.make, snd.plan = tts, extract_json, make, plan
+sv.tts, sv.gemini.extract_json, sv.make, snd.plan, snd.score = tts, extract_json, make, plan, score
 
 if __name__ == '__main__':
     sv.main()

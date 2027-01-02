@@ -76,7 +76,13 @@ question marks popping around a confused face, a headline card over a clip, big 
 The engine renders these as written.
 - `cuts`: list of visuals in order. Each: `on` (word it starts on; the first starts with the scene), `search`,
   `visual`, `type`, `source`, `focus_on`, `move` (none = still), `hit` (word the move and `fx` fire on), `look`, `fx`,
-  `frame`, `transition`. Any number; no automatic re-cutting, zoom or TV frame. A short clip holds its last frame.
+  `frame`, `transition`, `fallback`. Any number; no automatic re-cutting, zoom or TV frame. A short clip is followed
+  by the next best clip found for the scene; if none is left and over 1.5 s remain, a `fallback` visual fills it.
+- `fallback` (on a cut or a scene): what to show if the search finds nothing, tried in order. Each is a metaphor or
+  meme search (`search`, `visual`, `type`), a 3D object (`type: model`, `search`) or `text` to put on screen (a fact
+  goes here, checked by you). Without it, or if it fails too, Gemini suggests a metaphor, meme or object, and the
+  spoken words are shown as a last resort.
+- A scene's own `fx` still fire on its `on` word when the scene has `cuts`. `move: "none"` means no movement.
 - `layers`: any number, drawn in list order (later on top); text, arrows and circles are always above pictures.
   `until` (end word) instead of `dur`; `pos` may be [x, y] from 0 to 1. Give each a `pos` when several show at once.
   A clip leaves when it ends unless `loop: true`. A layer stays inside its own scene, so make the scene longer

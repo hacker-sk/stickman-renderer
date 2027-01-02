@@ -1,6 +1,7 @@
 # Stock Video package controls
 
 These add to jobs/stock_guide.md and jobs/stock_timing.md. Where they differ, this file is right.
+Genre presets, per-clip frames and text colour are in jobs/stock_preset.md.
 
 ## Scenes without narration
 A scene with no `narration` is kept and shown as a silent scene. It is left out only with `"skip": true`.
@@ -23,9 +24,7 @@ On any cut after the first, in any scene:
 Layers also take `at` in place of `on`.
 
 ## Automatic frames and overlays
-`auto_frames` (top level, or per scene): true or false. Left out, it is on only when the package names no `frame` and
-no `greenscreen` or `overlay` layer. Once the package asks for any itself, only the asked ones appear.
-`"frame": "none"` on a scene or cut keeps that picture bare.
+See jobs/stock_preset.md: the default follows the genre, and each scene or cut can decide for itself.
 
 ## Green-screen frames
 `green:tv`, `green:phone` and `green:billboard` are searched with several phrases. If no clip has a flat, still
@@ -44,5 +43,4 @@ search is tried. The report lists these as "weak sound used", so listen before p
 ## Still fixed
 - The length follows the voiceover, so it is an estimate until the voice is made.
 - One voice and style for the whole video.
-- Plain text pop-ups sit at top, center or lower.
 - `card` pictures and `model` objects are found by search only.

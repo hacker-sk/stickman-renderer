@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 COLOURS = [(230, 36, 54), (255, 150, 0), (124, 58, 237), (0, 150, 120)]
 PLACES = {'top': 0.2, 'center': 0.5, 'lower': 0.75}
+WHITE = (255, 255, 255)
 
 
 def put(canvas, src, cx, cy):
@@ -18,7 +19,7 @@ def put(canvas, src, cx, cy):
         canvas.alpha_composite(src, (max(0, x), max(0, y)), (left, top))
 
 
-def banner(text, font, width, height, colour):
+def banner(text, font, width, height, colour, ink=WHITE):
     """The tilted plate with the words on it. Hindi and Latin runs each get a font that has their letters."""
     runs = re.findall(r'[\u0900-\u097f]+|[^\u0900-\u097f]+', ' '.join(str(text).split()))
     size = min(width, height) // 7
@@ -41,9 +42,9 @@ def banner(text, font, width, height, colour):
     d.polygon(shape, fill=colour + (255,))
     d.line(shape + [shape[0]], fill=(255, 255, 255, 255), width=max(6, size // 12), joint='curve')
     x, base = (w - tw) / 2 + edge, (h - th) / 2 - top
+    stroke = (10, 10, 10) if sum(ink) > 200 else WHITE  # dark letters get a light edge
     for r, f in zip(runs, fonts):
-        d.text((x, base), r, font=f, anchor='ls', fill=(255, 255, 255, 255), stroke_width=edge,
-               stroke_fill=(10, 10, 10, 255))
+        d.text((x, base), r, font=f, anchor='ls', fill=ink + (255,), stroke_width=edge, stroke_fill=stroke + (255,))
         x += f.getlength(r)
     return im
 
@@ -59,11 +60,16 @@ def rays(radius):
     return im
 
 
-def render(text, out, seconds, width, height, fps, font, place='lower', number=0):
+def render(text, out, seconds, width, height, fps, font, place='lower', number=0, colour=None, ink=None, spot=None):
+    """`colour` is the plate, `ink` the letters, `spot` an exact (x, y) from 0 to 1 instead of `place`."""
     seconds = max(0.8, float(seconds))
-    plate = banner(text, font, width, height, COLOURS[number % len(COLOURS)])
+    plate = banner(text, font, width, height, colour or COLOURS[number % len(COLOURS)], ink or WHITE)
     burst = rays(int(max(plate.width * 0.65, plate.height * 1.7)))
     cx, cy = width / 2, height * PLACES.get(place, PLACES['lower'])
+    if spot:  # kept inside the frame
+        halfw, halfh = min(width, plate.width) / 2, min(height, plate.height) / 2
+        cx = min(width - halfw, max(halfw, width * spot[0]))
+        cy = min(height - halfh, max(halfh, height * spot[1]))
     rnd = random.Random(text)
     sparks = [(rnd.uniform(0, 6.283), rnd.uniform(0.5, 1.5), rnd.randint(5, 13)) for _ in range(26)]
     proc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s',

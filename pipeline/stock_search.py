@@ -225,6 +225,15 @@ def first_search(queries, kinds, skip):
     return out
 
 
+def opening(s, skip):
+    """The first search of one footage. A green screen or overlay takes videos only, with a full set from the video
+    libraries and another from the archives, so that photos do not use up its places."""
+    if s['kinds'] == ['video', 'archive']:
+        lists = first_search(s['queries'], ['video'], skip) + first_search(s['queries'], ['archive'], skip)
+        return [[c for c in l if c['kind'] == 'video'] for l in lists]
+    return first_search(s['queries'], s['kinds'], skip)
+
+
 def backup_search(queries, skip):
     """The other video sites, one after another, until there is enough."""
     names = [n for n, (k, _, _) in web.SITES.items() if k == 'video' and n not in FAST['video']]
@@ -490,7 +499,7 @@ def prepare(scene, genre, audience, skip):
     plain = [i for i, (s, _) in enumerate(wanted) if not s['source'] and s['kinds'] != ['model']
              and not (wanted[i][1] or {}).get('kind') == 'reddit']
     with ThreadPoolExecutor(max_workers=3) as ex:
-        first = dict(zip(plain, ex.map(lambda i: first_search(wanted[i][0]['queries'], wanted[i][0]['kinds'], skip), plain)))
+        first = dict(zip(plain, ex.map(lambda i: opening(wanted[i][0], skip), plain)))
 
     groups = []
     for i, (s, l) in enumerate(wanted):

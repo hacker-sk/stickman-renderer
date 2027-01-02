@@ -1,10 +1,10 @@
 """On top of stock_timing.py: faster footage search and better judging.
-- APIs and the sites that usually deliver are searched first; the other video sites only when that gives fewer than
-  MIN_POOL results or nothing passes.
+- APIs, Coverr's website, Tenor and Gifer are searched together first; the other video sites only when that gives
+  fewer than MIN_POOL results or nothing passes.
 - A page is never loaded twice, link words match whole words, a site is dropped after EMPTY_LIMIT empty searches in a
   row, and one site search gets about SITE_SECONDS.
-- Videos are judged from 4 moments in a 2x2 picture, and all footage of one scene goes to Gemini in one request.
-Green screens and overlays search as before.
+- Videos are judged from 4 moments in a 2x2 picture. All footage of one scene (its own or its cuts, and its picture
+  layers) is searched at once and goes to Gemini in one request.
 Run: python pipeline/stock_search.py jobs/stock.json"""
 import base64
 import io
@@ -26,13 +26,13 @@ stock_log, sync = stock_timing.stock_log, stock_timing.sync
 sv, fx = sync.sv, sync.fx
 lib, web = sv.lib, sv.web
 
-REMOVED = ('videezy', 'isorepublic', 'dareful')
+REMOVED = ('videezy', 'isorepublic', 'dareful', 'splitshire', 'life_of_vids', 'vidsplay', 'beachfront')
 for _name in REMOVED:
     web.SITES.pop(_name, None)
-FAST = {'video': ('mixkit', 'coverr_web'), 'meme': ('tenor_web', 'gifer')}
+FAST = {'video': ('coverr_web',), 'meme': ('tenor_web', 'gifer')}
 SITE_SECONDS, EMPTY_LIMIT, MIN_POOL, PER_FOOTAGE = 20, 3, 6, 20
 CELL, REQUEST_BYTES = 384, 12_000_000
-PAGES, LINKED, EMPTY, STRIPS, READY, TRIMMED = {}, {}, {}, {}, {}, {}
+PAGES, LINKED, EMPTY, STRIPS, READY, TRIMMED, LAYERS = {}, {}, {}, {}, {}, {}, {}
 
 
 # ------------------------------------------------------------------ one browser per fast site, so they run side by side
@@ -114,10 +114,19 @@ def visit(url, ext, deadline):
     return PAGES[(url, ext)] + (True,)
 
 
-def matches(link, words):
-    """Whole words only: "man" does not match "woman"."""
-    parts = set(re.split(r'[^a-z0-9]+', urlparse(link).path.lower()))
-    return any(w in parts or w + 's' in parts for w in words if len(w) > 2)
+def follows(name, kind, link, words):
+    """Is this link worth opening? Whole words only ("man" does not match "woman"). A footage page must share two
+    words of a longer search, so "flipping fast" does not open "fast-food". Other-language and duplicate copies of a
+    page are left alone."""
+    path = urlparse(link).path.lower()
+    if name == 'gifer' and not path.startswith('/en/'):
+        return False
+    if name == 'mixkit' and '/discover/' in path:
+        return False
+    parts = set(re.split(r'[^a-z0-9]+', path))
+    keys = {w for w in words if len(w) > 2}
+    need = 1 if kind == 'audio' else min(2, len(keys))
+    return bool(keys) and sum(w in parts or w + 's' in parts for w in keys) >= need
 
 
 def linked(name, link, url, ext, kind, deadline):
@@ -150,8 +159,12 @@ def site_search(name, q):
             files = web.own_files(name, media, url)
             if not files:
                 host = urlparse(url).netloc
-                follow = [l for l in links if urlparse(l).netloc == host and l.split('#')[0] != url and matches(l, words)]
-                for link in list(dict.fromkeys(follow))[:3]:
+                follow = {}
+                for l in links:
+                    l = l.split('#')[0]
+                    if urlparse(l).netloc == host and l.rstrip('/') != url.rstrip('/') and follows(name, kind, l, words):
+                        follow.setdefault(l.rstrip('/'), l)
+                for link in list(follow.values())[:3]:
                     if deadline - time.time() < 3:
                         break
                     files = files + linked(name, link, url, ext, kind, deadline)
@@ -189,7 +202,7 @@ def order(lists, skip):
 
 
 def first_search(queries, kinds, skip):
-    """APIs and the usual sites, all sites working at once."""
+    """APIs and the fast sites, all working at once."""
     sites = [n for k in kinds for n in FAST.get(k, ())]
     waiting = [[WORKERS[n].submit(web.search, n, q) for n in sites] for q in queries]
     fns = []
@@ -232,11 +245,11 @@ def merge(lists, pool=None):
     return dict(list(pool.items())[:PER_FOOTAGE])
 
 
-def pool_for(queries, kinds, source, skip):
-    """(candidates, were the backup sites used)."""
+def pool_for(queries, kinds, source, skip, first=None):
+    """(candidates, were the backup sites used). `first` = a first search already made."""
     if source:
         return list(merge([sv.search(q, kinds, skip, source) for q in queries]).values()), True
-    pool = merge(first_search(queries, kinds, skip))
+    pool = merge(first_search(queries, kinds, skip) if first is None else first)
     backup = False
     if 'video' in kinds and len(pool) < MIN_POOL:
         backup = True
@@ -388,6 +401,32 @@ def spec(scene, genre):
             'key': (scene['narration'], wanted, tuple(kinds), tuple(queries), source)}
 
 
+def layer_spec(l, line):
+    """What a picture layer needs searched, or None (drawn layers, emoji, a given address)."""
+    kind = l.get('kind')
+    q = str(l.get('search') or '')
+    if kind in ('text', 'arrow', 'circle', 'title', 'stamp', 'icon', 'emoji', 'memegen'):
+        return None
+    if l.get('url') and kind not in ('card', 'model', 'greenscreen', 'overlay'):
+        return None
+    if not q and kind != 'reddit':
+        return None
+    queries = [q]
+    if kind in ('greenscreen', 'overlay'):
+        queries = [q + (' green screen' if kind == 'greenscreen' else ' black background')]
+        kinds = ['video', 'archive']
+    elif kind in ('image', 'sticker', 'card'):
+        kinds = ['photo']
+    elif kind == 'model':
+        kinds = ['model']
+    else:
+        kinds = ['meme']
+    if kind == 'card':
+        line = str(l.get('title') or line)
+    return {'kinds': kinds, 'queries': queries, 'wanted': str(l.get('visual') or q or 'a funny meme that fits the line'),
+            'source': l.get('source'), 'line': line, 'focus_on': ''}
+
+
 def group(scene, s, cands):
     return {'line': scene['narration'], 'wanted': s['wanted'], 'focus_on': scene.get('focus_on', ''), 'cands': cands}
 
@@ -427,34 +466,106 @@ def find_assets(scene, genre, audience, skip, want):
 
 
 def prepare(scene, genre, audience, skip):
-    """Search every cut of a scene first, then have all of them judged together."""
+    """Search all footage of a scene at once (its own or its cuts, and its picture layers), then judge it together.
+    What gets nothing from the first batch is searched on the backup sites and judged together once more."""
     READY.clear()
-    groups = []
-    for c in scene.get('cuts') or []:
+    LAYERS.clear()
+    number = sync.INDEX.get(id(scene))
+    line = scene['narration']
+    wanted = []  # (what to search, the layer it is for or None)
+    cuts = scene.get('cuts') or []
+    for c in cuts or [scene]:
         if not c.get('search'):
             continue
-        cut = dict(c, narration=scene['narration'])
-        s = spec(cut, genre)
+        item = dict(c, narration=line)
+        s = spec(item, genre)
         if s:
-            cands, backup = pool_for(s['queries'], s['kinds'], s['source'], skip)
-            groups.append(dict(group(cut, s, cands), key=s['key'], backup=backup))
-    if groups:
-        judge(groups, audience)
+            wanted.append((dict(s, line=line, focus_on=item.get('focus_on', '')), None))
+    for l in scene.get('_layers') or scene.get('layers') or []:
+        s = layer_spec(l, line)
+        if s:
+            wanted.append((s, l))
+
+    # source-limited searches and 3D models stay on the main thread, which owns the main browser
+    plain = [i for i, (s, _) in enumerate(wanted) if not s['source'] and s['kinds'] != ['model']
+             and not (wanted[i][1] or {}).get('kind') == 'reddit']
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        first = dict(zip(plain, ex.map(lambda i: first_search(wanted[i][0]['queries'], wanted[i][0]['kinds'], skip), plain)))
+
+    groups = []
+    for i, (s, l) in enumerate(wanted):
+        kind = (l or {}).get('kind')
+        try:
+            if kind == 'reddit':
+                cands, backup = list(lib.reddit_meme(l.get('subreddit')))[:8], True
+            elif kind == 'model':
+                cands, backup = director.stock_3d.search(s['queries'][0]), True
+            else:
+                cands, backup = pool_for(s['queries'], s['kinds'], s['source'], skip, first.get(i))
+                if kind in ('greenscreen', 'overlay'):
+                    cands = [c for c in cands if c['kind'] == 'video']
+        except Exception as e:  # noqa  this one then searches on its own
+            sv.note('grouped search', e)
+            continue
+        groups.append(dict(s, cands=cands, backup=backup, layer=l))
+        stock_log.searched(number, 1)
+    if not groups:
+        return
+    judge(groups, audience)
+
+    retry = []
     for g in groups:
-        READY.setdefault(g['key'], []).append(g)
+        if g['picks'] or g['backup'] or 'video' not in g['kinds']:
+            continue
+        g['backup'] = True
+        try:
+            seen = skip | {c['url'] for c in g['cands']}
+            more = list(merge([backup_search(g['queries'], seen)]).values())
+        except Exception as e:  # noqa
+            sv.note('backup search', e)
+            continue
+        if more:
+            retry.append((g, dict(g, cands=more)))
+    if retry:
+        judge([r for _, r in retry], audience)
+        for g, r in retry:
+            g['picks'], g['cands'] = r['picks'], g['cands'] + r['cands']
+
+    for g in groups:
+        if g['layer'] is None:
+            READY.setdefault(g['key'], []).append(g)
+        else:
+            LAYERS[id(g['layer'])] = g
 
 
 _search_assets = sync.search_assets
 
 
 def search_assets(scene, genre, audience, skip, want):
-    if scene.get('cuts'):
-        try:
-            prepare(scene, genre, audience, skip)
-        except Exception as e:  # noqa  each cut then searches on its own
-            READY.clear()
-            sv.note('grouped search', e)
+    try:
+        prepare(scene, genre, audience, skip)
+    except Exception as e:  # noqa  each footage then searches on its own
+        READY.clear()
+        LAYERS.clear()
+        sv.note('grouped search', e)
     return _search_assets(scene, genre, audience, skip, want)
+
+
+_layer = sv.layer_asset
+
+
+def layer_asset(l, line, audience):
+    """A layer searched and judged with the rest of its scene uses that result instead of asking again."""
+    g = LAYERS.pop(id(l), None)
+    if g is None:
+        return _layer(l, line, audience)
+    saved = sv.search, sv.rank, director.rank
+    sv.search = lambda *a, **k: list(g['cands'])
+    sv.rank = director.rank = lambda *a, **k: list(g['picks'])
+    try:
+        return _layer(l, line, audience)
+    finally:
+        sv.search, sv.rank, director.rank = saved
 
 
 # ------------------------------------------------------------------ a picked video starts at its best moment
@@ -481,6 +592,7 @@ def download(c, limit_mb=90):
 
 
 sync._find, sync.search_assets, sync._download = find_assets, search_assets, download
+sv.layer_asset = layer_asset
 
 if __name__ == '__main__':
     sv.main()

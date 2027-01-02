@@ -1,7 +1,7 @@
 """Timing rules on top of stock_sound.py: cuts on spoken words, short clips never looped to fill time, sudden punch zooms
-instead of constant slow zooms, sounds landed on words, no dead air. No extra API calls.
+instead of constant slow zooms, sounds landed on words, no dead air.
+A package may direct a scene itself (`cuts`, stacked `layers`, several `ambience`): then it is rendered as written.
 Run: python pipeline/stock_sync.py jobs/stock.json"""
-import math
 import sys
 import wave
 from pathlib import Path
@@ -19,6 +19,7 @@ TONE = ['']
 DEAD = set()
 TRIGGERED = set()  # scenes that name a trigger word, an effect or a move: only these get a zoom on a word
 HITS = ('flash', 'bw_hit', 'red_hit', 'invert', 'blur_hit', 'freeze')
+SCENES, INDEX, PLAN = [], {}, {}  # narrated scenes, id(scene) -> number, number -> one pick per package cut
 
 
 # ------------------------------------------------------------------ words
@@ -62,9 +63,32 @@ _find, _download = sv.find_assets, sv.download
 
 
 def find_assets(scene, genre, audience, skip, want):
-    # long lines need more than one good asset, so search on until there are enough
-    want = max(want, min(3, math.ceil(len(str(scene.get('narration', '')).split()) / 6)))
-    picks = _find(scene, genre, audience, skip, want)
+    n = INDEX.get(id(scene))
+    if scene.get('cuts'):
+        picks, PLAN[n] = [], []
+        for i, c in enumerate(scene['cuts']):
+            found = []
+            if c.get('search'):
+                used = skip | {p['url'] for p in picks}
+                found = _find(dict(c, narration=scene['narration']), genre, audience, used, 1)
+            if not found:
+                sv.note('cut', 'scene %d cut %d: no footage' % ((n or 0) + 1, i + 1))
+            PLAN[n].append(found[0] if found else None)
+            picks += found[:1]
+    else:
+        picks = _find(scene, genre, audience, skip, want)
+    # the layers were set aside so that none is dropped; a words screen keeps its own underneath
+    scene['layers'] = (scene.get('layers') or []) + scene.pop('_layers', [])
+    for l in scene['layers']:
+        if l.get('until'):
+            words = scene_words(n)
+            a = snd.find_word(words, l.get('on'))
+            b = snd.find_word(words[a or 0:], l['until'])
+            if b is None:
+                sv.note('trigger word not found', l['until'])
+            else:
+                start = words[a][1] - scene_start(n) if a is not None else 0.2
+                l['dur'] = max(0.3, words[(a or 0) + b][2] - scene_start(n) - start)
     PICKS[:], SEEN[:] = picks, [skip]
     return picks
 
@@ -106,11 +130,65 @@ def on_canvas(path, point):
     return 0.5 + (point[0] - 0.5) * w * k / fx.BW, 0.5 + (point[1] - 0.5) * h * k / fx.BH
 
 
+def planned(n, frames, out, looks, transition):
+    """The scene exactly as its `cuts` say: each one starts on its word and runs to the next."""
+    total = frames / fx.FPS
+    base, words = scene_start(n), scene_words(n)
+    plan = SCENES[n]['cuts']
+
+    def when(key, first=0):
+        i = snd.find_word(words[first:], key) if key else None
+        return (None, first) if i is None else (words[first + i][1] - base, first + i + 1)
+
+    starts, after = [0.0], 0
+    for i, c in enumerate(plan):
+        t, after = when(c.get('on'), after)
+        if not i:
+            continue
+        if t is None or not starts[-1] + 0.1 < t < total - 0.1:
+            sv.note('cut', 'scene %d cut %d: word not usable, spaced evenly' % (n + 1, i + 1))
+            t = starts[-1] + (total - starts[-1]) / (len(plan) - i + 1)
+        starts.append(t)
+    parts = []
+    for j, (c, a, b) in enumerate(zip(plan, starts, starts[1:] + [total])):
+        size = round(b * fx.FPS) - round(a * fx.FPS)
+        if size < 1:
+            continue
+        part = Path(str(out) + '.%d.mp4' % j)
+        pick = PLAN[n][j]
+        try:
+            path = download(pick) if pick else None
+            if not path:
+                _shot(None, '', size, part)
+            else:
+                SEEN[0].add(pick['url'])
+                CREDITS.add((pick['provider'] + ': ' + pick['credit'] + ' ' + pick['page']).strip())
+                use, need = path, size / fx.FPS
+                if not length_of(path)[1] and fx.probe(path)[2] < need:
+                    use = piece(path, 0, need, Path(str(part) + '.src.mp4'))
+                t = when(c.get('hit'))[0]
+                more_looks = list(c.get('look') or []) + list(c.get('fx') or [])
+                if c.get('frame') == 'tv':
+                    more_looks.append('tv')
+                _shot(use, pick['kind'], size, part, c.get('move') or 'static',
+                      on_canvas(use, pick.get('focus') or (.5, .5)), max(0.2, t - a) if t is not None else 0.2,
+                      list(dict.fromkeys(looks + more_looks)), c.get('transition') or (transition if not j else 'cut'))
+        except Exception as e:  # noqa
+            sv.note('cut scene %d' % (n + 1), e)
+            _shot(None, '', size, part)
+        parts.append(part)
+    sv.concat(parts, out)
+    polish.FOCUS[str(out)] = next((p.get('focus') for p in PLAN[n] if p and p.get('focus')), (.5, .5))
+    CUTS.append('- scene %d: %.1f s, %d cuts as written in the package' % (n + 1, total, len(parts)))
+
+
 def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=(), transition='cut'):
     name = Path(out).stem
     if src is None or not name.startswith('s') or '_' not in name:
         return _shot(src, kind, frames, out, move, focus, hit, looks, transition)
     n = int(name[1:].split('_')[0])
+    if n in PLAN:
+        return planned(n, frames, out, [x for x in looks if x not in HITS], transition)
     total = frames / fx.FPS
     base = scene_start(n)
     marks = [round(a - base, 3) for _, a, _ in scene_words(n)]
@@ -190,7 +268,7 @@ def composite(base, layers, out, frames):
     for l in layers:
         l = dict(l)
         _, _, dur, fmt = fx.probe(l['path'])
-        if l['mode'] in ('pip', 'key') and not fx.is_still(fmt) and dur > 0:
+        if l['mode'] in ('pip', 'key') and not l.get('loop') and not fx.is_still(fmt) and dur > 0:
             l['t1'] = min(l['t1'], l['t0'] + max(1.0, dur))
         ready.append(l)
     _composite(base, ready, out, frames)
@@ -281,11 +359,16 @@ def mix_effects(voice, items, out):
         elif words and not req.get('on'):
             at = max(words[0][1], words[-1][2] - 0.15)
         end = next((b for b in polish.BOUNDS if b > at + 0.05), at + polish.MAX_SOUND)
+        longest, asked = polish.MAX_SOUND, float(req.get('dur') or 0)
         try:
-            a = polish.prepare(polish.samples(path, 12), level, max(1.6, end - at + 0.8), min(1.5, max(0.3, vol / 0.4)))
+            polish.MAX_SOUND = asked or longest
+            a = polish.prepare(polish.samples(path, 12), level, asked or max(1.6, end - at + 0.8),
+                               min(1.5, max(0.3, vol / 0.4)))
         except Exception as e:  # noqa
             sv.note('sound', e)
             continue
+        finally:
+            polish.MAX_SOUND = longest
         i = max(0, int((at - (0 if req.get('at') == 'pause' else lead_in(a))) * RATE))
         size = max(0, min(len(a), len(mix) - i))
         mix[i:i + size] += a[:size]
@@ -349,6 +432,28 @@ def openverse(q, bed):
         raise
 
 
+_plan = snd.plan
+
+
+def narrated(pkg):
+    return [s for s in pkg['scenes'] if str(s.get('narration', '')).strip()]
+
+
+def plan(pkg):
+    """`ambience` may also be a list: several background sounds at different moments of one scene."""
+    scenes = narrated(pkg)
+    many = {n: s.pop('ambience') for n, s in enumerate(scenes) if isinstance(s.get('ambience'), list)}
+    reqs, counts = _plan(pkg)
+    for n, items in many.items():
+        for x in items:
+            req = snd.request(x, 'bed', n, scenes[n]['narration'], len(reqs))
+            if req:
+                req['span'] = max(1, min(int(req.get('scenes') or 1), snd.BED_SCENES))
+                reqs.append(req)
+                snd.BEDS.append(req)
+    return reqs, counts
+
+
 # ------------------------------------------------------------------ Gemini sometimes nests the point to frame
 _extract = sv.gemini.extract_json
 
@@ -376,7 +481,17 @@ def make(pkg, report):
                    'documentary music scores 0-5 unless asked for')
     for s in pkg['scenes']:
         s['shots'] = 1  # one call per scene; the cuts are planned here
-    for n, s in enumerate(x for x in pkg['scenes'] if str(x.get('narration', '')).strip()):
+    SCENES[:] = narrated(pkg)
+    for n, s in enumerate(SCENES):
+        INDEX[id(s)] = n
+        for i, l in enumerate(s.get('layers') or []):
+            if isinstance(l.get('pos'), list):  # an exact spot, as [x, y] from 0 to 1
+                name = 'at%d_%d' % (n, i)
+                fx.POS[name] = tuple(l['pos'][:2])
+                l['pos'] = name
+            elif not l.get('pos') and l.get('kind') not in ('text', 'arrow', 'circle', 'title'):
+                l['pos'] = 'auto'
+        s['_layers'] = s.pop('layers', None) or []
         if (s.get('on') or s.get('fx') or s.get('move') not in (None, 'slow_in', 'slow_out')
                 or set(s.get('look') or []) & set(HITS)):
             TRIGGERED.add(n)
@@ -390,7 +505,7 @@ def make(pkg, report):
 
 sv.find_assets, sv.download, fx.shot, fx.composite = find_assets, download, shot, composite
 snd._tts, snd._mix, snd.fit, snd.request, snd.choose, snd.openverse = raw_tts, mix_effects, fit, request, choose, openverse
-sv.tts, sv.gemini.extract_json, sv.make = tts, extract_json, make
+sv.tts, sv.gemini.extract_json, sv.make, snd.plan = tts, extract_json, make, plan
 
 if __name__ == '__main__':
     sv.main()

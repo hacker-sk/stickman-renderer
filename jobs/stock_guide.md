@@ -8,10 +8,11 @@ jobs/stock_report.md (what each scene used, footage scores, sounds, warnings).
   effects, meme sounds, and short background sounds (`ambience`).
 - A background sound is NOT needed on every line. Use one only to raise the impact of a particular line or phrase,
   timed to that moment. Most lines have none.
-- No glitch effect. No effect or transition without a reason; the default is a hard cut and a slow zoom.
+- No glitch effect. No effect or transition without a reason; the default is a hard cut on a still frame, with a
+  zoom only on a trigger word.
 - Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
   screen only when the words themselves are the point.
-- A layer only when it adds a joke, a clue or emphasis. Most scenes have none. One picture layer per scene at most.
+- A layer only when it adds a joke, a clue or emphasis. The package decides how many show at once.
 - Captions are off unless `captions: true`.
 - Landscape 1920x1080 unless `format: vertical`.
 - Comedy, roast and compilation scenes look for reaction clips (memes) before stock footage.
@@ -70,6 +71,17 @@ question marks popping around a confused face, a headline card over a clip, big 
   - sticker: round picture in a corner (`search` or `url`).
   - model: a turning 3D model (`search`, a simple object name such as chair, clock, camera).
   - meme, reddit, memegen, emoji, icon, image, greenscreen, overlay, arrow, circle.
+
+## Directing a scene yourself
+The engine renders these as written.
+- `cuts`: list of visuals in order. Each: `on` (word it starts on; the first starts with the scene), `search`,
+  `visual`, `type`, `source`, `focus_on`, `move` (none = still), `hit` (word the move and `fx` fire on), `look`, `fx`,
+  `frame`, `transition`. Any number; no automatic re-cutting, zoom or TV frame. A short clip holds its last frame.
+- `layers`: any number, drawn in list order (later on top); text, arrows and circles are always above pictures.
+  `until` (end word) instead of `dur`; `pos` may be [x, y] from 0 to 1. Give each a `pos` when several show at once.
+  A clip leaves when it ends unless `loop: true`. A layer stays inside its own scene, so make the scene longer
+  (with `cuts`) for a layer that must last across several visuals.
+- `ambience` may be a list. `sfx` objects take `dur` (seconds, up to 12).
 
 ## How sounds are chosen
 Freesound, Openverse, MyInstants and the sound sites are searched; their titles, tags, length and popularity make a

@@ -100,8 +100,20 @@ def post(url, *a, **k):
     return Reply(answer(k['json']['contents'][0]['parts']))
 
 
+class File:
+    status_code, headers = 200, {'content-type': 'image/jpeg'}
+
+    def __init__(self, path):
+        self.content = Path(path).read_bytes()
+
+    def raise_for_status(self):
+        pass
+
+
 def offline(url, *a, **k):
     import requests
+    if str(url).startswith(str(MEDIA)):  # a stand-in preview picture
+        return File(url)
     raise requests.ConnectionError('offline dry run')
 
 
@@ -174,6 +186,19 @@ def packages():
     }
 
 
+def shown_at(shot, t, source):
+    """The second of `source` that the frame at `t` of `shot` looks most like."""
+    import numpy as np
+
+    def frame(path, at):
+        raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', str(at), '-i', str(path), '-frames:v', '1', '-vf',
+                              'scale=320:180,format=gray', '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).astype(float)
+
+    seen = frame(shot, t)
+    return min((float(np.abs(seen - frame(source, i / 4)).mean()), i / 4) for i in range(76))[1]
+
+
 # ------------------------------------------------------------------ one scenario, in its own process
 def child(name):
     sys.path.insert(0, str(ROOT))
@@ -211,18 +236,26 @@ def child(name):
                 bases, got = ['meme.gif'] * 3, 'meme'
             else:
                 bases, got = ['video.mp4', 'long.mp4', 'short.mp4'], 'video'
-            return [lib.cand('stand_' + kind, got, copy(b, '%s %s %d' % (kind, q, i)), '', 'dry run')
-                    for i, b in enumerate(bases)]
+            paths = [copy(b, '%s %s %d' % (kind, q, i)) for i, b in enumerate(bases)]
+            return [lib.cand('stand_' + kind, got, p, p if got == 'photo' else '', 'dry run') for p in paths]
         find.__name__ = 'stand_' + kind
         return find
 
     for kind in list(lib.LIBS):
         lib.LIBS[kind] = [(library(kind), None)]
-    stand_photo = lambda *a, **k: lib.cand('stand_extra', 'photo', copy('photo.jpg', str(a)), '', 'dry run')
+    def stand_photo(*a, **k):
+        p = copy('photo.jpg', str(a))
+        return lib.cand('stand_extra', 'photo', p, p, 'dry run')
     lib.emoji = lib.memegen = stand_photo
     lib.reddit_meme = lambda sub=None: [stand_photo(sub)]
     director.stock_3d.search = lambda q: []
-    search.load_logged = lambda url, ext, deadline: ([], [])
+    top._load = lambda url, ext, deadline: ([], [])
+
+    class Page:
+        def evaluate(self, js, ext):
+            return [{'https://sounds.test/a.mp3': 'dramatic boom hit'}, 'search results']
+
+    web.page = Page
     web.press_download = lambda *a: ''
     snd.myinstants = lambda q, bed: [] if MODE['empty'] else [
         snd.item('myinstants', copy('sound.wav', '%s %d' % (q, i)), q) for i in range(3)]
@@ -254,7 +287,13 @@ def child(name):
             'broad retry grouped': 'broad retry: 2 footage' in log,
             'green screen asked for': any('flat green screen' in w for w in WANTED),
             'overlay asked for': any('black background' in w for w in WANTED),
+            'given clip plays from its start': abs(shown_at(sv.TMP / 's06_0.mp4', 1.0, MEDIA / 'long.mp4') - 6) <= 0.3,
+            'given clip not chopped': bool(re.search(r'scene 7: [\d.]+ s, 1 shots from 1 clips(?!,)', report)),
+            'photo pictures found': 'nothing found for image' not in report,
         }
+        top._load = lambda url, ext, deadline: (['https://sounds.test/a.mp3'], [])
+        search.load_logged('https://sounds.test/', 'mp3', 0)
+        checks['sound page text read'] = snd.DETAILS.get('https://sounds.test/a.mp3') == 'dramatic boom hit'
     checks['progress shown'] = '[scenes ' in log
     out += ['checks: ' + ', '.join('%s=%s' % (k, 'PASS' if v else 'FAIL') for k, v in checks.items())]
     keep = re.search(r'\| scene \| seconds.*?(?=\nWhere the time went|\Z)', report, re.S)

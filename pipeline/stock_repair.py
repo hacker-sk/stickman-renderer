@@ -2,7 +2,9 @@
 - Green screens and overlays are judged for their green area or black background.
 - The broad retry (videos, photos and memes) of a scene goes to Gemini in one request too.
 - A genre that turns automatic frames on still leaves them off when the package asks for frames of its own.
-- A clip given with "url" and "start" plays from there to its end, not just 6 seconds.
+- A clip given with "url" and "start" plays from exactly there to its end: not just 6 seconds, and without the
+  renderer's skip into long clips or a cut back to the beginning. A shorter one holds its last frame.
+- Sound sites opened by the website search give the text beside each sound again, for ranking.
 Run: python pipeline/stock_repair.py jobs/stock.json"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -12,10 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pipeline import stock_preset as preset  # noqa: E402  (installs the earlier layers)
 
 control, director, sync, sv, fx = preset.control, preset.director, preset.sync, preset.sv, preset.fx
-search = control.search
+search, snd, web = control.search, preset.snd, sv.web
 BROAD = ['video', 'photo', 'meme']
 NEEDED = {'greenscreen': '%s, with a flat green screen area', 'overlay': '%s on a plain black background'}
 GIVEN = {}
+PLAYED = set()  # the package's own clips: played once, from their start
 
 
 # ------------------------------------------------------------------ green screens and overlays
@@ -86,13 +89,20 @@ def settings(pkg):
         del pkg['auto_frames']  # stock_control decides: on, unless the package asks for frames itself
 
 
-# ------------------------------------------------------------------ a given clip keeps its full length
+# ------------------------------------------------------------------ a given clip plays from its start, in full
 _download = sync._download
 
 
 def download(c, limit_mb=90):
     if c.get('provider') != 'direct':
         return _download(c, limit_mb)
+    path = given(c, limit_mb)
+    if path and c.get('kind') == 'video':
+        PLAYED.add(str(path))
+    return path
+
+
+def given(c, limit_mb):
     path = search._download(c, limit_mb)  # without the 6 second trim
     start = c.get('start') or 0
     if not path or start <= 0 or c.get('kind') != 'video':
@@ -110,6 +120,37 @@ def download(c, limit_mb=90):
     return GIVEN[(str(path), start)]
 
 
+_length_of, _sync_shot = sync.length_of, sync._shot
+
+
+def length_of(path):
+    # no limit, so it is never chopped up, framed as a repeat or swapped for another clip
+    return (999.0, False) if str(path) in PLAYED else _length_of(path)
+
+
+def from_start(src, kind, frames, out, *args, **kwargs):
+    if src is not None and str(src) in PLAYED:  # a piece of the exact length, so a long clip is not skipped into
+        src = sync.piece(src, 0, frames / fx.FPS, Path(str(out) + '.from.mp4'))
+    return _sync_shot(src, kind, frames, out, *args, **kwargs)
+
+
+# ------------------------------------------------------------------ the text beside each sound on a website
+_load = search.load_logged
+
+
+def load_logged(url, ext, deadline):
+    media, links = _load(url, ext, deadline)
+    if 'mp3' in ext:
+        try:
+            found, title = web.page().evaluate(snd.PAGE_TEXT, ext)
+            for u in media:
+                snd.DETAILS[u] = found.get(u) or snd.DETAILS.get(u) or title
+        except Exception:  # noqa
+            pass
+    return media, links
+
+
+sync.length_of, sync._shot, search.load_logged = length_of, from_start, load_logged
 search.layer_spec, search.prepare = layer_spec, prepare
 control._find, preset.settings, sync._download = find, settings, download
 

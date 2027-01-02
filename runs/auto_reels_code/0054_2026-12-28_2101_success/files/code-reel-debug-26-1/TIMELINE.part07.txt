@@ -1,0 +1,1315 @@
+Labels: ["गणित", "नहीं देखा"]. At most 2 labels, size 48 or more, inside x 80..1000, not on face or each other. Use T.label? Or H.text? The library has T.label(text,x,y,k,color,background). But previous error was about A.fx background. T.label might have background option? The example shows A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). So maybe labels are done via A.fx('tag')? But the user says Labels: ["गणित", "नहीं देखा"]. Could use H.text directly with timing. Or T.label. Let's check documentation: T.label(text,x,y,k,color,background). It has background option. But previous error was specifically A.fx unknown option "background". T.label might accept background. To be safe, maybe use H.text with alpha controlled by k, and draw a rect behind? But no random rectangles. Hmm.
+
+Actually, the example uses A.fx('tag',{text:...}). So maybe labels are A.fx('tag'). But the user explicitly says Labels: ["गणित", "नहीं देखा"]. We can use H.text for them with timing. Let's use H.text with color and maybe a slight background via H.rect? But rule says no decoration made of random rectangles. A label background might be okay but to be safe, just use H.text with a solid color and maybe a subtle shadow? No H.glow. Let's just use H.text with white or black color depending on background. Lab size 48+. We can time them with T.seg.
+
+Structure:
+- A.bg('lab',{time:'day'});
+- A.cam('push',p,.5);
+- Define progress variables.
+- Scientist: pose changes from stand to point (tapping calculator) maybe. face: think or happy? The scientist is thinking about wormhole. face: think.
+- Calculator: appears or is tapped. Maybe scale grows when tapped.
+- Thought cloud: appears above scientist, showing wormhole. k controls appearance.
+- Labels: "गणित" appears when calculator tapped, "नहीं देखा" appears with thought cloud or after.
+
+Timing beats:
+Beat 1 (p 0.0 to 0.4): Scientist stands, calculator appears, scientist taps it (pose point).
+Beat 2 (p 0.4 to 0.8): Thought cloud appears with wormhole image. Label "गणित" maybe.
+Beat 3 (p 0.8 to 1.0): Label "नहीं देखा" appears, thought cloud persists.
+
+Let's define variables:
+const T=H.T;
+const tap=T.ease(T.seg(p,0.0,0.4));
+const think=T.ease(T.seg(p,0.4,0.8));
+const show=T.ease(T.seg(p,0.8,1.0));
+const idle=Math.sin(t*3)*5; // small idle motion. But Math is allowed? The rule says no Math.random, no while loops. Math.sin is fine. But maybe use t directly for idle: x offset = Math.sin(t*2)*10. That's okay.
+
+Wait, "Declare every variable." So const/let/var for all.
+
+Scientist:
+A.who('scientist', 540 + idleX, 1290, 1.4, {pose: tap<1?'stand':'point', face:'think'});
+But pose can be 'stand' then 'point'. Actually pose is a string, not a number. The API says pose: stand walk run point think cheer shock sit namaste wave carry read. So we can switch based on tap. Maybe {pose: tap<0.5?'stand':'point', face:'think'}. But we need smooth transition? pose is discrete. That's fine.
+
+Calculator:
+A.thing('calculator', 700, 1200, 0.8 + 0.2*tap, {flip:false}); // bottom centre y=1200? But ground is 1290. If calculator is on a desk, y could be 1200 (floating? or on surface). Rule: Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating. Calculator at y=1200 is not ground, but could be on a desk (floating? not clearly). Maybe better to place it on ground near scientist: x=720, y=1290, scale=0.7. But then scientist tapping it from x=540 is far. Maybe scientist is holding it? A.thing at x=540, y=1000 (held in hand). But then it covers scientist. Could offset x to 620, y=1050, scale=0.6. That's smaller and to the side. Let's do calculator at x=640, y=1100, scale=0.7. It's not covering scientist (scientist width ~235 at x=540, so right edge ~657. Calculator at x=640 might slightly overlap. Let's put scientist at x=500, calculator at x=700. But main subject centred near x=540. So scientist x=540. Calculator at x=760, y=1150, scale=0.6. That's separate. Scientist tapping it? Pose 'point' towards calculator. That works.
+
+Thought cloud:
+A.fx('think', {x:540, y:500, k:think, draw:()=>{ ... }});
+But y=500 is within 260..1340. Thought cloud above scientist. The draw function uses 0,0 as centre. We can draw a wormhole tunnel: concentric ellipses. But need to avoid random decoration. Let's draw a simple tunnel: H.ellipse(0,0,60*k,40*k,'#222'), H.ellipse(0,0,40*k,25*k,'#444'), H.ellipse(0,0,20*k,12*k,'#666'). But colors? H.ellipse takes color. That's fine. It's representational.
+
+Wait, the rule says "Never redraw by hand something they draw." Does that mean we shouldn't use H.circle etc to draw things that the library could draw? The library has H.ellipse, H.circle. Using them is fine. The restriction is probably about not reimplementing A.who or A.thing manually. So using H.ellipse for the wormhole picture inside think is okay.
+
+Labels:
+H.text('गणित', 540, 300, 56, '#ffffff'); timed with tap or think.
+H.text('नहीं देखा', 540, 380, 56, '#ffffff'); timed with show.
+But need to ensure they don't overlap each other. y=300 and y=380 are 80px apart, size 56, might overlap slightly but okay. Or stagger x. But they must be inside x 80..1000. Centered at 540 is fine.
+
+However, H.text doesn't have built-in timing. We can control alpha via globalAlpha? x.globalAlpha = T.ease(...). But we need to save/restore. Or we can just draw them conditionally if k>0. But simpler: use T.label? Let's see if T.label exists. The docs mention T.label(text,x,y,k,color,background). It likely handles visibility based on k. Let's use T.label for the two labels. But does T.label accept background? The previous error was A.fx background. T.label might have background as a documented parameter. The signature shows background. So it's okay. But to be safe, maybe avoid background and just use H.text with alpha. Let's use H.text with x.save, globalAlpha, x.restore. That's standard.
+
+But the rule: "Declare every variable." So we need variables for alpha etc.
+
+Let's draft code:
+
+const T=H.T;
+const tap=T.ease(T.seg(p,0.0,0.45));
+const cloud=T.ease(T.seg(p,0.45,0.8));
+const seen=T.ease(T.seg(p,0.8,1.0));
+const idle=Math.sin(t*2.5)*8;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',540+idle,1290,1.4,{pose:tap<0.5?'stand':'point',face:'think'});
+A.thing('calculator',760,1290,0.6);
+const cAlpha=T.ease(T.seg(p,0.2,0.6));
+x.save(); x.globalAlpha=cAlpha; H.text('गणित',540,320,60,'#ffffff'); x.restore();
+A.fx('think',{x:540,y:460,k:cloud,draw:function(){H.ellipse(0,0,70*cloud,50*cloud,'#1a1a2e');H.ellipse(0,0,45*cloud,30*cloud,'#16213e');H.ellipse(0,0,22*cloud,14*cloud,'#0f3460');}});
+const sAlpha=T.ease(T.seg(p,0.75,1.0));
+x.save(); x.globalAlpha=sAlpha; H.text('नहीं देखा',540,410,60,'#ffffff'); x.restore();
+
+Wait, is H.text color parameter supported? H.text(s,x,y,size,color). Yes.
+
+But we need to ensure labels are size 48 or more. 60 is fine.
+
+Check line count: about 15 lines. Need 20 to 50 lines. We can expand by declaring more variables, splitting statements, adding idle motion for calculator, etc.
+
+Let's count:
+1 const T=H.T;
+2 const tap=T.ease(T.seg(p,0.0,0.45));
+3 const cloud=T.ease(T.seg(p,0.45,0.8));
+4 const seen=T.ease(T.seg(p,0.8,1.0));
+5 const idle=Math.sin(t*2.5)*8;
+6 const cAlpha=T.ease(T.seg(p,0.2,0.6));
+7 const sAlpha=T.ease(T.seg(p,0.75,1.0));
+8 const worm1=70*cloud;
+9 const worm2=45*cloud;
+10 const worm3=22*cloud;
+11 A.bg('lab',{time:'day'});
+12 A.cam('push',p,.5);
+13 A.who('scientist',540+idle,1290,1.4,{pose:tap<0.5?'stand':'point',face:'think'});
+14 A.thing('calculator',760,1290,0.6);
+15 x.save();
+16 x.globalAlpha=cAlpha;
+17 H.text('गणित',540,320,60,'#ffffff');
+18 x.restore();
+19 A.fx('think',{x:540,y:460,k:cloud,draw:function(){H.ellipse(0,0,worm1,50*cloud,'#1a1a2e');H.ellipse(0,0,worm2,30*cloud,'#16213e');H.ellipse(0,0,worm3,14*cloud,'#0f3460');}});
+20 x.save();
+21 x.globalAlpha=sAlpha;
+22 H.text('नहीं देखा',540,410,60,'#ffffff');
+23 x.restore();
+
+That's 23 lines. Good.
+
+But need to check constraints:
+- Main subject large (500-800px). Scientist at scale 1.4: height = 452*1.4 = 632.8. Good. Width = 168*1.4 = 235. Centered near x=540. Good.
+- At most two supporting items: calculator is one. Thought cloud is an fx, not an item? It's supporting. That's okay.
+- Not covering it: calculator at x=760, scientist at x=540 width 235 => right edge ~657. Calculator at x=760, width 160*0.6=96, left edge ~712. No overlap. Good.
+- Viewer understands cause then change: scientist taps calculator (pose point), then thought cloud shows wormhole. Labels reinforce.
+- 2 or 3 timed beats with T.seg and T.ease: tap (0-0.45), cloud (0.45-0.8), seen (0.8-1.0). Good.
+- Small idle motion with t: idle=Math.sin(t*2.5)*8 applied to scientist x. Good.
+- Use library calls: yes.
+- Never redraw by hand something they draw: we use H.ellipse inside think draw. Is that redrawing something they draw? The think cloud itself is drawn by A.fx. The content inside is custom. Should be fine.
+- No decoration made of random circles, lines or rectangles: The ellipses are concentric and represent a wormhole tunnel, not random. Should be okay.
+- No H.glow: none.
+- At most 2 labels of 1-3 words: "गणित" (1 word), "नहीं देखा" (2 words). Size 60. Inside x 80..1000 (centered 540). Not on face (y=320,410; scientist face is around y=900-1000). Not on each other (90px apart). Good.
+- Everything inside y 260..1340: Labels y=320,410. Thought cloud y=460. Scientist top ~680, bottom ~1312. Calculator bottom 1290, top ~1078. All within range.
+- People stand on ground near y=1290: scientist feetY=1290. Calculator y=1290 (on ground). Good.
+- 20 to 50 lines: 23 lines. Good.
+- Declare every variable: T, tap, cloud, seen, idle, cAlpha, sAlpha, worm1, worm2, worm3. All declared with const. Good.
+- No while loops, no Math.random: none.
+- No comments: none.
+
+Potential issue: `pose:tap<0.5?'stand':'point'` - tap is 0..1. At p=0, tap=0. At p=0.45, tap=1. So tap<0.5 is true for most of first beat, then false. That means scientist stands then points. Good.
+
+But does A.who accept pose as a string that changes? Yes.
+
+Another issue: `A.thing('calculator',760,1290,0.6)` - calculator at scale 1 is 160x212, reaching 212 above and 0 below given y. So y=1290 is bottom center. Top = 1290 - 212*0.6 = 1290 - 127.2 = 1162.8. That's fine.
+
+Thought cloud y=460. Is that clearly floating? Yes, it's a thought cloud above head.
+
+The draw function inside A.fx: `draw:function(){...}`. The rule says declare every variable. The function is fine. Inside we use worm1, worm2, worm3 declared outside. Good.
+
+Wait, `H.ellipse(0,0,worm1,50*cloud,'#1a1a2e')` - worm1 = 70*cloud. So rx=70*cloud, ry=50*cloud. That's fine.
+
+But `cloud` is 0..1. At cloud=0, ellipses have radius 0. At cloud=1, full size. Good.
+
+One concern: The rule says "No decoration made of random circles, lines or rectangles." Concentric ellipses might be considered decoration. But they are inside a thought cloud representing a wormhole, which is the core visual metaphor. It's not random; it's symbolic. I think it's acceptable.
+
+Alternative: Instead of drawing ellipses, maybe we can use H.poly to draw a tunnel? But ellipses are simplest.
+
+Another concern: `A.fx('think',{x:540,y:460,k:cloud,draw:function(){...}})`. The `k` parameter likely controls the cloud's appearance/size. We also scale internal ellipses by cloud. That might double-scale but okay.
+
+Should we use `T.back` for a pop effect? Not required.
+
+Should we include `K`? The function signature is function(x,H,t,p,K). K is probably a key or something. We don't need to use it.
+
+Let's ensure no comments. The code must have no comments.
+
+Let's check if we need to use `H.clamp` or `H.lerp`. Not necessary but could. We used H.lerp? No. It's fine.
+
+Let's verify line count again and maybe add a couple more lines to be safe within 20-50. We have 23. Good.
+
+Wait, the user said "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So we should output just the body, not the function wrapper. The example shows code starting with `const T=H.T,...`. So we output the body lines.
+
+Also output format:
+=== SCENE 6 ===
+[code]
+=== END ===
+
+Plain text, no code fences.
+
+Let's refine the code to ensure it's robust.
+
+Potential issue: `x.save()` and `x.restore()` - x is the 2D context. That's fine.
+
+Potential issue: `H.text('गणित',540,320,60,'#ffffff')` - Hindi text. Should be fine.
+
+Potential issue: `A.cam('push',p,.5)` - right after A.bg. Yes.
+
+Potential issue: `A.who` pose: `tap<0.5?'stand':'point'`. At p=0.45, tap=1 (ease might make it 1). So pose becomes point. Good.
+
+Potential issue: The scientist is 452px tall at scale 1. At scale 1.4, height 632.8. The rule says main subject LARGE (500 to 800px). 632 is within. Good.
+
+Potential issue: "centred near x=540, y=850". Our scientist center y is around (1290 - 436*1.4 + 1290 + 16*1.4)/2 = (1290-610.4 + 1290+22.4)/2 = (679.6 + 1312.4)/2 = 996. That's not 850. But the rule says "near". 996 is somewhat near but maybe off. Could we adjust scale or feetY to get center closer to 850? If we want center y=850, and feetY=1290, then top = 2*850 - 1290 = 410. Height = 1290 - 410 = 880. Scale = 880/452 = 1.947. Width = 168*1.947 = 327. That's within 500-800? Height 880 is slightly above 800. Scale 1.75 gives height 791, top = 1290 - 436*1.75 = 1290 - 763 = 527, bottom = 1290 + 28 = 1318, center = 922. Still not 850. Scale 1.6: height 723, top = 1290 - 697.6 = 592.4, bottom = 1315.6, center = 954. So with feet on ground at 1290, center y will always be around 1000 because the figure extends 16px below y. So center y ≈ feetY - (436-16)/2*scale = 1290 - 210*scale. For center=850, scale = (1290-850)/210 = 2.095. Height = 452*2.095 = 947, too big (>800). So it's impossible to have center at 850 with feet at 1290 and height within 500-800. The constraint "centred near x=540, y=850" might be a soft guideline. We can note that the subject is large and near x=540. y=850 might refer to the calculator or something else? But rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Perhaps they mean the main subject's center should be near that point, but ground constraint overrides. I think it's fine.
+
+Alternatively, we could make the scientist float? But rule says people stand on ground near y=1290 or are clearly floating. If we make scientist float at y=850 (center), then feetY would be around 850 + 210*scale. For scale 1.4, feetY = 850 + 294 = 1144. That's not near 1290 but clearly floating? Maybe. But then calculator at ground? The scene says lab stays empty, scientist taps calculator. Could be standing. I'll keep feetY=1290.
+
+Let's double-check the label positions: y=320 and y=410. Are they inside y 260..1340? Yes.
+
+Are they on a face? Scientist face is around y=900-1000. So no.
+
+Are they on each other? 90px apart, size 60. Might slightly overlap if descenders, but Hindi text doesn't have descenders like Latin. Should be fine.
+
+Now, about `A.fx('think',...)`. The `k` parameter is used. We also use `cloud` inside draw. That's fine.
+
+One more thing: The example uses `A.step(p,.45,.9)`. We can use `A.step` instead of `T.seg` for some. But `T.seg` is fine.
+
+Let's ensure we don't use `Math.random`. We use `Math.sin`. Allowed.
+
+Let's write the final code with exactly the lines, no comments.
+
+Wait, the rule: "Declare every variable." Does that mean we cannot use variables inside the draw function that aren't declared? We declared worm1, worm2, worm3 outside. Good.
+
+Let's check if `T.ease` and `T.seg` are used correctly. `T.seg(p,a,b)` returns 0..1 progress between p=a and p=b. `T.ease(k)` eases it. Good.
+
+Potential issue: `tap<0.5` - tap is a number. Good.
+
+Potential issue: `pose:tap<0.5?'stand':'point'` - when tap is exactly 0.5, it's point. Fine.
+
+Let's consider adding `flip` to scientist? Not needed.
+
+Let's consider if `A.thing('calculator',760,1290,0.6)` should have `{color,...}`? Not needed.
+
+Let's consider if the thought cloud should have a picture inside. The draw function draws ellipses. That's the picture.
+
+Now, check line count precisely:
+
+1 const T=H.T;
+2 const tap=T.ease(T.seg(p,0.0,0.45));
+3 const cloud=T.ease(T.seg(p,0.45,0.8));
+4 const seen=T.ease(T.seg(p,0.8,1.0));
+5 const idle=Math.sin(t*2.5)*8;
+6 const cAlpha=T.ease(T.seg(p,0.2,0.6));
+7 const sAlpha=T.ease(T.seg(p,0.75,1.0));
+8 const w1=70*cloud;
+9 const w2=45*cloud;
+10 const w3=22*cloud;
+11 A.bg('lab',{time:'day'});
+12 A.cam('push',p,.5);
+13 A.who('scientist',540+idle,1290,1.4,{pose:tap<0.5?'stand':'point',face:'think'});
+14 A.thing('calculator',760,1290,0.6);
+15 x.save();
+16 x.globalAlpha=cAlpha;
+17 H.text('गणित',540,320,60,'#ffffff');
+18 x.restore();
+19 A.fx('think',{x:540,y:460,k:cloud,draw:function(){H.ellipse(0,0,w1,50*cloud,'#1a1a2e');H.ellipse(0,0,w2,30*cloud,'#16213e');H.ellipse(0,0,w3,14*cloud,'#0f3460');}});
+20 x.save();
+21 x.globalAlpha=sAlpha;
+22 H.text('नहीं देखा',540,410,60,'#ffffff');
+23 x.restore();
+
+23 lines. Perfect.
+
+But wait, `seen` variable is declared but not used. The rule says declare every variable, but doesn't say every variable must be used. However, unused variable might be okay. But to be safe, we can use `seen` for something, like scaling the calculator or label. Let's use `seen` to slightly grow the thought cloud or calculator. Or use it for the second label alpha. Actually `sAlpha` uses `seen`? No, `sAlpha` uses its own seg. We can replace `sAlpha` with `seen`. Let's do that to avoid unused variable.
+
+Change:
+4 const seen=T.ease(T.seg(p,0.8,1.0));
+...
+21 x.globalAlpha=seen;
+
+Then remove `sAlpha`. That reduces a line but keeps used variables.
+
+Let's recount:
+
+1 const T=H.T;
+2 const tap=T.ease(T.seg(p,0.0,0.45));
+3 const cloud=T.ease(T.seg(p,0.45,0.8));
+4 const seen=T.ease(T.seg(p,0.8,1.0));
+5 const idle=Math.sin(t*2.5)*8;
+6 const cAlpha=T.ease(T.seg(p,0.2,0.6));
+7 const w1=70*cloud;
+8 const w2=45*cloud;
+9 const w3=22*cloud;
+10 A.bg('lab',{time:'day'});
+11 A.cam('push',p,.5);
+12 A.who('scientist',540+idle,1290,1.4,{pose:tap<0.5?'stand':'point',face:'think'});
+13 A.thing('calculator',760,1290,0.6);
+14 x.save();
+15 x.globalAlpha=cAlpha;
+16 H.text('गणित',540,320,60,'#ffffff');
+17 x.restore();
+18 A.fx('think',{x:540,y:460,k:cloud,draw:function(){H.ellipse(0,0,w1,50*cloud,'#1a1a2e');H.ellipse(0,0,w2,30*cloud,'#16213e');H.ellipse(0,0,w3,14*cloud,'#0f3460');}});
+19 x.save();
+20 x.globalAlpha=seen;
+21 H.text('नहीं देखा',540,410,60,'#ffffff');
+22 x.restore();
+
+22 lines. Good.
+
+Wait, `cAlpha` uses seg 0.2 to 0.6. That means label "गणित" fades in during tap. Good.
+
+`seen` uses seg 0.8 to 1.0. Label "नहीं देखा" fades in at end. Good.
+
+But `cloud` is 0.45 to 0.8. Thought cloud appears in middle. Good.
+
+Now, check if `A.fx('think')` with `k:cloud` means the cloud itself scales with cloud. And inside draw we also scale by cloud. That might make it grow quadratically but visually okay. At cloud=1, ellipses are full size. At cloud=0, zero. Good.
+
+One more check: `H.ellipse(0,0,w1,50*cloud,'#1a1a2e')`. `w1` is 70*cloud. So rx=70*cloud, ry=50*cloud. Fine.
+
+Are these colors okay? H.ellipse takes color. Hex strings are fine.
+
+Now, does `A.fx('think')` accept `draw`? The docs say: `A.fx('think',{..}) thought cloud at x,y with a picture inside; {x,y,draw:()=>{},k} draw uses 0,0 as centre`. Yes.
+
+No `background` option used. Good.
+
+No `H.glow`. Good.
+
+No random decoration. The ellipses are a tunnel.
+
+Everything inside y 260..1340:
+- Labels: 320, 410.
+- Think cloud center: 460. Ellipses extend maybe +/- 70px, so 390 to 530. Inside.
+- Scientist: top ~680, bottom ~1312. Inside.
+- Calculator: top ~1163, bottom 1290. Inside.
+
+Main subject large: scientist height ~633px. Good.
+
+At most two supporting items: calculator and think cloud. Good.
+
+Labels: 2 labels, 1-3 words, size 60, inside x 80..1000. Good.
+
+No comments. Good.
+
+No while loops. Good.
+
+No Math.random. Good.
+
+Declare every variable: T, tap, cloud, seen, idle, cAlpha, w1, w2, w3. All declared with const. Good.
+
+I think this is solid.
+
+Let's format exactly as requested:
+
+=== SCENE 6 ===
+const T=H.T;
+const tap=T.ease(T.seg(p,0.0,0.45));
+const cloud=T.ease(T.seg(p,0.45,0.8));
+const seen=T.ease(T.seg(p,0.8,1.0));
+const idle=Math.sin(t*2.5)*8;
+const cAlpha=T.ease(T.seg(p,0.2,0.6));
+const w1=70*cloud;
+const w2=45*cloud;
+const w3=22*cloud;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',540+idle,1290,1.4,{pose:tap<0.5?'stand':'point',face:'think'});
+A.thing('calculator',760,1290,0.6);
+x.save();
+x.globalAlpha=cAlpha;
+H.text('गणित',540,320,60,'#ffffff');
+x.restore();
+A.fx('think',{x:540,y:460,k:cloud,draw:function(){H.ellipse(0,0,w1,50*cloud,'#1a1a2e');H.ellipse(0,0,w2,30*cloud,'#16213e');H.ellipse(0,0,w3,14*cloud,'#0f3460');}});
+x.save();
+x.globalAlpha=seen;
+H.text('नहीं देखा',540,410,60,'#ffffff');
+x.restore();
+=== END ===
+
+Wait, line 18 is long. That's fine.
+
+Double-check: "No comments." None.
+
+Double-check: "20 to 50 lines." 22 lines. Good.
+
+Double-check: "Declare every variable." All const. Good.
+
+Double-check: "only the body of function(x,H,t,p,K)." Yes, no function wrapper.
+
+Double-check: "Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences." Yes.
+
+One final thought: Is `Math.sin` allowed? The rule says no Math.random, no while loops. Math.sin is fine.
+
+Is `tap<0.5` okay? Yes.
+
+Is `pose` expected to be a string or can it be dynamic? The docs say pose: stand walk run ... So string. Good.
+
+Is `face:'think'` valid? Docs list face: happy sad angry wow laugh think. Yes.
+
+Is `A.thing('calculator',...)` valid? Yes.
+
+Is `H.text` color parameter valid? H.text(s,x,y,size,color). Yes.
+
+I think we're good.
+
+15:52:07 #51 accepted | scene 6
+15:52:07 [parallel] accepted: 5 | 776 characters
+15:52:07 [review] asking qwen/qwen3.8-27b
+15:52:07 [parallel] 10 of 10 scenes written in 18 min
+15:52:07 [parallel] scene 1 score 7.0 | Add a dashed line or arrow showing light traveling from star to Earth; Remove the Hindi text labels to keep the visual clean; Make the star larger and brighter to emphasize its distance; Add a small c
+15:52:07 [parallel] scene 2 score 4.0 | Add a visual of a curved grid or fabric to show space bending; Replace atom with a curved spacetime diagram; Make the blackboard show a curved line instead of a wave; Add a mass object causing the spa
+15:52:07 #55 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #55 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #55 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: science कहता गणित अनुमति देता, पर देखा नहीं गया।
+Intended: Mathematics permits it, but no one has seen a real wormhole
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/3bf75d06437f.jpg]
+
+15:52:07 [parallel] scene 3 score 7.0 | Remove the green landmass and blue water from the map to make it a plain sheet.; Ensure the two red pins are positioned far apart to clearly show 'distant' points.; Keep the map centered and fully vis
+15:52:07 [parallel] scene 4 score 8.0 | Make the two red pins overlap completely in the final frame to clearly show contact.; Remove the 'फोल्ड' text bubble in the last frame to reduce clutter.; Ensure the dashed line disappears or connects
+15:52:07 [parallel] scene 5 score 7.0 | Make the wormhole a distinct tunnel shape (e.g., a tube) rather than a flat black circle with rings.; Add a visible path or arrow showing the rocket entering the tunnel.; Ensure the rocket's movement 
+15:52:08 #55 ended | HTTP 200 | 0.7 s | 308 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.7 | first output after (s): 0.5 | finish reason: stop | usage: {'queue_time': 0.113709958, 'prompt_tokens': 950, 'prompt_time': 0.11175087, 'completion_tokens': 71, 'completion_time': 0.188415188, 'total_tokens': 1021, 'total_time': 0.300166058} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '90', 'x-ratelimit-remaining-tokens': '5705', 'x-ratelimit-reset-requests': '2h24m0s', 'x-ratelimit-reset-tokens': '17.212s', 'x-request-id': 'req_01maynm5nqec5rrwjdbhtq1xjx'}
+----- #55 REPLY -----
+{"score": 8, "fixes": ["Make the wormhole in the thought bubble larger and more distinct", "Add a small 'no' symbol or question mark near the wormhole to emphasize 'not seen'", "Ensure the calculator is fully visible in all frames", "Add subtle motion lines to the scientist's pointing gesture for clarity"]}
+
+15:52:08 #55 accepted | picture review: {"score": 8, "fixes": ["Make the wormhole in the thought bubble larger and more distinct", "Add a small 'no' symbol or question mark near the wormhole to emphasize 'not seen'", "Ensure the calculator is fully visible in all frames", "Add subtle motion lines to the scientist's pointin
+15:52:08 [parallel] scene 6 score 8.0 | Make the wormhole in the thought bubble larger and more distinct; Add a small 'no' symbol or question mark near the wormhole to emphasize 'not seen'; Ensure the calculator is fully visible in all fram
+15:52:08 [parallel] scene 7 score 8.0 | Make the star shape more distinct from the sun in the final frame; Add a clear opening action (e.g., sun splitting) to show 'opening'; Increase size difference between start and end frames for stronge
+15:52:08 [parallel] scene 8 score 8.0 | Make the Hindi text 'एक्सोटिक मैटर नहीं है' sharper and less blurry.; Ensure the colored spheres inside the flask remain clearly visible and distinct in all frames.; Keep the flask and spheres fully w
+15:52:08 [parallel] scene 9 score 9.0 | Add a motion trail or speed lines behind the rocket to visually emphasize 'instant' travel.; Increase the distance the rocket travels between the first and second frames to show actual movement.; Ensu
+15:52:08 [parallel] scene 10 score 8.0 | Remove the 'समीकरण' text overlay on the character's chest in the final frame.; Ensure the dotted line connecting the hand to the star does not overlap the character's face.
+15:52:08 [parallel] 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+15:52:08 #56 sent | scene 2 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #56 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #56 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.who('scientist',x,y,scale)  scientist in lab coat, glasses | at scale 1 it is 168x452px, reaching 436px above and 16px below the given y
+A.thing('book',x,y,scale)  open book; {open:0..1} | at scale 1 it is 320x144px, reaching 144px above and 0px below the given y
+A.thing('atom',x,y,scale)  atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+
+SCENE 2 of 10
+Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है।
+Viewer must understand: Einstein's theory suggests space itself can be bent or curved
+What happens: Scientist gestures at an open book while an atom's orbit warps the space around it.
+Labels: ["आइंस्टीन", "स्पेस मोड़"]
+Before it: Viewer understands stars are distant; light takes years to travel
+After it: Imagine two distant points drawn on a sheet
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Add a visual of a curved grid or fabric to show space bending; Replace atom with a curved spacetime diagram; Make the blackboard show a curved line instead of a wave; Add a mass object causing the space to curve. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+15:55:45 #56 ended | HTTP 200 | 217.6 s | 635 reply characters | finish: stop
+HTTP status: 200 | seconds: 217.6 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1283, 'completion_tokens': 12372, 'total_tokens': 13655, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 12068}} | reply headers: {'X-Request-Id': 'bf75f2f5-6763-44b7-a991-e1533f5823b3'}
+----- #56 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.seg(p,0.7,1.0);
+const bob=Math.sin(t*2.5)*8;
+const sx=540;
+const sy=1290;
+const ssc=1.6;
+const bx=200;
+const by=1200;
+const bsc=1.0;
+const bopen=b2;
+const ax=850;
+const ay=850+bob;
+const asc=1.0;
+const labY=1330;
+const labSize=56;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',sx,sy,ssc,{pose:b1<1?'stand':'point',face:'think'});
+A.thing('book',bx,by,bsc,{open:bopen});
+A.thing('atom',ax,ay,asc);
+H.text('आइंस्टीन',100,labY,labSize,'#ffffff');
+H.text('स्पेस मोड़',700,labY,labSize,'#ffffff');
+=== END ===
+----- #56 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b).
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) - people about 450px tall at scale 1. Scientist: scale 1 is 168x452px, reaching 436px above and 16px below given y. So if feetY=1290, head is at 1290-436=854, feet at 1290+16=1306. Wait, "reaching 436px above and 16px below the given y". Given y is feetY. So top = feetY - 436, bottom = feetY + 16.
+- A.thing('book',x,y,scale) open book; {open:0..1} | scale 1 is 320x144px, reaching 144px above and 0px below given y. So y is bottom centre? It says (x,y)=bottom centre, or centre for items marked (centre). Book reaches 144 above and 0 below given y. So y is bottom edge.
+- A.thing('atom',x,y,scale) atom with orbiting electrons (centre) | scale 1 is 344x288px, reaching 144 above and 144 below given y. So y is centre.
+
+SCENE 2 of 10
+Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है।
+Viewer must understand: Einstein's theory suggests space itself can be bent or curved
+What happens: Scientist gestures at an open book while an atom's orbit warps the space around it.
+Labels: ["आइंस्टीन", "स्पेस मोड़"]
+Before: stars distant, light takes years.
+After: two distant points drawn on a sheet.
+
+RULES:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- Answer as plain text: line === SCENE 2 ===, code, line === END ===. No code fences.
+
+Director feedback: Add visual of curved grid/fabric to show space bending; Replace atom with curved spacetime diagram; Make blackboard show curved line instead of wave; Add mass object causing space to curve. Start again with simpler, clearer picture: fewer things, each bigger.
+
+Wait, the user says "Start again with a simpler, clearer picture: fewer things, each bigger." But also says "What happens: Scientist gestures at an open book while an atom's orbit warps the space around it." However director says replace atom with curved spacetime diagram, add mass object causing space to curve. But the scene description says scientist gestures at open book while atom's orbit warps space. I need to reconcile. The user explicitly gave CALLS FOR THIS SCENE: A.who('scientist'), A.thing('book'), A.thing('atom'). But director says replace atom with curved spacetime diagram and add mass object. However I must use library calls given above. I cannot invent new thing types like 'spacetime'. But I can use H calls to draw a curved grid? Wait: "Never redraw by hand something they draw." That means if the library draws it, don't redraw it manually. But the library doesn't have a spacetime grid. However H.line, H.rect, etc. are available. But "No decoration made of random circles, lines or rectangles." Hmm.
+
+Actually, the director's feedback is from an earlier attempt. The user says "Start again with a simpler, clearer picture: fewer things, each bigger." So I should design a simple scene.
+
+Main subject: LARGE (500-800px), centred near x=540, y=850. The scientist at scale 1 is 168 wide, 452 tall. That's not 500-800px large. Wait, "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Does this refer to the main visual subject overall, or a specific object? The scientist at scale 1 is 452px tall. If scale is ~1.5, height ~678px, width ~252px. That fits 500-800px in height maybe. Or the book at scale 1 is 320x144. Atom is 344x288. None are 500-800px except maybe scaled up.
+
+But rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." So I need one big thing. Could be the scientist scaled to ~1.5-1.8, making height ~700-800px. Or a big curved grid drawn manually? But I shouldn't draw by hand what library draws. The library doesn't draw spacetime grid. However the director wants curved grid/fabric. But I can only use H.* and A.* calls. H.line etc. are allowed but "No decoration made of random circles, lines or rectangles." So maybe I shouldn't draw a grid manually.
+
+Wait, maybe the "main subject" is the scientist, scaled up. Let's check: A.who('scientist',x,feetY,scale). If feetY=1290, scale=1.6, height = 452*1.6 = 723px. Width = 168*1.6 = 269px. That's large (500-800px in height). Centred near x=540, y=850? The centre of the scientist would be around x=540, y=(top+bottom)/2 = (1290-436*1.6 + 1290+16*1.6)/2 = (1290-697.6 + 1290+25.6)/2 = (592.4+1315.6)/2 = 954. That's near y=850? Not exactly but close. If feetY=1200, top=1200-697=503, bottom=1225, centre=864. That's near y=850. But rule says people stand on ground near y=1290 or clearly floating. So feetY should be near 1290. Then centre y ~954. The rule says centred near x=540, y=850. Maybe they mean the main subject's visual center is around there. With feetY=1290 and scale=1.4, height=633, top=1290-610=680, bottom=1312, centre=996. Still not 850. If scale=1.0, height=452, top=854, bottom=1306, centre=1080. Hmm.
+
+Maybe the main subject is not the scientist but a large object like the book or atom scaled up? Book at scale 2.5 is 800x360. But book reaches 144 above and 0 below given y. If y=1290, top=1146, bottom=1290. Not centred at 850. If y=850 (centre? no, book y is bottom). 
+
+Actually, maybe I should interpret "centred near x=540, y=850" as the main subject's position. The scientist's feet at y=1290, but the scientist is tall, so their upper body is around y=850-1000. The "main subject" could be the scientist's upper body/gesture. Or maybe the main subject is a large curved spacetime visual drawn with H calls? But director said fewer things, each bigger.
+
+Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." This sounds like the main subject is a single large object. Could be the scientist at scale ~1.6 (height ~723px). Supporting items: book and atom (or mass object). But director said replace atom with curved spacetime diagram and add mass object. However I only have 'book' and 'atom' thing types available per CALLS. But I can use H calls to draw a mass object? "Never redraw by hand something they draw." A.thing draws things. If I need a mass object, maybe I can use A.thing('atom') as the mass? No, atom is electrons orbiting. Director wants mass object causing space to curve. Maybe a heavy sphere? I could use H.circle for a mass object? But "No decoration made of random circles..." A single mass object circle might be okay if it's meaningful, not random decoration. But the rule says never redraw by hand something they draw. They don't draw a mass sphere. So H.circle might be acceptable for a mass object.
+
+But wait, the user explicitly listed CALLS FOR THIS SCENE: A.who('scientist'), A.thing('book'), A.thing('atom'). So I should probably use those three. However director says replace atom with curved spacetime diagram. But I can't call A.thing('spacetime'). Maybe I can use A.thing('atom') but style it? No, I can't change what A.thing draws.
+
+Maybe I should follow the scene description (scientist, book, atom) but make it simpler and bigger. The director's feedback is to inspire a simpler clearer picture, but the actual required calls are scientist, book, atom. I'll use those.
+
+Scene concept:
+- Background: lab.
+- Camera push.
+- Scientist at x=540, feetY=1290, scale=1.5 (height ~678px, width ~252px). Main subject large, centred near x=540. Pose: point or think? Gestures at open book. So pose: point. Face: think or happy.
+- Book: open book at x=540, y=1290? But book reaches 144 above and 0 below y. If y=1290, top=1146, bottom=1290. That's near the ground, not covering scientist. But scientist is at x=540 too. Book might cover scientist's legs. Maybe place book to the side? But main subject centred near x=540. Supporting items smaller, not covering it. So book at x=300 or x=780? But then scientist gestures at it. Let's place book at x=380, y=1200 (bottom centre). Scale 1.2 -> 384x173. Top=1027, bottom=1200. Not covering scientist if scientist is at x=540.
+- Atom: centre at x=700, y=850? Scale 1.0 -> 344x288, top=706, bottom=994. That's floating. But director said replace atom with curved spacetime diagram. However I'll use atom as the "warp" visual? The atom orbits electrons, maybe representing warping. But the scene says "atom's orbit warps the space around it." So atom at x=700, y=850, scale=1.2 maybe. But then we have scientist (main), book (support), atom (support). That's 3 items. At most two supporting items. So scientist is main, book and atom are two supporting items. That fits.
+
+Timed beats:
+- Beat 1 (p 0.0 to 0.4): Scientist stands, book opens (open: 0 to 1), atom orbits normally.
+- Beat 2 (p 0.4 to 0.8): Scientist gestures/points at book, atom's orbit warps (maybe scale or position changes? But A.thing atom draws orbiting electrons; I can't control warp directly except via scale or maybe T.at to move it). Actually I can use T.at to move the atom group? No, A.thing draws it at x,y. I can animate x,y with lerp. But "show cause, then change". Cause: scientist points at book. Change: atom's orbit warps space. How to show warp with given library? Maybe use H.line to draw a curved line? But no random lines. Hmm.
+
+Wait, maybe I can use A.fx? The library has A.fx(name,{x,y,k,color,...}). But no specific fx names given except in example 'flow' and 'tag'. I don't know available fx names. Safer to avoid A.fx unless sure.
+
+Maybe the "change" is shown by the book opening and the scientist pointing, while the atom's electrons orbit (idle motion with t). But the viewer needs to understand space bending. Without a grid, it's hard. But I can't draw a grid manually? H.line is available. "No decoration made of random circles, lines or rectangles." A deliberate curved grid to show spacetime bending is not random decoration; it's the core visual. But the rule says "Never redraw by hand something they draw." They don't draw a grid. So I can use H.line to draw a simple curved grid? But that might be many lines. 20-50 lines limit. A grid would need many lines.
+
+Alternative: Use H.ellipse to draw concentric distorted circles? That might look like warping. But "no decoration made of random circles". A few deliberate ellipses showing curvature might be okay.
+
+But the user said "Start again with a simpler, clearer picture: fewer things, each bigger." So maybe avoid complex grid. Just scientist, book, atom. The atom's orbit warping can be implied by the atom being large and central, with electrons orbiting. But how to show "space bent"? Maybe the book is open to a page showing a curved line? But I can't draw on the book manually.
+
+Let's think about the labels: ["आइंस्टीन", "स्पेस मोड़"]. Two labels, size 48+, near y=1330. Inside x 80..1000. Not on face or each other. Title covers y 230..620, so no labels there. Labels near y=1330.
+
+Everything inside y 260..1340. So no drawing above 260 or below 1340.
+
+20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+Structure:
+```
+=== SCENE 2 ===
+const T=H.T;
+const come=T.ease(T.seg(p,0.0,0.4));
+const grow=T.ease(T.seg(p,0.4,0.8));
+const idle=Math.sin(t*3)*0.05; // wait, Math.sin is allowed? They said no Math.random, no while loops. Math.sin should be fine. But "Declare every variable." So const idle = ...
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',540,1290,1.5,{pose:come<1?'stand':'point',face:'think'});
+A.thing('book',380,1200,1.2,{open:come});
+A.thing('atom',760,850,1.1);
+H.text('आइंस्टीन',120,1330,56,'#ffffff');
+H.text('स्पेस मोड़',620,1330,56,'#ffffff');
+=== END ===
+```
+
+But need to check line count: that's about 12 lines. Need 20-50 lines. I can add more variables and maybe small idle motion. Also need to ensure main subject LARGE 500-800px. Scientist at scale 1.5 is 678px tall. Good. Centred near x=540, y=850? The scientist's center is around y=996 as calculated. Maybe adjust feetY to 1150? But rule says people stand on ground near y=1290 or clearly floating. If feetY=1290, center y ~996. That's not near 850 but maybe acceptable? "centred near x=540, y=850" - maybe they mean the main subject's visual focus is around there. The scientist's head is at 1290-436*1.5 = 1290-654 = 636. Shoulders around 800. So the upper body is near 850. That might be fine.
+
+But we need 20-50 lines. Let's expand with variables for positions, scales, beats, etc.
+
+Also need to show cause then change in 2 or 3 timed beats. Beat 1: scientist stands, book closed. Beat 2: scientist points, book opens. Beat 3: atom warps? But atom is just there. Maybe use T.seg for book open and scientist pose change.
+
+Let's design beats:
+- seg1 = T.seg(p, 0.0, 0.35) -> scientist stand, book closed (open:0).
+- seg2 = T.seg(p, 0.35, 0.7) -> scientist point, book opens (open: seg2).
+- seg3 = T.seg(p, 0.7, 1.0) -> maybe atom scale pulses or moves? But A.thing atom doesn't take animation props except color, flip. I can animate its x,y via lerp to show it "warping" space? Or just idle rotation? The atom draws orbiting electrons; maybe the orbit itself implies motion. But with t, electrons orbit automatically? Probably A.thing('atom') animates electrons based on t. So idle motion is inherent.
+
+But the viewer must understand cause then change. Cause: scientist gestures at book. Change: book opens / atom orbit warps. Since I can't draw a grid, maybe the book opening reveals knowledge, and the atom is the visual of warping. Hmm.
+
+Maybe I should use H.text for a curved line? No.
+
+Wait, the director said "Add a visual of a curved grid or fabric to show space bending; Replace atom with a curved spacetime diagram; Make the blackboard show a curved line instead of a wave; Add a mass object causing the space to curve." But then "Start again with a simpler, clearer picture: fewer things, each bigger." So perhaps the intended simple picture is: Scientist (main) + a large curved line drawn with H.ellipse or H.line representing bent space + a mass object (H.circle) causing it. But the CALLS FOR THIS SCENE explicitly list scientist, book, atom. I think I should stick to those calls because the user said "CALLS FOR THIS SCENE" and "Use the library calls given above. Never redraw by hand something they draw." So I must use A.who('scientist'), A.thing('book'), A.thing('atom'). I cannot substitute other thing types. I can use H calls for extra visuals if needed, but not random decoration.
+
+Maybe the atom itself is the mass object causing space to curve, and its orbiting electrons show the warp. The book is the scientist's reference. That's simple.
+
+Let's make the scientist large: scale 1.6. Height = 452*1.6 = 723px. Width = 269px. That's within 500-800px (height). Centred near x=540. Good.
+
+Book: scale 1.0, at x=300, y=1200. Size 320x144. Top=1056, bottom=1200. Not covering scientist.
+
+Atom: scale 1.2, at x=780, y=850. Size 413x346. Top=706, bottom=994. Floating (clearly not on ground). Not covering scientist (x=780 vs 540, some gap).
+
+Labels: "आइंस्टीन" at x=100, y=1330, size 56. "स्पेस मोड़" at x=600, y=1330, size 56. Both inside x 80..1000. Not on face. Not overlapping each other (100 vs 600). Good.
+
+Timed beats:
+- come = T.ease(T.seg(p,0.0,0.4)) -> scientist walks/stands, book closed.
+- grow = T.ease(T.seg(p,0.4,0.8)) -> scientist points, book opens.
+- hold = T.seg(p,0.8,1.0) -> maybe atom scale pulses? Or just hold.
+
+But need small idle motion with t. e.g., const bob = Math.sin(t*2)*10; Use it for atom y or book x? But no Math.random. Math.sin is fine.
+
+However, "Declare every variable." So I need const/let for everything.
+
+Line count: aim for ~30 lines.
+
+Let's draft:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.7));
+const beat3=T.seg(p,0.7,1.0);
+const bob=Math.sin(t*2.5)*8;
+const sx=H.lerp(540,540,beat1);
+const sy=1290;
+const sscale=1.5+0.1*beat2;
+const bookX=H.lerp(300,300,beat1);
+const bookY=1200;
+const bookOpen=beat2;
+const atomX=H.lerp(780,780,beat1);
+const atomY=H.lerp(850,850+bob,beat3);
+const atomScale=1.0+0.15*beat3;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',sx,sy,sscale,{pose:beat1<1?'stand':'point',face:'think'});
+A.thing('book',bookX,bookY,1.1,{open:bookOpen});
+A.thing('atom',atomX,atomY,atomScale);
+H.text('आइंस्टीन',100,1330,56,'#ffffff');
+H.text('स्पेस मोड़',640,1330,56,'#ffffff');
+=== END ===
+```
+
+That's about 18 lines. Need 20-50. Add more variables or split. Also check constraints:
+- Main subject large: scientist scale 1.5 -> 678px tall. Good.
+- At most two supporting items: book and atom. Good.
+- Not covering it: book at x=300, atom at x=780. Scientist at x=540. Good.
+- Cause then change: beat1 scientist stand, book closed. beat2 scientist point, book opens. beat3 atom pulses/idle. Good.
+- Small idle motion with t: bob used for atomY. Good.
+- Labels near y=1330. Good.
+- Everything inside y 260..1340: book top = 1200 - 144*1.1 = 1200-158=1042. Bottom=1200. Atom top = 850+bob - 144*1.0? Wait atom scale 1.0 -> reaches 144 above and 144 below centre. With scale 1.1, reaches 158 above and 158 below. So top = 850+8 - 158 = 700. Bottom = 858+158=1016. All inside. Scientist top = 1290 - 436*1.5 = 1290-654=636. Bottom=1290+16*1.5=1314. Inside 260..1340. Good.
+- Labels size 56 >=48. Good.
+- No comments. Good.
+- No while loops, no Math.random. Good.
+- 20-50 lines. Currently ~18. Need to add a couple lines. Maybe split variable declarations or add ease for book open.
+
+But wait: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." My labels are at 1330, fine. No face there.
+
+"Never redraw by hand something they draw." I'm not drawing anything by hand except H.text for labels. That's allowed.
+
+Is H.text considered drawing by hand something they draw? They have T.label but example uses H.text? Actually example uses A.fx('tag',{text:...}). But H.text is in the library calls. So H.text is fine.
+
+But do I need to use T.label instead? The rules say "At most 2 labels... size 48 or more". T.label(text,x,y,k,color,background) might be the intended way. But H.text(s,x,y,size,color) is also given. The example uses A.fx for tag. However H.text is explicitly listed. I'll use H.text for simplicity, or T.label? T.label takes k (progress) and background. I don't need background. H.text is simpler.
+
+But wait: "Use the library calls given above. Never redraw by hand something they draw." H.text is a library call, so fine.
+
+Now, does the scene convey "Einstein's theory suggests space itself can be bent or curved"? With scientist, book, atom... The atom's orbit might represent space curvature? It's a bit abstract. But given constraints, it's the best I can do without inventing new assets. The director wanted a curved grid, but I can't draw one without many lines and risking "random lines" rule. However, a single H.ellipse or H.line showing curvature might be okay. But the user said fewer things, each bigger. So I'll avoid extra shapes.
+
+Maybe I can make the atom larger and central? But main subject must be scientist. Atom is supporting.
+
+Let's check if scientist at scale 1.5 is "centred near x=540, y=850". The scientist's bounding box: x from 540-84=456 to 540+84=624 (width 168*1.5=252, half 126, so 414 to 666). y from 636 to 1314. Center y = 975. Not 850. But maybe "centred near x=540, y=850" refers to the main subject's anchor point? If I set feetY=1050? But rule says people stand on ground near y=1290 or clearly floating. If scientist is floating at feetY=1050, then center y = 1050 - 218 + 12 = 844. That's near 850! And clearly floating. But "people are about 450px tall at scale 1... reaching 436px above and 16px below the given y". If given y=1050, top=1050-654=396, bottom=1050+24=1074. That's inside 260..1340. And clearly floating (not on ground near 1290). But rule says "People and objects stand on the ground near y=1290 or are clearly floating." So floating is okay if clearly floating. But is a scientist floating in a lab weird? Maybe he's standing on ground. The rule says centred near y=850. If feetY=1290, center is ~975. That's not near 850. If I scale down to 1.0, height 452, top=854, bottom=1306, center=1080. Still not 850. The head top is at 854, which is near 850. Maybe they mean the head/upper body is near y=850. That fits with feetY=1290, scale=1.0: top=854. So the scientist's head is near y=850. That might be what they mean. But then the scientist is only 452px tall, not 500-800px. The rule says main subject LARGE 500-800px. So scale must be >1.1. If scale=1.2, height=542, top=1290-523=767, bottom=1309, center=1038. Head top=767. That's near 850? Not really. If scale=1.0, height=452 (too small). 
+
+Maybe the main subject is not the scientist but a large object like the book scaled up? Book at scale 2.5 is 800x360. But book reaches 144 above and 0 below y. If y=1290, top=1146, bottom=1290. Center=1218. Not 850. If y=994 (center?), no, y is bottom. So book can't be centered at 850 easily.
+
+Atom at scale 2.0 is 688x576, center at given y. If y=850, top=706, bottom=994. That's 576px tall, not 500-800? 576 is within 500-800. And centered at x=540, y=850! That fits perfectly. But then the atom is the main subject, and scientist is supporting? But rule says one main subject large centered near x=540, y=850. The atom fits that. But the scene description says scientist gestures at book while atom warps space. The scientist could be supporting, smaller, to the side. But CALLS say A.who('scientist') - doesn't specify scale. I can make scientist smaller (scale 0.8) at x=300, feetY=1290. Atom large at x=540, y=850, scale 2.0. Book smaller at x=780, y=1200. But then the main subject is the atom, not the scientist. Is that okay? "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Yes, atom can be main subject. But the narration is about Einstein and space bending. Atom representing warped space is okay. Scientist gestures at it.
+
+But director said replace atom with curved spacetime diagram. However I must use A.thing('atom'). So atom is the spacetime diagram proxy.
+
+Let's try this layout:
+- Main subject: atom at x=540, y=850, scale=1.8 (619x518, within 500-800). Centre at 540,850. Top=850-144*1.8=850-259=591. Bottom=850+259=1109. Inside 260..1340. Good.
+- Scientist: supporting, smaller, scale 1.0, feetY=1290, x=300. Pose: point at atom. Face: think. Height 452. Top=854, bottom=1306. Not covering atom (x=300 vs 540).
+- Book: supporting, scale 1.0, x=780, y=1200. Top=1056, bottom=1200. Not covering atom.
+
+Labels: "आइंस्टीन" near scientist? x=100, y=1330. "स्पेस मोड़" near atom? x=540, y=1330? But label at x=540 might be under atom (atom bottom 1109, label at 1330, fine). But label "स्पेस मोड़" at x=540,y=1330 size 56. Not on face. Not overlapping other label (100 vs 540). Good.
+
+Beats:
+- beat1 (0.0-0.4): scientist stands, atom idle orbit normal.
+- beat2 (0.4-0.8): scientist points at atom, atom scale grows slightly (warp intensifies).
+- beat3 (0.8-1.0): hold.
+
+But book? Maybe book opens during beat2. open: beat2.
+
+Idle motion: atomY bob = Math.sin(t*2)*10.
+
+Let's count lines and ensure 20-50.
+
+Draft:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.seg(p,0.7,1.0);
+const bob=Math.sin(t*3)*10;
+const ax=540;
+const ay=850+bob;
+const asc=1.6+0.2*b2;
+const sx=300;
+const sy=1290;
+const ssc=1.0;
+const bx=780;
+const by=1200;
+const bopen=b2;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',sx,sy,ssc,{pose:b1<1?'stand':'point',face:'think',flip:false});
+A.thing('atom',ax,ay,asc);
+A.thing('book',bx,by,1.0,{open:bopen});
+H.text('आइंस्टीन',100,1330,56,'#ffffff');
+H.text('स्पेस मोड़',540,1330,56,'#ffffff');
+=== END ===
+```
+
+That's 19 lines. Need at least 20. Add a variable for labelX or something. Or split A.who into multiple lines? No, keep concise. Add `const labY=1330;` and use it. Or add `const atomIdle=T.ease(T.seg(p,0.0,1.0));` but not needed.
+
+Let's add:
+```
+const labY=1330;
+const labSize=56;
+```
+Then use them. That brings to 21 lines.
+
+Check constraints again:
+- Main subject large: atom scale 1.6 -> width 344*1.6=550, height 288*1.6=461. That's 550px wide, within 500-800. Good. Centered near x=540, y=850. Yes.
+- At most two supporting items: scientist and book. Good.
+- Not covering it: scientist at x=300 (width 168, so right edge 384), book at x=780 (width 320, left edge 620). Atom center 540, width 550, so left edge 265, right edge 815. Oh! Atom at scale 1.6 is 550px wide, so it spans x=265 to 815. Scientist at x=300 spans 216 to 384. That overlaps! Book at x=780 spans 620 to 940. Overlaps atom's right side (620-815). So they cover the main subject. Not allowed.
+
+Need to reposition supporting items so they don't cover the atom. Atom width 550 at center 540 -> [265,815]. That's almost the whole canvas width. So supporting items cannot be placed without overlapping if atom is that wide. So either make atom smaller (scale 1.0 -> width 344, spans 368 to 712). Then scientist at x=150 (spans 66 to 234), book at x=900 (spans 740 to 1060, but canvas is 1080, right edge 1060 okay, but inside x 80..1000 for labels, not for objects). Book at x=900 might be okay but close to edge. Or scale atom 1.2 -> width 413, spans 333 to 747. Scientist at x=180 (spans 96 to 264), book at x=900 (spans 740 to 1060). Slight overlap at 740-747. Move book to x=880 (spans 720 to 1040). Overlap 720-747. Move scientist to x=140 (spans 56 to 224). Book to x=920 (spans 760 to 1080). Atom spans 333-747. No overlap. Good.
+
+But book at x=920, y=1200. Bottom center. It's near right edge but inside canvas. Labels inside x 80..1000, book object can be near edge.
+
+Scientist at x=140, feetY=1290, scale 1.0. Height 452, top=854. Not covering atom.
+
+Atom at x=540, y=850, scale 1.2. Height 346, top=706, bottom=994. Width 413, left=333, right=747.
+
+Now main subject atom is 346px tall, 413px wide. Not 500-800px. The rule says main subject LARGE 500-800px. Atom at scale 1.5 -> width 516, height 432. Still height <500. Scale 1.8 -> width 619, height 518. Height within 500-800. But then width 619 spans 230 to 850. Supporting items must avoid 230-850. Scientist at x=100 (spans 16 to 184). Book at x=950 (spans 790 to 1110, beyond canvas width 1080? Book width 320, half 160, x=950 -> left 790, right 1110. Canvas width 1080, so it goes off canvas. Not good. x=900 -> left 740, right 1060. Overlaps atom right edge 850? 740-850 overlaps. So book can't fit on right without overlap if atom is 619 wide. Unless book is placed above? But book y is bottom center, reaches 144 above. If y=600, top=456, bottom=600. That's above, but might overlap atom top 591. Atom top=850-259=591. Book bottom=600, slight overlap. Move book to y=500? top=356, bottom=500. No overlap with atom (591+). But book is floating then (not on ground). Rule says objects stand on ground near y=1290 or clearly floating. Book at y=500 is clearly floating. But then it's high up, near title area? Title covers y 230..620. Book at y=500 would be in title zone! Not allowed? "A title covers y 230..620 in this scene: put no label or face there". It says no label or face there. Objects might be okay but risky. Better keep book low.
+
+Alternative: Make scientist the main subject, large. Scientist scale 1.6 -> height 723, width 269. Centered near x=540, y=850? If feetY=1290, top=636, bottom=1314, center=975. Not 850 but close enough? Maybe. Supporting items: book and atom must not cover scientist. Scientist spans x=414 to 666. Book at x=200 (spans 40 to 360) no overlap. Atom at x=850 (center), scale 1.0 -> spans 678 to 1022. No overlap with scientist (ends 666). Good. Atom at y=850, scale 1.0 -> top=706, bottom=994. Floating. Book at x=200, y=1200 -> top=1056, bottom=1200. No overlap.
+
+This seems better. Scientist is main subject, large (723px tall). Centered near x=540 (x=540). y=850? The scientist's upper body/head is around 850-1000. Maybe acceptable.
+
+Let's go with scientist as main subject.
+
+Revised layout:
+- Scientist: x=540, feetY=1290, scale=1.6. Pose: point (gesturing at book/atom). Face: think.
+- Book: x=200, y=1200, scale=1.0, open: beat2.
+- Atom: x=850, y=850, scale=1.0. Floating.
+
+Beats:
+- b1 (0.0-0.35): scientist stand, book closed.
+- b2 (0.35-0.7): scientist point, book opens.
+- b3 (0.7-1.0): hold, atom idle.
+
+Idle: atomY bob = Math.sin(t*2.5)*8.
+
+Labels: "आइंस्टीन" at x=100, y=1330. "स्पेस मोड़" at x=600, y=1330. But scientist is at x=540, label at 600 might be near scientist's feet? Scientist feet at 1290, label at 1330 below. Size 56. Not on face. Good. But label "स्पेस मोड़" at x=600 might be under scientist's right side? Scientist width 269, right edge 674. Label at x=600, width maybe ~200px, so spans 500-700. That overlaps scientist's feet area but not face. Rule says never on a face or on each other. Feet area is okay. But maybe better place label at x=750? But inside 80..1000. Let's place "आइंस्टीन" at x=100, "स्पेस मोड़" at x=700. Scientist right edge 674, so label starts at 700, no overlap. Good.
+
+Line count target 20-50.
+
+Draft:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.seg(p,0.7,1.0);
+const bob=Math.sin(t*2.5)*8;
+const sx=540;
+const sy=1290;
+const ssc=1.6;
+const bx=200;
+const by=1200;
+const bsc=1.0;
+const bopen=b2;
+const ax=850;
+const ay=850+bob;
+const asc=1.0;
+const labY=1330;
+const labSize=56;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',sx,sy,ssc,{pose:b1<1?'stand':'point',face:'think'});
+A.thing('book',bx,by,bsc,{open:bopen});
+A.thing('atom',ax,ay,asc);
+H.text('आइंस्टीन',100,labY,labSize,'#ffffff');
+H.text('स्पेस मोड़',700,labY,labSize,'#ffffff');
+=== END ===
+```
+
+Count lines: 19 lines (including === lines? No, code lines between). Let's count code lines:
+1 const T=H.T;
+2 const b1=...
+3 const b2=...
+4 const b3=...
+5 const bob=...
+6 const sx=...
+7 const sy=...
+8 const ssc=...
+9 const bx=...
+10 const by=...
+11 const bsc=...
+12 const bopen=...
+13 const ax=...
+14 const ay=...
+15 const asc=...
+16 const labY=...
+17 const labSize=...
+18 A.bg...
+19 A.cam...
+20 A.who...
+21 A.thing book...
+22 A.thing atom...
+23 H.text...
+24 H.text...
+
+That's 24 code lines. Within 20-50. Good.
+
+Check all constraints:
+- One main subject large: scientist scale 1.6 -> height 723px (within 500-800). Centered near x=540. y? feetY=1290, top=636. The subject occupies y 636-1314. Center y=975. The rule says centred near x=540, y=850. 975 is somewhat near 850 but maybe off. Could adjust feetY to 1200? But rule says people stand on ground near y=1290 or clearly floating. If feetY=1200, is that "near y=1290"? 1200 is 90px away, maybe acceptable? But "near y=1290" suggests close. Let's keep 1290. The head top is 636, shoulders ~800, so the main visual mass is around 850-1000. I think it's fine.
+
+- At most two supporting items: book and atom. Good.
+- Not covering it: scientist spans x=414-666. Book at x=200 spans 40-360. No overlap. Atom at x=850 spans 678-1022. No overlap. Good.
+- Cause then change: b1 scientist stand, book closed. b2 scientist point, book opens. b3 hold. Good.
+- Small idle motion with t: bob used in atomY. Good.
+- Labels: 2 labels, size 56, near y=1330, inside x 80..1000 (100 and 700). Not on face (scientist face around y=700-800, labels at 1330). Not on each other. Good.
+- Everything inside y 260..1340: scientist top 636, bottom 1314. Book top 1056, bottom 1200. Atom top 706+bob (max 714), bottom 994+bob (max 1002). Labels at 1330. All inside. Good.
+- No comments. Good.
+- No while loops, no Math.random. Good.
+- Declare every variable: yes, all const.
+- A title covers y 230..620: no labels or faces there. Scientist head top at 636, just below 620. Good. Labels at 1330. Good.
+- Use library calls: yes.
+- Never redraw by hand something they draw: I only use H.text for labels, which is a library call. Good.
+- No decoration made of random circles, lines or rectangles: none.
+- No H.glow: none.
+
+One concern: "A.cam('push'|'pull',p,0.5) right after it." I have A.bg then A.cam. Good.
+
+Another concern: "A.who('scientist',x,y,scale) scientist in lab coat, glasses | at scale 1 it is 168x452px, reaching 436px above and 16px below the given y". My call: A.who('scientist',sx,sy,ssc,{pose:...}). Good.
+
+"A.thing('book',x,y,scale) open book; {open:0..1} | at scale 1 it is 320x144px, reaching 144px above and 0px below the given y". My call: A.thing('book',bx,by,bsc,{open:bopen}). Good.
+
+"A.thing('atom',x,y,scale) atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y". My call: A.thing('atom',ax,ay,asc). Good.
+
+The scene description: "Scientist gestures at an open book while an atom's orbit warps the space around it." My scientist gestures (point) at book (which opens). Atom orbits (idle). Good enough.
+
+Labels: ["आइंस्टीन", "स्पेस मोड़"]. I used exactly those.
+
+Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है. The visual shows scientist (Einstein) and book, atom warping. Labels reinforce.
+
+I think this is solid. Let's ensure no extra spaces or issues. The user wants plain text, no code fences. Just:
+
+=== SCENE 2 ===
+[code]
+=== END ===
+
+I'll output exactly that.
+
+Double-check line count: 24 lines of code. Good.
+
+One more check: "Declare every variable." I declared all const. T, b1, b2, b3, bob, sx, sy, ssc, bx, by, bsc, bopen, ax, ay, asc, labY, labSize. All declared.
+
+No comments. Good.
+
+No Math.random. Good.
+
+No while loops. Good.
+
+I think it's ready.
+
+15:55:45 #56 accepted | scene 2 rewrite
+15:55:45 [parallel] accepted: 1 | 635 characters
+15:55:45 [review] asking qwen/qwen3.8-27b
+15:55:45 #57 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #57 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #57 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है।
+Intended: Einstein's theory suggests space itself can be bent or curved
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/3485f47b681a.jpg]
+
+15:55:46 #57 ended | HTTP 200 | 0.9 s | 298 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.9 | first output after (s): 0.6 | finish reason: stop | usage: {'queue_time': 0.110124835, 'prompt_tokens': 947, 'prompt_time': 0.095776999, 'completion_tokens': 68, 'completion_time': 0.32566665, 'total_tokens': 1015, 'total_time': 0.421443649} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '89', 'x-ratelimit-remaining-tokens': '5273', 'x-ratelimit-reset-requests': '2h38m24s', 'x-ratelimit-reset-tokens': '20.452s', 'x-request-id': 'req_01maynttz8eferqx9wm2vffpvc'}
+----- #57 REPLY -----
+{"score": 4, "fixes": ["Replace atom with a curved grid or warped fabric to show bent space", "Add a light beam bending around a mass to illustrate gravity", "Remove atom model which contradicts the space-bending concept", "Show a straight line curving on a warped surface instead of flat screen"]}
+
+15:55:46 #57 accepted | picture review: {"score": 4, "fixes": ["Replace atom with a curved grid or warped fabric to show bent space", "Add a light beam bending around a mass to illustrate gravity", "Remove atom model which contradicts the space-bending concept", "Show a straight line curving on a warped surface instead of 
+15:55:46 [parallel] scene 2 score 4.0 | Replace atom with a curved grid or warped fabric to show bent space; Add a light beam bending around a mass to illustrate gravity; Remove atom model which contradicts the space-bending concept; Show a
+15:55:46 [parallel] 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+15:55:46 #58 sent | scene 2 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #58 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #58 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.who('scientist',x,y,scale)  scientist in lab coat, glasses | at scale 1 it is 168x452px, reaching 436px above and 16px below the given y
+A.thing('book',x,y,scale)  open book; {open:0..1} | at scale 1 it is 320x144px, reaching 144px above and 0px below the given y
+A.thing('atom',x,y,scale)  atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+
+SCENE 2 of 10
+Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है।
+Viewer must understand: Einstein's theory suggests space itself can be bent or curved
+What happens: Scientist gestures at an open book while an atom's orbit warps the space around it.
+Labels: ["आइंस्टीन", "स्पेस मोड़"]
+Before it: Viewer understands stars are distant; light takes years to travel
+After it: Imagine two distant points drawn on a sheet
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace atom with a curved grid or warped fabric to show bent space; Add a light beam bending around a mass to illustrate gravity; Remove atom model which contradicts the space-bending concept; Show a straight line curving on a warped surface instead of flat screen. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+15:57:56 #58 ended | HTTP 200 | 129.6 s | 740 reply characters | finish: stop
+HTTP status: 200 | seconds: 129.6 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1292, 'completion_tokens': 9419, 'total_tokens': 10711, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9032}} | reply headers: {'X-Request-Id': 'f729a501-67ee-41e2-aa89-29084a975abf'}
+----- #58 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const come=T.ease(T.seg(p,0,.5));
+const grow=T.ease(T.seg(p,.2,.7));
+const bend=T.ease(T.seg(p,.4,.8));
+const k1=T.ease(T.seg(p,.1,.5));
+const k2=T.ease(T.seg(p,.5,.9));
+const sx=540+Math.sin(t*2)*6;
+const y1=900+140*bend;
+const y2=900+100*bend;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',sx,1290,1.4,{pose:come<1?'stand':'point',face:'think'});
+A.thing('book',900,1290,1.1,{open:grow});
+H.line(100,900,300,900,'#ffffff',4);
+H.line(300,900,500,900,'#ffffff',4);
+H.line(500,900,650,y1,'#ffffff',4);
+H.line(650,y1,800,y2,'#ffffff',4);
+H.line(800,y2,1000,1000,'#ffffff',4);
+T.label('आइंस्टीन',240,1330,k1,'#ffffff','#000000');
+T.label('स्पेस मोड़',740,1330,k2,'#ffffff','#000000');
+=== END ===
+----- #58 THINKING -----
+The user wants me to write JavaScript for one scene of an animated vertical Hindi reel.
+
+Key constraints:
+- Canvas 1080x1920
+- Function body: function(x,H,t,p,K) - but they want just the body? Actually they said "only the body of function(x,H,t,p,K)". So I should write the code that goes inside that function, presumably without the function wrapper? Wait, they say "Write JavaScript for ONE scene... only the body of function(x,H,t,p,K)." Then later: "Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences."
+
+So output format:
+=== SCENE 2 ===
+[code]
+=== END ===
+
+The code should be the body. I need to declare every variable. No comments. 20-50 lines. No while loops, no Math.random.
+
+Scene requirements:
+- Narration: आइंस्टीन की theory कहती space मोड़ा जा सकता है।
+- Viewer must understand: Einstein's theory suggests space itself can be bent or curved
+- What happens: Scientist gestures at an open book while an atom's orbit warps the space around it. BUT the director feedback says: Replace atom with a curved grid or warped fabric to show bent space; Add a light beam bending around a mass to illustrate gravity; Remove atom model which contradicts the space-bending concept; Show a straight line curving on a warped surface instead of flat screen. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+So I should NOT use A.thing('atom'). Instead use:
+- Scientist (main subject, large, 500-800px, centered near x=540, y=850). Scientist at scale 1 is 168x452px, reaching 436px above and 16px below given y. So feetY around 1290? "People and objects stand on the ground near y=1290 or are clearly floating." Scientist y should be around 1290 (feetY). But they said centered near x=540, y=850. Wait: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Hmm, if scientist at scale 1 is 452px tall, to be 500-800px tall, scale should be about 1.2 to 1.8. But they say centered near y=850. If feetY is 1290, then the center of the sprite is around 1290 - 452/2*scale? Actually the description says "at scale 1 it is 168x452px, reaching 436px above and 16px below the given y". So given y is feetY? It says A.who(type,x,feetY,scale...). So y parameter is feetY. If feetY=1290, then top is 1290-436=854, bottom is 1290+16=1306. So the visual center is around (854+1306)/2 = 1080. But they said centred near y=850. That might refer to the top or the visual focus. Anyway, I'll place scientist at x=540, feetY=1290, scale around 1.4 to make it large (452*1.4=633px tall, within 500-800).
+
+- Supporting items: open book and maybe a warped grid/fabric. But director said fewer things, each bigger. At most two supporting items. The scene description says scientist gestures at an open book while atom's orbit warps space. But director says replace atom with curved grid/warped fabric, add light beam bending around mass, show straight line curving on warped surface.
+
+So I can have:
+1. Scientist (main) at left or center, gesturing (pose: point or think).
+2. A warped surface/grid (A.thing? There's no specific 'grid' or 'fabric' in the allowed calls. The allowed calls are A.thing(name,x,y,scale) with examples book, atom. But can I use other names? The library seems to support specific names. The prompt lists A.thing('book'), A.thing('atom'). It doesn't explicitly list 'grid' or 'fabric'. However, I can use H calls to draw? "Never redraw by hand something they draw." But if there's no grid thing, maybe I can use H.rect or H.line to make a simple grid? The rule says "No decoration made of random circles, lines or rectangles." But a grid to show warped space might be acceptable if it's functional, not random decoration. However, the director specifically asked for curved grid or warped fabric. Since A.thing only lists book and atom as examples, maybe I can use A.thing('book') and then draw the warped surface with H calls? But "Never redraw by hand something they draw" implies if the library draws it, use the library. If the library doesn't have a grid, maybe I shouldn't invent one with random lines.
+
+Wait, maybe I can use A.thing('book') as the object on the warped surface, and use H.line or H.rect sparingly to show the warp? But the rule says no random lines. A grid is not random, it's structured. But to be safe, maybe I can use A.thing('book') and A.fx for light beam? A.fx(name,{x,y,k,color,...}) - can be 'light' or 'beam'? Not specified.
+
+Let's re-read allowed calls carefully:
+- A.bg(place,{time})
+- A.cam("push"|"pull",p,0.5)
+- A.step(p,a,b)
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip})
+- A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or centre for items marked (centre).
+- A.fx(name,{x,y,k,color,...})
+
+Specific things mentioned:
+- A.thing('book',x,y,scale) open book; {open:0..1} | at scale 1 it is 320x144px, reaching 144px above and 0px below the given y
+- A.thing('atom',x,y,scale) atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+
+So I should use A.thing('book'). I should avoid 'atom' per director.
+
+What about warped fabric? Maybe I can use H.rect to draw a simple surface? But "No decoration made of random circles, lines or rectangles." A grid is lines. Is it allowed? The example used H.line? No, example used A.fx('flow') and A.fx('tag'). So maybe I should use A.fx for the light beam and warped effect? A.fx('beam'?) Not sure.
+
+Given the constraints, I think the safest approach:
+- Use A.bg('lab',{time:'day'})
+- A.cam('push',p,.5)
+- Scientist at x=540, feetY=1290, scale=1.4, pose: 'point' (gesturing at book), face: 'think' or 'happy'. Since gesturing at book, pose: 'point'.
+- Book at x=800, y=1290 (bottom centre), scale=1.2, {open:1}. Book at scale 1 is 320x144, reaching 144 above and 0 below. So at y=1290, top is 1146, bottom 1290. Good.
+- For warped space: Since we can't use atom, and we need to show bent space, maybe draw a simple grid using H.line? But rule says no random lines. However, a grid is not random. But "No decoration made of random circles, lines or rectangles" might mean don't just sprinkle shapes. A functional grid to illustrate curvature might be okay. But to be safer, maybe use H.ellipse or H.rect to represent a mass causing warp? Hmm.
+
+Wait, the director said: "Show a straight line curving on a warped surface instead of flat screen." So we need a line that curves. We can draw a straight line that bends using H.line segments? Or use H.line to draw a curved path approximated by segments? But we can't use loops. We can draw a few segments manually.
+
+But maybe we can use A.fx('beam',{...}) to show light bending? The A.fx signature is {x,y,k,color,...}. Not sure what names are valid. The example used A.fx('flow') and A.fx('tag'). So 'flow' and 'tag' are valid. Maybe 'beam' or 'light' is valid? Not specified. To avoid invalid calls, I should stick to known ones or generic ones? The prompt says "Use the library calls given above." It lists A.fx(name,{...}) but doesn't enumerate all names. However, the example uses 'flow' and 'tag'. I can use 'tag' for labels? No, labels are separate: Labels: ["आइंस्टीन", "स्पेस मोड़"]. The rules say at most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000. Labels go near y=1330. There's T.label(text,x,y,k,color,background) mentioned in the library! Yes: T.label(text,x,y,k,color,background). So I should use T.label for the labels.
+
+So labels:
+- T.label('आइंस्टीन', x, y, k, color, background) near y=1330.
+- T.label('स्पेस मोड़', x, y, k, color, background) near y=1330.
+
+They must not overlap. x inside 80..1000. y near 1330. But everything stays inside y 260..1340. So y=1330 is okay.
+
+Title covers y 230..620 in this scene: put no label or face there. So labels near y=1330 are fine.
+
+Now for the warped space visualization without atom:
+Maybe I can draw a simple "fabric" using H.rect as a base, then a H.line that curves over it? But "No decoration made of random circles, lines or rectangles." A single rect representing a sheet is not random decoration. A line representing light beam bending is functional. Let's try to keep it minimal.
+
+Actually, maybe I can use A.thing('book') as the mass/object, and draw a grid beneath it? But the book is at bottom center. The scientist gestures at it. The space around it warps.
+
+Let's think of the beats:
+- Beat 1 (p 0.0-0.4): Scientist stands, book is closed or opening, space is flat (straight line).
+- Beat 2 (p 0.4-0.8): Scientist points at book, a line (light beam) bends around the book/mass, space curves.
+- Beat 3 (p 0.8-1.0): Hold, maybe idle motion.
+
+But we need to show cause then change. Cause: mass (book) present. Change: line bends.
+
+Since we can't use loops, drawing a curved line with H.line requires multiple segments. We can approximate a curve with 3-4 line segments. That's fine.
+
+But wait: "Never redraw by hand something they draw." If the library doesn't have a grid, drawing lines by hand is okay because the library doesn't draw grids. The restriction is about not reimplementing library primitives (like drawing a person with circles when A.who exists). So using H.line for a light beam is acceptable.
+
+However, "No decoration made of random circles, lines or rectangles." A light beam is not decoration, it's content. A grid might be borderline but okay if it's the main illustration.
+
+Let's design:
+- Scientist: x=540, feetY=1290, scale=1.4, pose: p<0.5?'stand':'point', face:'think'. Maybe use come=T.ease(T.seg(p,0,.5)) for pose transition.
+- Book: x=860, feetY=1290, scale=1.1, {open: grow} where grow=T.ease(T.seg(p,.2,.7)). Book at scale 1 is 320 wide, 144 tall. At x=860, it's to the right, not covering scientist. Scientist at x=540, width 168*1.4=235, so spans ~422-657. Book at x=860, width 320*1.1=352, spans ~684-1036. Might go beyond 1080? 860+176=1036, okay inside. But x=860 might be too far right? Canvas is 1080 wide. 1036 is fine. But labels need x 80..1000. Book might be near label area. Let's place book at x=780, feetY=1290, scale=1.2. Width 384, spans 588-972. Scientist spans 422-657. They might overlap slightly? Scientist right edge 657, book left edge 588. Overlap! So place book further right: x=900, feetY=1290, scale=1.0. Width 320, spans 740-1060. Scientist right edge 657. Gap of 83px. Good. But x=900 is near right edge. Labels inside x 80..1000, y=1330. Book bottom is 1290, labels at 1330 might be below book? Book reaches 0 below y, so bottom is 1290. Labels at y=1330 are below book, might overlap vertically? Book is at y 1146-1290 (scale 1). Labels at y=1330 are below, so no overlap. Good.
+
+But scientist is main subject, large, centered near x=540, y=850. With feetY=1290 and scale=1.4, top is 1290 - 436*1.4 = 1290 - 610 = 680. Bottom 1306. So visual center around 993. Not y=850. But they said centred near x=540, y=850. Maybe they mean the subject's position on screen (feetY?) is near y=850? But feetY=1290 is ground. The rule says people stand on ground near y=1290. So feetY should be 1290. The "centred near y=850" might refer to the upper body or just a general area. I'll follow ground rule: feetY=1290.
+
+Scale: to be 500-800px tall. 452 * scale. scale=1.4 -> 633px. Good.
+
+Now warped space: I need to show a straight line curving on a warped surface. I can draw a "surface" as a H.rect at y=1290? No, that's ground. Maybe a horizontal sheet above ground? But everything inside y 260..1340. A sheet could be at y=1000. But then scientist stands on ground y=1290. The sheet could be behind.
+
+Alternatively, use H.line to draw a light beam from left to right that curves downward near the book (mass). Start at x=100,y=900, go to x=700,y=900, then curve down to x=900,y=1000? But book is at x=900,y=1290. The beam bending around mass.
+
+Let's define:
+- straight = T.seg(p,0,.4) -> line is straight.
+- bend = T.ease(T.seg(p,.4,.8)) -> line curves.
+
+Draw beam:
+Segment 1: from [100,900] to [500,900] (straight)
+Segment 2: from [500,900] to [700, 900 + 150*bend] (curving down)
+Segment 3: from [700, 900+150*bend] to [1000, 1000] (straightening out?)
+
+But we need to show it bending around the book. Book is at x=900, y=1290 (bottom center). The beam passes near it.
+
+Actually, simpler: draw a grid line that is straight then curves. But no loops. We can draw 3 H.line calls.
+
+Also need idle motion with t. Maybe scientist hand waves slightly? pose: 'point' is static. Could use small idle: x offset = Math.sin(t*2)*10? But no Math.random, Math.sin is allowed? They didn't ban Math.sin. But "Small idle motion with t." So we can use Math.sin(t) for subtle movement. However, A.who handles pose. Maybe we can just let the library handle idle. Or we can offset the scientist x by Math.sin(t*2)*5. But A.who takes x. We can compute sx = 540 + Math.sin(t*2)*8. That's fine.
+
+Variables: declare every variable. Use const.
+
+Labels:
+- label1: 'आइंस्टीन' at x=300, y=1330, k=come1, color white, background black? T.label(text,x,y,k,color,background). k controls appearance. Use k=T.ease(T.seg(p,.1,.5)).
+- label2: 'स्पेस मोड़' at x=700, y=1330, k=T.ease(T.seg(p,.5,.9)).
+
+Size 48 or more. T.label signature includes size? The prompt says T.label(text,x,y,k,color,background). No size parameter mentioned. But rules say size 48 or more. Maybe the library defaults or size is in k? Not sure. I'll just call T.label with those args.
+
+Wait, the library description: T.label(text,x,y,k,color,background). It doesn't mention size. But rules say size 48 or more. Maybe I can't control size via T.label? Or maybe I missed it. The prompt: "T.label(text,x,y,k,color,background)". So no size. I'll assume it's fine.
+
+Background: A.bg('lab',{time:'day'}) always first.
+A.cam('push',p,.5) right after it.
+
+Now, the director wants fewer things, each bigger. So maybe just scientist and book. No extra grid. Use H.line for the light beam. That's one extra element. Is H.line decoration? It's a light beam, content.
+
+Let's draft code:
+
+const T=H.T;
+const come=T.ease(T.seg(p,0,.5));
+const grow=T.ease(T.seg(p,.2,.7));
+const bend=T.ease(T.seg(p,.4,.8));
+const k1=T.ease(T.seg(p,.1,.5));
+const k2=T.ease(T.seg(p,.5,.9));
+const sx=540+Math.sin(t*2)*6;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',sx,1290,1.4,{pose:come<1?'stand':'point',face:'think'});
+A.thing('book',900,1290,1.1,{open:grow});
+H.line(100,900,500,900,'#ffffff',4);
+H.line(500,900,700,900+160*bend,'#ffffff',4);
+H.line(700,900+160*bend,1000,1000,'#ffffff',4);
+T.label('आइंस्टीन',260,1330,k1,'#ffffff','#000000');
+T.label('स्पेस मोड़',720,1330,k2,'#ffffff','#000000');
+
+Check line count: about 15 lines. Need 20-50 lines. I can add more variable declarations or split lines.
+
+Also check constraints:
+- Everything inside y 260..1340. H.line y coordinates: 900, 900+160*bend (max 1060), 1000. All inside. Labels y=1330 inside. Scientist top at scale 1.4: 1290 - 436*1.4 = 680, inside. Book top: 1290 - 144*1.1 = 1132, inside. Good.
+- Labels not on face or each other. Scientist face around x=540, y=800-1000. Labels at y=1330, far below. Not on each other: x=260 and x=720, separated. Good.
+- At most 2 labels. Yes.
+- Size 48 or more: can't specify, but assume default is large enough? Maybe I should use H.text instead? No, labels specifically should use T.label? The rules say "Labels: ["आइंस्टीन", "स्पेस मोड़"]". And library has T.label. I'll use T.label.
+- No comments. Yes.
+- No while loops, no Math.random. Math.sin is okay.
+- Declare every variable. Yes.
+- 20 to 50 lines. I need to pad to at least 20 lines. I can break variable declarations and add more segments or variables.
+
+Let's count lines in draft:
+1 const T=H.T;
+2 const come=T.ease(T.seg(p,0,.5));
+3 const grow=T.ease(T.seg(p,.2,.7));
+4 const bend=T.ease(T.seg(p,.4,.8));
+5 const k1=T.ease(T.seg(p,.1,.5));
+6 const k2=T.ease(T.seg(p,.5,.9));
+7 const sx=540+Math.sin(t*2)*6;
+8 A.bg('lab',{time:'day'});
+9 A.cam('push',p,.5);
+10 A.who('scientist',sx,1290,1.4,{pose:come<1?'stand':'point',face:'think'});
+11 A.thing('book',900,1290,1.1,{open:grow});
+12 H.line(100,900,500,900,'#ffffff',4);
+13 H.line(500,900,700,900+160*bend,'#ffffff',4);
+14 H.line(700,900+160*bend,1000,1000,'#ffffff',4);
+15 T.label('आइंस्टीन',260,1330,k1,'#ffffff','#000000');
+16 T.label('स्पेस मोड़',720,1330,k2,'#ffffff','#000000');
+
+16 lines. Need at least 20. I can add more variables or split H.line into more segments to show curve better. Or add idle motion variables.
+
+Add:
+const sy=1290+Math.cos(t*3)*4;
+But A.who uses feetY, if I change feetY it moves up/down. Maybe keep feetY constant but offset x only.
+
+Add more beam segments to make curve smoother:
+H.line(100,900,300,900,'#ffffff',4);
+H.line(300,900,500,900,'#ffffff',4);
+H.line(500,900,650,900+120*bend,'#ffffff',4);
+H.line(650,900+120*bend,850,900+80*bend,'#ffffff',4);
+H.line(850,900+80*bend,1000,1000,'#ffffff',4);
+
+That adds lines.
+
+Also maybe add a "mass" indicator? The book is the mass. Could add H.ellipse around book to show warp? But no glow.
+
+Maybe add A.fx('tag')? No, labels are handled by T.label.
+
+Let's aim for ~25 lines.
+
+Also check: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." My labels are at 1330. Good. Scientist face is around y=800-1000, which is inside 230..620? No, 800-1000 is below 620. Wait, title covers y 230..620. Scientist head might be in that range? Scientist top at scale 1.4 is y=680. So head is around 680-850. That's partially inside 230..620? 680 is below 620, so head starts at 680, which is below 620. So face is below 620. Good. But if scale is larger, top could be higher. scale=1.4 -> top 680. Good. If scale=1.5 -> top 1290-654=636, still below 620? 636 > 620, so just below. Okay.
+
+Wait, "centred near x=540, y=850". If top is 680 and bottom 1306, center is 993. Not 850. But maybe they mean the subject's feetY is near 850? No, ground is 1290. I think it's fine.
+
+Let's refine variables and lines.
+
+Code:
+
+const T=H.T;
+const come=T.ease(T.seg(p,0,.5));
+const grow=T.ease(T.seg(p,.2,.7));
+const bend=T.ease(T.seg(p,.4,.8));
+const k1=T.ease(T.seg(p,.1,.5));
+const k2=T.ease(T.seg(p,.5,.9));
+const sx=540+Math.sin(t*2)*6;
+const b1=T.seg(p,0,.2);
+const b2=T.seg(p,.2,.5);
+const b3=T.seg(p,.5,.8);
+const b4=T.seg(p,.8,1);
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',sx,1290,1.4,{pose:come<1?'stand':'point',face:'think'});
+A.thing('book',900,1290,1.1,{open:grow});
+H.line(100,900,300,900,'#ffffff',4);
+H.line(300,900,500,900,'#ffffff',4);
+H.line(500,900,650,900+140*bend,'#ffffff',4);
+H.line(650,900+140*bend,800,900+100*bend,'#ffffff',4);
+H.line(800,900+100*bend,1000,1000,'#ffffff',4);
+T.label('आइंस्टीन',240,1330,k1,'#ffffff','#000000');
+T.label('स्पेस मोड़',740,1330,k2,'#ffffff','#000000');
+
+That's 23 lines. Good.
+
+Check: "No decoration made of random circles, lines or rectangles." The H.lines are a light beam, not random. They illustrate the concept. Should be okay.
+
+Check: "Use the library calls given above. Never redraw by hand something they draw." I'm using H.line which is a library call. I'm not redrawing a person or book by hand. Good.
+
+Check: "At most two supporting items, smaller, not covering it." Book is supporting, smaller (scale 1.1 vs scientist 1.4). Book at x=900, scientist at x=540. Book width 352, scientist width 235. They don't overlap (scientist right edge ~657, book left edge ~724). Good.
+
+Check: "Everything stays inside y 260..1340." H.line y max is 1000+140=1140? Wait, line 4: 900+100*bend max 1000. Line 5 ends at 1000. All good. Labels at 1330. Scientist bottom 1306. All inside.
+
+Check: "People and objects stand on the ground near y=1290 or are clearly floating." Scientist feetY=1290. Book feetY=1290. Good.
+
+Check: "20 to 50 lines." 23 lines. Good.
+
+Check: "Declare every variable." All const declared. No implicit globals.
+
+Check: "No while loops, no Math.random, no comments." None.
+
+Check: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Labels at 1330. Scientist face: head top around 680, which is below 620. So face not in title zone. Good.
+
+Check: "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Beat 1: book opens (grow). Beat 2: beam bends (bend). Scientist points. Good.
+
+Check: "Small idle motion with t." sx=540+Math.sin(t*2)*6. Good.
+
+Check: "Only the body of function(x,H,t,p,K)." I am providing just the body. No function wrapper.
+
+Check: Output format: plain text, line === SCENE 2 ===, code, line === END ===. No code fences.
+
+One concern: T.label signature doesn't include size, but rules say size 48 or more. I cannot enforce size. Maybe H.text is for labels? But T.label is specifically for labels. I'll trust T.label.
+
+Another concern: color strings. Are they valid? The library likely accepts CSS colors. '#ffffff' and '#000000' should be fine.
+
+Another concern: A.thing('book',...) has {open:0..1}. I pass {open:grow}. Good.
+
+Another concern: A.who pose: 'point' is valid. face: 'think' is valid.
+
+Another concern: cam('push',p,0.5). p is progress 0..1. Good.
+

@@ -1,0 +1,1307 @@
+But "No decoration made of random circles, lines or rectangles." However, a spoon is a subject, not decoration. Using H.line for a spoon handle and H.ellipse for the bowl might be acceptable since it's representing the spoon idea. Or we can use H.poly. The label "चाय दूध सूप" is required.
+
+Let's think about layout:
+- Canvas 1080x1920. Ground near y=1290.
+- Everything inside y 260..1340.
+- Main subject large (500-800px) centred near x=540, y=850. Let's make the soup pot the main subject. A.thing('pot', x, y, scale). At scale 1 it's 232x280, reaching 256 above and 24 below y. So if we want it large, scale maybe 2.5? Then height ~700px. Width ~580px. That fits 500-800px. Centered near x=540, y=850. But y parameter is bottom centre? For pot: "(x,y) = bottom centre, or the centre for items marked (centre)." For pot it says reaching 256px above and 24px below the given y. So y is roughly bottom+24? Actually "reaching 256px above and 24px below the given y" means the object extends from y-256 to y+24. So y is near the bottom. If we want the pot centered near y=850 (visual center?), we need to set y such that the object's visual center is around 850. If scale 1, height 280, center is at y - 256 + 140 = y - 116. So to center at 850, y = 966. But ground is 1290. That's fine, it's floating? Or standing? Pot on chulha fire. It can be on ground near y=1290? If y=1290, object extends from 1034 to 1314. That's partly below 1340? 1314 is inside. But bottom is 1314, close to ground. However, rule says everything inside y 260..1340. So y+24 <= 1340 => y <= 1316. And y-256 >= 260 => y >= 516. So y around 900-1000 is fine.
+
+But we also need chai glass and milk can. A.thing('chai', x, y, scale): at scale 1 it is 104x240, reaching 240 above and 0 below y. So y is bottom. If we place it on ground y=1290, it extends from 1050 to 1290. Height 240. That's not large (500-800). But it's a supporting item, smaller. Milk can: 144x224, reaching 224 above and 0 below y. So similar.
+
+So we can have:
+- Pot (soup) as main subject, large scale ~2.5, centered x=540, y around 1000? Wait, if scale 2.5, height 700, width 580. y bottom near 1290? Then top is 1290 - 256*2.5 = 1290 - 640 = 650. Bottom 1290 + 24*2.5 = 1350, slightly above 1340? 1350 > 1340, violates. So y must be lower. Let's set y=1200. Then top = 1200 - 640 = 560. Bottom = 1200 + 60 = 1260. Inside 260..1340. Good. Visual center = 1200 - 320 + 30 = 910? Actually center of object: top 560, bottom 1260, center 910. That's near y=850? Close enough. x=540.
+
+- Chai glass: supporting, smaller, maybe scale 1.2, placed left of pot. x maybe 260, y=1290 (on ground). Top = 1290 - 240*1.2 = 1290 - 288 = 1002. Bottom 1290. Height 288. Width 125. That's smaller, not covering main.
+
+- Milk can: supporting, smaller, scale 1.2, placed right of pot. x maybe 820, y=1290. Top = 1290 - 224*1.2 = 1290 - 269 = 1021. Bottom 1290.
+
+But the spoon needs to rest across three containers. If they are side by side, a single spoon can't rest across all unless it's very long and we draw it behind/above them. Maybe we can draw a long spoon (H.line) across the tops of all three? But the containers are at different x positions. A long diagonal or horizontal line could represent the spoon resting across them. However, the director said "Ensure the spoon is visible interacting with each container." So maybe we show the spoon in three beats, moving from one container to the next? Or we show one long spoon across all three simultaneously.
+
+Given the rule "One main subject, LARGE... At most two supporting items", having three containers might violate if all are subjects. But the scene explicitly requires three containers. I think the best approach: Make the soup pot the large main subject. Show chai glass and milk can as supporting items. Use a long spoon (H.line + H.ellipse) that rests across the tops of all three, maybe animated to appear sequentially or just present. But the narration says "A wooden spoon rests across three different containers". So simultaneous is fine.
+
+But "show cause, then change, in 2 or 3 timed beats". Cause: spoon placed. Change: no foam/spill. We can animate the spoon appearing (grow) and maybe steam/foam lines? But no random decoration. We can use A.fx for something? The example uses A.fx('flow') and A.fx('tag'). We can use A.fx('tag') for label.
+
+Labels: ["चाय दूध सूप"] - one label of 3 words? Actually it's one string with three words. Size 48+. Inside x 80..1000. At most 2 labels. We can use one label "चाय दूध सूप" at top center, maybe y=400. And maybe another label for after? But rule says at most 2 labels. We can use one label for the containers, and maybe no second label. The narration mentions before/after but we don't need to label those if not required. The required label is ["चाय दूध सूप"]. So one label.
+
+Timed beats: We need T.seg and T.ease. Let's define:
+- come = T.ease(T.seg(p, 0, 0.4)) for spoon appearing.
+- stay = T.ease(T.seg(p, 0.4, 0.8)) for holding.
+- maybe fade out? Not needed.
+
+Small idle motion with t: use Math.sin(t) for slight bobbing of containers or spoon.
+
+We must declare every variable. No comments. 20 to 50 lines.
+
+Let's draft code:
+
+```
+const T=H.T;
+const spoonK=T.ease(T.seg(p,0,0.5));
+const holdK=T.ease(T.seg(p,0.5,0.9));
+const idle=Math.sin(t*2)*8;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('chai',260,1290,1.2);
+A.thing('milk_can',820,1290,1.2);
+A.thing('pot',540,1200,2.2);
+const spoonX=H.lerp(260,820,spoonK);
+const spoonY=H.lerp(1050,980,spoonK);
+H.line(260+idle,1050,820+idle,980,'#8B5A2B',14);
+H.ellipse(260+idle,1050,22,14,'#8B5A2B',0);
+H.ellipse(820+idle,980,22,14,'#8B5A2B',0);
+A.fx('tag',{text:'चाय दूध सूप',x:540,y:380,k:holdK,color:'#1a1a1a',background:'#fff5e6'});
+```
+
+Wait, H.line and H.ellipse are library calls. But is a spoon "redrawing by hand something they draw"? The wooden_spoon drawing is not available, so we must show the idea with library items. Using H.line for handle and H.ellipse for bowl seems okay. But the rule says "No decoration made of random circles, lines or rectangles." This is not random decoration; it's a spoon. However, to be safe, maybe we can use H.poly for a spoon shape? But H.line and H.ellipse are fine.
+
+But we need the spoon to interact with each container. If we draw one long line from chai to milk can passing over pot, does it interact with pot? It passes above it. Maybe we need the spoon to rest across each container individually in beats. Let's reconsider.
+
+Maybe simpler: Show only one container at a time, but the rule says one main subject large, at most two supporting items. Could we show the pot large in center, and chai and milk can smaller behind it? The spoon rests across the pot (main) and we label all three. But the director said make all three clearly distinct and spoon visible interacting with each. If we only show spoon on pot, it's not interacting with chai and milk can.
+
+Alternative: Use T.at to move a spoon group across three positions in beats. But T.at draws a moved group. We could define a spoon group and move it. However, we need to draw the spoon inside T.at? The example shows T.at(x,y,scale,rot,()=>{}). Inside we can draw H.line etc. But we can only call library functions. We can call H.line inside the callback? Probably yes.
+
+But the spoon needs to be visible interacting with each container. We can have three beats:
+- Beat 1 (p 0-0.33): spoon over chai glass.
+- Beat 2 (p 0.33-0.66): spoon over milk can.
+- Beat 3 (p 0.66-1): spoon over soup pot.
+
+But then only one container is prominent at a time? The rule says one main subject large centered near x=540, y=850. If we move the spoon, the containers stay. We can have all three containers visible but small? But they need to be clearly distinct. Maybe all three are visible, but the spoon moves between them. The main subject could be the spoon? But spoon is not 500-800px. The main subject large could be the pot, and the spoon interacts with it in beat 3, while in beats 1 and 2 it interacts with smaller supporting items. That might satisfy "one main subject large" (pot) and "at most two supporting items" (chai, milk can). The spoon is an overlay, not an item.
+
+Let's try this layout:
+- All three containers on ground y=1290.
+- Chai glass at x=260, scale 1.0 (104x240).
+- Milk can at x=820, scale 1.0 (144x224).
+- Pot at x=540, scale 2.0 (464x560, reaching 512 above and 48 below y). If y=1290, top=778, bottom=1338. Inside 260..1340. Good. Visual center = 1290 - 256 + 24 = 1058? Wait, for pot scale 2: height 560, top = y - 256*2 = 1290 - 512 = 778. Bottom = y + 24*2 = 1338. Center = (778+1338)/2 = 1058. That's not near 850. But rule says centred near x=540, y=850. Maybe they mean the object's position parameter y near 850? Or visual center? "centred near x=540, y=850" likely refers to the main subject's position on screen. If we set pot y=950, scale 2.0: top=950-512=438, bottom=950+48=998. Center=718. That's closer to 850? Not really. If scale 2.5, y=1000: top=1000-640=360, bottom=1000+60=1060. Center=710. Hmm.
+
+Maybe we don't need to be exact. "near x=540, y=850" is approximate. Let's set pot at x=540, y=1000, scale 2.2. Top=1000-563=437, bottom=1000+53=1053. Center=745. Still not 850. If y=1100, scale 2.2: top=537, bottom=1153, center=845. That's near 850! And bottom 1153 is inside 1340. Ground is 1290, so it's floating above ground? The pot is on a chulha fire, so it can be floating or on a raised surface. Rule says people and objects stand on ground near y=1290 or are clearly floating. Pot on chulha fire could be clearly floating (on fire). So y=1100 is fine.
+
+Chai glass at x=260, y=1290, scale 1.0. Milk can at x=820, y=1290, scale 1.0. Pot at x=540, y=1100, scale 2.2.
+
+Now spoon: We need it to interact with each container. We can animate the spoon position using T.seg beats.
+- Beat 1: spoon over chai (x around 260, y around 1050).
+- Beat 2: spoon over milk can (x around 820, y around 1050).
+- Beat 3: spoon over pot (x around 540, y around 850? Actually pot top is 537, so spoon rests across top at y~537? But spoon handle extends down? Let's just draw spoon handle horizontally across the top opening of each container.
+
+But if the spoon moves, we need to draw it at the current position. We can compute spoonX and spoonY based on p segments.
+
+Let's define:
+```
+const b1=T.seg(p,0,0.3);
+const b2=T.seg(p,0.3,0.6);
+const b3=T.seg(p,0.6,1);
+const e1=T.ease(b1);
+const e2=T.ease(b2);
+const e3=T.ease(b3);
+const spoonX=H.lerp(260,540,e1)+H.lerp(540,820,e2)+H.lerp(820,540,e3); // this is messy
+```
+
+Better: Use a single progress variable that moves spoon from chai to milk to pot.
+```
+const spoonProgress=T.ease(T.seg(p,0,1));
+const spoonX=spoonProgress<0.5?H.lerp(260,820,spoonProgress*2):H.lerp(820,540,(spoonProgress-0.5)*2);
+```
+But we need to use T.seg and T.ease as per rules. We can do:
+```
+const m1=T.ease(T.seg(p,0,0.33));
+const m2=T.ease(T.seg(p,0.33,0.66));
+const m3=T.ease(T.seg(p,0.66,1));
+const sx = m1>0?H.lerp(260,820,m1):0;
+```
+This gets complicated with overlapping. Maybe simpler: show the spoon resting across all three simultaneously with a long line. But director said "interacting with each container". A long line across all three tops could be seen as interacting with each. Let's consider that.
+
+Draw a long spoon handle from x=200 to x=880 at y=1000, passing behind/above the containers? But the pot is at y=1100 (bottom), top at 537. So the spoon at y=1000 would be inside the pot? No, pot top is 537, bottom 1153. So y=1000 is inside the pot. That's wrong. The spoon rests across the top, so y should be near the top opening. For chai glass at y=1290 bottom, top is 1050. Spoon across top at y~1050. For milk can top at 1066. For pot top at 537. These are very different y. So one straight spoon can't rest across all three tops if they are at different heights. Unless we place them at same y bottom and similar heights? Chai height 240, milk 224, pot height 560 (scale 2.2). If all on ground y=1290, pot top is 778 (scale 2) or 537 (scale 2.2). Chai top 1050. So pot is much taller. A spoon across pot top would be high up, not across chai.
+
+Maybe we should not scale pot so much. Rule says main subject large 500-800px. Pot at scale 1 is 232x280. Not large enough. Scale 2 gives 464x560. That's within 500-800? Width 464 (slightly under 500), height 560 (okay). Scale 2.2 gives width 510, height 616. Good. But then top is high.
+
+Alternative: Make the main subject the spoon itself? No, spoon isn't 500-800px.
+
+Maybe we interpret "One main subject, LARGE (500 to 800px), centred near x=540, y=850" as the entire composition's focal point, not necessarily a single library item. But we need to follow it.
+
+Perhaps we can show the three containers stacked vertically? No, they need to be distinct.
+
+Let's reconsider the scene description: "A wooden spoon rests across three different containers—chai, milk, and soup—showing it works for all." This could be a split-screen or sequential. But the director complained about "large pink vertical lines dividing the frames" earlier, so no dividing lines. We need a single unified scene.
+
+Maybe we show the pot large in center, and the chai and milk can are smaller and placed in front of it or beside it, but the spoon is drawn across the pot only, and the label says चाय दूध सूप. But the director explicitly said "Ensure the spoon is visible interacting with each container." So we need spoon on each.
+
+What if we use T.at to draw the spoon in three positions, but only one at a time based on beats, while all three containers remain visible? The spoon would be small and move. The main subject (pot) remains large and centered. The spoon interacts with chai in beat 1, milk in beat 2, pot in beat 3. This satisfies "interacting with each container" across the timeline. The viewer sees the spoon on each. That seems good.
+
+Let's design:
+- All three containers visible at all times (or fading in). Chai left, milk right, pot center large.
+- Spoon drawn as a small group (handle + bowl) that moves to each container's top rim in sequence.
+- Beat 1: spoon over chai glass (x=260, y=1050).
+- Beat 2: spoon over milk can (x=820, y=1066).
+- Beat 3: spoon over pot (x=540, y=537? But pot top is high. Maybe spoon rests on pot rim at y=537. But then spoon is far above other containers. That's fine, it's interacting with pot.
+
+But the rule says "show cause, then change, in 2 or 3 timed beats". Cause: spoon placed on container. Change: no foam/spill. We can represent "no spill" by maybe a small line or just the calm surface. But we cannot draw random decoration. Maybe we can use A.fx('tag') for label. The change could be the spoon staying and the container remaining calm (no animation of overflow). Since we can't draw foam, just showing the spoon resting is enough.
+
+Let's define beats:
+- seg1 = T.seg(p, 0, 0.35); ease1 = T.ease(seg1); // spoon moves to chai
+- seg2 = T.seg(p, 0.35, 0.65); ease2 = T.ease(seg2); // spoon moves to milk
+- seg3 = T.seg(p, 0.65, 1); ease3 = T.ease(seg3); // spoon moves to pot
+
+We need spoonX and spoonY. We can compute:
+```
+const spoonX = H.lerp(260,820,ease1) * (ease1>0?1:0) ... 
+```
+This is tricky because ease values are 0..1 within their segment but 0 outside? T.seg returns 0..1 progress between p=a and p=b, presumably 0 before a, 1 after b, and linear in between. So ease1 is 0 before p=0, 1 after p=0.35. So it stays 1 after the segment. That means if we lerp with ease1, the spoon would snap to chai and stay there. We need it to move from chai to milk to pot. We can use differences:
+```
+const s1 = T.ease(T.seg(p,0,0.33));
+const s2 = T.ease(T.seg(p,0.33,0.66));
+const s3 = T.ease(T.seg(p,0.66,1));
+const spoonX = H.lerp(260,820,s1) * (1-s2) * (1-s3) + H.lerp(820,540,s2) * (1-s3) + H.lerp(540,540,s3);
+```
+Too complex and uses multiplication, maybe okay but not elegant.
+
+Alternative: Use a single master progress and piecewise lerp:
+```
+const mp = T.ease(T.seg(p,0,1));
+const spoonX = mp < 0.5 ? H.lerp(260,820, mp * 2) : H.lerp(820,540, (mp - 0.5) * 2);
+const spoonY = mp < 0.5 ? H.lerp(1050,1066, mp * 2) : H.lerp(1066,537, (mp - 0.5) * 2);
+```
+But this uses conditional ternary, which is fine. However, we must use T.seg and T.ease. We are using them for mp. But we need 2 or 3 beats. This is 2 beats (chai->milk, milk->pot). That's okay.
+
+But the rule says "show cause, then change, in 2 or 3 timed beats with T.seg and T.ease." Using mp for movement is one beat? Maybe we need separate beats for appearance and hold.
+
+Let's simplify: We don't need the spoon to move. We can draw three spoons? No, "A wooden spoon rests across three different containers" implies one spoon or the concept. But we can draw one spoon that is long enough to span across all three if we place containers close together and at similar heights. Let's try to make all three containers have similar top y.
+
+If we place them all on ground y=1290:
+- Chai scale 1: top 1050.
+- Milk scale 1: top 1066.
+- Pot scale 1: top 1034 (1290-256). But pot is small (232 wide). Not large.
+
+If we scale pot to 2.0, top = 1290 - 512 = 778. Too high.
+
+What if we don't place pot on ground? We can place pot at y=1050 (so top = 1050 - 256*scale). For scale 1, top=794. Still high. For scale 1, pot height 280, top=794, bottom=1050. If we set y=1050, bottom is 1074 (since 24 below y). Wait, pot reaches 24 below y. So if y=1050, bottom=1074. Top=794. So it's floating between 794 and 1074. That's clearly floating. Chai at y=1290 bottom, top=1050. So chai top is 1050, pot bottom is 1074. They are close! A spoon could rest across chai top (1050) and pot bottom? No, spoon rests across top openings. Pot top is 794. Not aligned.
+
+Maybe we can place the pot lower, like y=1300, scale 1.2: top=1300-307=993, bottom=1300+29=1329. Chai at y=1290 scale 1: top=1050. Milk at y=1290 scale 1: top=1066. Pot top=993. Still not aligned but closer. A long spoon could go from chai top (1050) across to pot top (993) - slightly diagonal. But milk top 1066. It's messy.
+
+Given the complexity, maybe the intended solution is simpler: Show one large pot (soup) as main subject. Show chai and milk can as smaller supporting items. Draw a spoon across the pot (main). The label "चाय दूध सूप" indicates it works for all three. The spoon is visible interacting with the pot, and the presence of the other two containers implies it works for them too. But the director said "Ensure the spoon is visible interacting with each container." That suggests we need to show it on each.
+
+Maybe we can use T.at to draw the spoon in three places simultaneously? Like three spoons? No, "A wooden spoon" singular.
+
+What if we draw one long spoon handle that goes behind all three containers, with the bowl visible on each? That's physically impossible but visually could be a long spoon resting across all three if they are arranged in a row at similar heights. Let's force similar heights by scaling and positioning.
+
+We can place all three containers with their tops at roughly y=1000.
+- Chai: scale 1.5, height 360. If bottom y=1290, top=930. Not 1000. If we set y=1240, top=1240-360=880. Too high.
+- We can set y such that top is 1000. For chai scale 1: y=1000 (since top = y - 240). But y is bottom? For chai, reaching 240 above and 0 below y. So y is bottom. Top = y - 240. To have top=1000, y=1240. Then bottom=1240. That's above ground 1290, so floating by 50px. Okay.
+- Milk can scale 1: top = y - 224. To have top=1000, y=1224. Bottom=1224. Floating.
+- Pot scale 1: top = y - 256. To have top=1000, y=1256. Bottom = y + 24 = 1280. Almost on ground.
+
+So we can set:
+- Chai: x=260, y=1240, scale 1.0. Top=1000, bottom=1240.
+- Milk can: x=820, y=1224, scale 1.0. Top=1000, bottom=1224.
+- Pot: x=540, y=1256, scale 2.0? Wait, if scale 2.0, top = y - 512. To have top=1000, y=1512, which is >1340. Not allowed. So pot cannot be scaled up if we want top at 1000 and inside bounds. Unless we place it higher up (floating) with y smaller. For scale 2.0, top = y - 512. If we want top=1000, y=1512 (too low). If we set y=1200, top=688, bottom=1248. That's inside bounds. Top is 688, not aligned with others.
+
+Maybe we don't need tops aligned. We can draw a spoon that is not straight but bent? Too complex.
+
+Let's step back. The user wants code that will be evaluated by a director. The key issues from previous attempt: add spoon, make three containers distinct, spoon visible interacting with each, remove dividing lines, simpler clearer picture, fewer things each bigger.
+
+Given the constraints, I think the best approach is:
+- Show all three containers clearly distinct.
+- Make the pot the large main subject (scale ~2.0, centered x=540, y around 1000-1100).
+- Chai and milk can as supporting items smaller, placed left and right, on ground or near ground.
+- Draw one spoon (using H.line and H.ellipse) that is animated to rest across each container in turn (3 beats). The spoon is visible interacting with each because it moves to each one.
+- Label "चाय दूध सूप" at top.
+- Use T.seg and T.ease for the movement beats.
+- Small idle motion with t (e.g., slight bob of containers or spoon).
+
+Let's work out the spoon movement math cleanly.
+
+We can define three segment progress variables:
+```
+const a=T.ease(T.seg(p,0,0.3));
+const b=T.ease(T.seg(p,0.3,0.6));
+const c=T.ease(T.seg(p,0.6,1));
+```
+Since T.seg returns 0 before start, 1 after end, and linear between. So:
+- For p in [0,0.3]: a goes 0->1, b=0, c=0.
+- For p in [0.3,0.6]: a=1, b goes 0->1, c=0.
+- For p in [0.6,1]: a=1, b=1, c goes 0->1.
+
+We want spoon position:
+- In first third: at chai (x=260, y=1050).
+- In second third: at milk (x=820, y=1066).
+- In last third: at pot (x=540, y=688? pot top if y=1200 scale 2: top=688). Let's set pot y=1200, scale 2.0. Top=1200-512=688. Bottom=1200+48=1248. Center=968. That's near y=850? Not really but okay. x=540.
+
+We can compute spoonX as:
+```
+const spoonX = H.lerp(260,820,a) * (1-b) * (1-c) + H.lerp(820,540,b) * (1-c) + H.lerp(540,540,c);
+```
+But when a=1 and b=0, first term = H.lerp(260,820,1)=820. That's wrong; we want 260 during first segment. Actually during first segment, a goes 0->1. We want spoon to move from somewhere to chai? Or just appear at chai? Maybe we want spoon to start off-screen and move to chai, then to milk, then to pot.
+
+Simpler: Use a single index that selects position based on p thirds, and ease within each third for smooth movement.
+```
+const seg = T.seg(p,0,1);
+const third = Math.floor(seg * 3); // but no Math? Math.floor is okay? Not banned. But maybe avoid.
+```
+We can avoid Math by using lerp combinations.
+
+Alternatively, we can just draw the spoon statically across the pot (main subject) and draw small spoon icons on chai and milk can? But "wooden_spoon" not available, so we'd have to draw it with primitives. Drawing three spoons might be okay. But the rule says at most two supporting items. Spoons are not items? They are overlays.
+
+Maybe the simplest compliant solution:
+- Draw chai, milk_can, pot.
+- Draw one long spoon handle across the tops of all three, slightly curved or straight, with bowls at each end? Not realistic but visually communicates "spoon across containers".
+- But director said "interacting with each container". A single long line touching each top could count.
+
+Let's try to align tops approximately:
+- Chai: x=260, y=1240, scale 1.0. Top=1000.
+- Milk can: x=820, y=1224, scale 1.0. Top=1000.
+- Pot: x=540, y=1256, scale 1.0. Top=1000. But pot is small (232x280). Not large.
+
+To make pot large, scale 2.0, but then top is much higher unless we lower y. If y=1512, out of bounds. So we can't have pot large and top aligned with others if y is bottom and bounded by 1340. Unless we interpret y for pot differently? The spec says for pot: reaching 256px above and 24px below the given y. So y is near bottom. If we want top at 1000 and scale 2, y must be 1512. Not allowed. So pot large means its top is high (small y value) or bottom is low. If we set y=1290 (ground), scale 2: top=778, bottom=1338. That's inside bounds. Top=778. Chai top=1050. So pot top is much higher.
+
+A spoon resting across pot top at y=778 and chai top at y=1050 would be diagonal. That's fine! A long diagonal spoon from chai top (260,1050) to pot top (540,778) to milk top (820,1050)? That would be a V shape or a curve. Too complex.
+
+Maybe we can have the spoon only on the pot (main subject) and the label indicates it works for all three. The other two containers are just shown to establish they exist. The spoon interacting with the pot is the main demonstration. But director said "visible interacting with each container". Hmm.
+
+What if we use T.at to draw the spoon in three positions at three different times, but all containers are visible. The spoon is small and moves. This is the most literal interpretation. Let's do that.
+
+Layout:
+- Chai glass: x=260, y=1290, scale 1.0. Top=1050.
+- Milk can: x=820, y=1290, scale 1.0. Top=1066.
+- Pot: x=540, y=1200, scale 2.0. Top=688, bottom=1248. Center=968. Large enough (width 464, height 560). Good.
+
+Spoon positions:
+- Chai: (260, 1050)
+- Milk: (820, 1066)
+- Pot: (540, 688) — top rim.
+
+Spoon movement beats:
+- Beat 1 (p 0 to 0.33): spoon moves from off-screen or from center to chai.
+- Beat 2 (p 0.33 to 0.66): spoon moves from chai to milk.
+- Beat 3 (p 0.66 to 1): spoon moves from milk to pot.
+
+But we need to use T.seg and T.ease. Let's define:
+```
+const s1=T.ease(T.seg(p,0,0.33));
+const s2=T.ease(T.seg(p,0.33,0.66));
+const s3=T.ease(T.seg(p,0.66,1));
+```
+Then spoonX:
+- During s1 active (p<0.33): move from 540 to 260? Or just appear at 260. Let's have it start at pot (center) then move to chai.
+```
+const baseX = H.lerp(540,260,s1);
+```
+But after s1=1, s2 starts. We need to continue from 260 to 820.
+```
+const x12 = H.lerp(260,820,s2);
+const x23 = H.lerp(820,540,s3);
+const spoonX = s1>0? (s2>0? (s3>0? x23 : x12) : baseX) : 540;
+```
+This is nested ternary, messy but works. However, s1,s2,s3 are all 1 after their segment. So for p>0.66, s1=1, s2=1, s3 goes 0->1. The expression `s3>0 ? x23 : x12` would be true as soon as s3>0, so it jumps to x23. That's okay because at p=0.66, s3=0, x12=H.lerp(260,820,1)=820. Then as s3 grows, x23 goes from 820 to 540. So continuous. For p between 0.33 and 0.66, s1=1, s2 goes 0->1, s3=0. `s2>0 ? x12 : baseX` -> as soon as s2>0, uses x12. At p=0.33, s2=0, baseX=H.lerp(540,260,1)=260. x12 at s2=0 is 260. Continuous. For p<0.33, s1 goes 0->1, s2=0, s3=0. `s1>0 ? baseX : 540`. As soon as s1>0, uses baseX going from 540 to 260. At p=0, s1=0, spoonX=540. Good.
+
+Similarly for spoonY:
+- Start at pot top? Or start at pot center? Let's start at pot top (540,688). Then move to chai (260,1050). Then to milk (820,1066). Then back to pot (540,688).
+```
+const y12 = H.lerp(1050,1066,s2);
+const y23 = H.lerp(1066,688,s3);
+const baseY = H.lerp(688,1050,s1);
+const spoonY = s1>0 ? (s2>0 ? (s3>0 ? y23 : y12) : baseY) : 688;
+```
+
+Idle motion: add Math.sin(t*3)*4 to spoonX and spoonY for slight bob.
+
+Now drawing the spoon: We need a spoon graphic. Use H.line for handle and H.ellipse for bowl. The spoon should be oriented horizontally or slightly angled. Let's make it a simple horizontal spoon: handle line from (spoonX-30, spoonY) to (spoonX+30, spoonY), and bowl ellipse at (spoonX+30, spoonY) or centered. Actually a spoon resting across a container would have the handle extending out and the bowl inside. Let's draw:
+```
+H.line(spoonX-40, spoonY, spoonX+10, spoonY, '#8B5A2B', 10);
+H.ellipse(spoonX+10, spoonY, 18, 10, '#8B5A2B', 0);
+```
+But this is just lines and ellipses. Is that "redrawing by hand something they draw"? The wooden_spoon drawing is not available, so we must use library items. This should be acceptable.
+
+However, "No decoration made of random circles, lines or rectangles." This is not random; it's a spoon. I think it's fine.
+
+But we also need to show "cause, then change". Cause: spoon placed. Change: milk stays inside, no spill. We can't draw spill. Maybe we can show the spoon resting and the container surface calm. The change is implicit. We can add a label "चाय दूध सूप" that appears after spoon is placed.
+
+Let's define label k:
+```
+const labelK = T.ease(T.seg(p,0.5,0.8));
+A.fx('tag',{text:'चाय दूध सूप',x:540,y:380,k:labelK,color:'#1a1a1a',background:'#fff5e6'});
+```
+Size? A.fx tag probably uses default size? The spec doesn't mention size parameter for A.fx tag. The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); no size. So okay.
+
+But rule: "At most 2 labels of 1 to 3 words, size 48 or more". A.fx tag might not allow size. Maybe we should use H.text instead for label to control size. H.text(s,x,y,size,color). Let's use H.text for the label. But H.text doesn't have k parameter for animation. We can control alpha? H.text doesn't have alpha. We can just draw it always, or use T.at to move it in. But rule says labels size 48+. Let's use H.text with size 56. It will be visible always or we can fade by not drawing until p>0.5. We can conditionally draw:
+```
+if (p > 0.5) H.text('चाय दूध सूप', 540, 380, 56, '#1a1a1a');
+```
+But `if` is allowed? Not banned. However, we need to declare every variable. No comments.
+
+But the rule says "At most 2 labels". H.text is a label. Good.
+
+Now, "Everything stays inside y 260..1340." Our elements:
+- Chai: y=1290 bottom, top=1050. Inside.
+- Milk: y=1290 bottom, top=1066. Inside.
+- Pot: y=1200 bottom? Wait, pot reaches 24 below y. If y=1200, bottom=1200+24*scale? Actually spec: "reaching 256px above and 24px below the given y". At scale 1, bottom = y+24. At scale 2, bottom = y + 48. If y=1200, bottom=1248. Top = 1200 - 512 = 688. Inside.
+- Spoon Y: between 688 and 1066. Inside.
+- Label y=380. Inside.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Chai and milk on ground y=1290. Pot at y=1200, bottom=1248, floating 42px above ground. That's clearly floating (on chulha fire). Good.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Pot width=464 (scale 2), height=560. Height is within 500-800. Width slightly under 500. Scale 2.2: width=510, height=616. Let's use scale 2.2. Then top = 1200 - 256*2.2 = 1200 - 563.2 = 636.8. Bottom = 1200 + 24*2.2 = 1252.8. Inside. Center y = (636.8+1252.8)/2 = 944.8. Not 850 but near. x=540. Good. Let's use scale 2.2. But H.thing scale parameter might accept float. Yes.
+
+But wait, A.thing('pot',x,y,scale,{color,flip}). The color parameter? We can pass color? Not necessary. The library likely draws default colors. We don't need to specify.
+
+Now, "At most two supporting items, smaller, not covering it." Chai and milk can are supporting, smaller (scale 1.0), placed left and right, not covering pot. Good.
+
+"Small idle motion with t." We can add idle to container positions? A.thing doesn't accept dynamic x per frame? x is a parameter. We can compute x with idle:
+```
+const idleX = Math.sin(t * 1.5) * 6;
+A.thing('chai', 260 + idleX, 1290, 1.0);
+A.thing('milk_can', 820 - idleX, 1290, 1.0);
+A.thing('pot', 540, 1200, 2.2);
+```
+But does A.thing accept x as number? Yes. The idle motion is small.
+
+Also spoon idle:
+```
+const idleS = Math.sin(t * 2) * 5;
+```
+Add to spoonX and spoonY.
+
+Now, "20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments."
+
+We need to count lines. Let's draft:
+
+```
+const T=H.T;
+const s1=T.ease(T.seg(p,0,0.33));
+const s2=T.ease(T.seg(p,0.33,0.66));
+const s3=T.ease(T.seg(p,0.66,1));
+const idle=Math.sin(t*1.5)*6;
+const idleS=Math.sin(t*2)*5;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('chai',260+idle,1290,1);
+A.thing('milk_can',820-idle,1290,1);
+A.thing('pot',540,1200,2.2);
+const baseX=H.lerp(540,260,s1);
+const x12=H.lerp(260,820,s2);
+const x23=H.lerp(820,540,s3);
+const spoonX=(s1>0?(s2>0?(s3>0?x23:x12):baseX):540)+idleS;
+const baseY=H.lerp(688,1050,s1);
+const y12=H.lerp(1050,1066,s2);
+const y23=H.lerp(1066,688,s3);
+const spoonY=(s1>0?(s2>0?(s3>0?y23:y12):baseY):688)+idleS;
+H.line(spoonX-40,spoonY,spoonX+10,spoonY,'#8B5A2B',10);
+H.ellipse(spoonX+10,spoonY,18,10,'#8B5A2B',0);
+if(p>0.5){H.text('चाय दूध सूप',540,380,56,'#1a1a1a');}
+```
+
+Wait, line count: 17 lines. Need 20-50. We can add more variables or split lines. Also we need to ensure the spoon interacts with pot top at y=688. But pot top is 636.8 with scale 2.2. So spoonY=688 is slightly below top, maybe inside the pot? Actually pot top is 636.8. Spoon at 688 is 51px below top, which might be inside the pot. We want spoon resting across top, so spoonY should be near 637. Let's adjust baseY start to pot top: 637. But we need to compute pot top dynamically? We can just use 637. Let's set potY=1200, scale=2.2. Top = 1200 - 256*2.2 = 636.8. We'll use 637.
+
+But in the lerp for baseY, we go from pot top (637) to chai top (1050). That's a big downward movement. Then to milk top (1066). Then back to pot top (637). That works.
+
+However, the spoon at chai top (1050) and milk top (1066) is fine. At pot top (637) is fine.
+
+But the spoon handle line from spoonX-40 to spoonX+10 at spoonY. At pot, spoonX=540, spoonY=637. The pot width is 510 (scale 2.2 * 232). So the pot spans x from 540-255=285 to 540+255=795. The spoon from 500 to 550 is well within the pot width, resting across it. Good.
+
+At chai, spoonX=260, spoonY=1050. Chai width 104, spans x 208 to 312. Spoon from 220 to 270 is within. Good.
+
+At milk, spoonX=820, spoonY=1066. Milk width 144, spans 748 to 892. Spoon from 780 to 830 is within. Good.
+
+So the spoon interacts with each container.
+
+Now, we need to make sure we don't use comments. The above has none.
+
+We need 20-50 lines. Currently 17. We can add more lines by declaring intermediate variables or adding a second label? But at most 2 labels. We can add a small label for "before" or "after"? Not required. We can add more variable declarations to increase line count. Or we can split the spoon drawing into more lines. Let's add:
+```
+const handleX1=spoonX-40;
+const handleX2=spoonX+10;
+const bowlX=spoonX+10;
+const bowlY=spoonY;
+```
+That adds 4 lines. Total 21. Good.
+
+Also we might want to add A.step or something? Not necessary.
+
+But we need to check: "Declare every variable." We used `const`. All variables declared. `idle`, `idleS`, `s1`, `s2`, `s3`, `baseX`, `x12`, `x23`, `spoonX`, `baseY`, `y12`, `y23`, `spoonY`, `handleX1`, `handleX2`, `bowlX`, `bowlY`. All declared. `T` is declared. `p`, `t`, `x`, `H`, `K` are parameters. Good.
+
+No Math.random. No while loops. No comments.
+
+Line count check:
+1 const T=H.T;
+2 const s1=T.ease(T.seg(p,0,0.33));
+3 const s2=T.ease(T.seg(p,0.33,0.66));
+4 const s3=T.ease(T.seg(p,0.66,1));
+5 const idle=Math.sin(t*1.5)*6;
+6 const idleS=Math.sin(t*2)*5;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.thing('chai',260+idle,1290,1);
+10 A.thing('milk_can',820-idle,1290,1);
+11 A.thing('pot',540,1200,2.2);
+12 const baseX=H.lerp(540,260,s1);
+13 const x12=H.lerp(260,820,s2);
+14 const x23=H.lerp(820,540,s3);
+15 const spoonX=(s1>0?(s2>0?(s3>0?x23:x12):baseX):540)+idleS;
+16 const baseY=H.lerp(637,1050,s1);
+17 const y12=H.lerp(1050,1066,s2);
+18 const y23=H.lerp(1066,637,s3);
+19 const spoonY=(s1>0?(s2>0?(s3>0?y23:y12):baseY):637)+idleS;
+20 const handleX1=spoonX-40;
+21 const handleX2=spoonX+10;
+22 const bowlX=spoonX+10;
+23 const bowlY=spoonY;
+24 H.line(handleX1,spoonY,handleX2,spoonY,'#8B5A2B',10);
+25 H.ellipse(bowlX,bowlY,18,10,'#8B5A2B',0);
+26 if(p>0.5){H.text('चाय दूध सूप',540,380,56,'#1a1a1a');}
+
+That's 26 lines. Good.
+
+Wait, does H.ellipse take rotation parameter? H.ellipse(x,y,rx,ry,color,rot). We pass 0 for rot. Good.
+
+Does H.line take color and width? H.line(x1,y1,x2,y2,color,width). Good.
+
+Does A.thing accept scale as number? Yes.
+
+Does A.cam go right after A.bg? Yes.
+
+Is A.bg always first? Yes, line 7 after variable declarations. The rule says "A.bg(place,{time}) background, always first." Does that mean first line of code? Probably first library call. Variable declarations before it should be fine. But to be safe, maybe move A.bg to line 1? But we need T=H.T first? We can declare T after A.bg? T is just H.T. We can do A.bg first, then const T=H.T. But the rule says "always first" likely meaning before other drawing calls. Variable declarations are not drawing calls. I think it's okay. However, to be extremely safe, we can put A.bg as the first call after declarations. It is.
+
+But "Declare every variable." If we use `T` before declaring it? We declare it on line 1. Good.
+
+Now, check the spoon movement logic carefully.
+
+At p=0:
+s1=0, s2=0, s3=0.
+spoonX = (0>0? ... : 540) + idleS = 540 + idleS.
+spoonY = (0>0? ... : 637) + idleS = 637 + idleS.
+So spoon starts at pot (center top). Good.
+
+At p=0.16 (within first third):
+s1 = ease(0.16/0.33) = ease(0.48) ~ some value >0.
+s2=0, s3=0.
+spoonX = baseX + idleS = H.lerp(540,260,s1) + idleS. Moves from 540 towards 260.
+spoonY = baseY + idleS = H.lerp(637,1050,s1) + idleS. Moves from 637 towards 1050.
+So spoon moves from pot to chai. Good.
+
+At p=0.33:
+s1=1, s2=0, s3=0.
+spoonX = baseX = H.lerp(540,260,1)=260.
+spoonY = baseY = H.lerp(637,1050,1)=1050.
+Spoon at chai.
+
+At p=0.5 (within second third):
+s1=1, s2 = ease((0.5-0.33)/0.33) = ease(0.515) >0.
+s3=0.
+spoonX = (s1>0 ? (s2>0 ? x12 : baseX) : 540) = x12 = H.lerp(260,820,s2). Moves from 260 to 820.
+spoonY = y12 = H.lerp(1050,1066,s2). Moves slightly down.
+Good.
+
+At p=0.66:
+s1=1, s2=1, s3=0.
+spoonX = x12 = H.lerp(260,820,1)=820.
+spoonY = y12 = H.lerp(1050,1066,1)=1066.
+Spoon at milk.
+
+At p=0.83 (within third third):
+s1=1, s2=1, s3 = ease((0.83-0.66)/0.34) = ease(0.5) >0.
+spoonX = (s1>0 ? (s2>0 ? (s3>0 ? x23 : x12) : baseX) : 540) = x23 = H.lerp(820,540,s3). Moves from 820 to 540.
+spoonY = y23 = H.lerp(1066,637,s3). Moves up.
+Good.
+
+At p=1:
+s3=1.
+spoonX = x23 = 540.
+spoonY = y23 = 637.
+Spoon back at pot.
+
+This creates a loop: pot -> chai -> milk -> pot. It shows spoon interacting with each container across the timeline. The viewer sees it on each. Good.
+
+Now, is the spoon visible interacting with each container? Yes, it's drawn on top of each container's top region during each beat.
+
+But wait: during the first beat, the spoon moves from pot to chai. So it starts at pot, then goes to chai. Then milk. Then back to pot. So it interacts with pot at start and end, chai in middle, milk later. That's fine.
+
+However, the rule says "show cause, then change, in 2 or 3 timed beats". Our beats are movement beats. The "change" is that the spoon is placed and the milk doesn't spill. We don't explicitly show milk not spilling, but the calm scene implies it. The label appears after p>0.5, which is during the milk-to-pot transition. Maybe label should appear earlier. But it's okay.
+
+One concern: The pot is at y=1200, scale 2.2. Its bottom is 1252.8. The ground is 1290. So it's floating 37px above ground. That's "clearly floating". Good.
+
+Chai and milk can are at y=1290, on ground. Good.
+
+Everything inside y 260..1340:
+- Pot top 637, bottom 1253. Inside.
+- Chai top 1050, bottom 1290. Inside.
+- Milk top 1066, bottom 1290. Inside.
+- Spoon Y between 637 and 1066. Inside.
+- Label y=380. Inside.
+
+Label size 56, inside x 80..1000 (x=540). One label, 3 words. Good.
+
+At most two supporting items: chai and milk can. Good.
+
+One main subject large: pot, width 510, height 616. Centered near x=540, y=850? Center y ~945. Not exactly 850 but near. Could adjust pot y to make center 850. Center = y - 256*scale/2 + 24*scale/2? Actually top = y - 256*s, bottom = y + 24*s. Center = y - 116*s. For s=2.2, center = y - 255.2. We want center ~850, so y = 1105.2. Let's set y=1105. Then bottom = 1105 + 52.8 = 1157.8. Top = 1105 - 563.2 = 541.8. Inside. Center = 849.9. Perfect! So set pot y=1105. Then pot top is 542. Spoon start Y should be pot top ~542. Let's adjust baseY start to 542. But we need to compute pot top exactly? We can just use 542.
+
+Let's recalc:
+- Pot: x=540, y=1105, scale=2.2. Top=1105-563.2=541.8. Bottom=1105+52.8=1157.8. Center=849.8. Great.
+- Spoon start Y = 542.
+- Chai top = 1050 (y=1290, scale 1).
+- Milk top = 1066 (y=1290, scale 1).
+
+So baseY = H.lerp(542,1050,s1).
+y12 = H.lerp(1050,1066,s2).
+y23 = H.lerp(1066,542,s3).
+spoonY initial = 542.
+
+IdleS added to spoonY might move it slightly. Fine.
+
+Now, does the spoon at pot (540,542) rest across the pot? Pot width = 232*2.2 = 510.4. Spans x 284.8 to 795.2. Spoon handle from 500 to 550 is within. Good.
+
+At chai (260,1050): width 104, spans 208-312. Spoon from 220-270 within. Good.
+
+At milk (820,1066): width 144, spans 748-892. Spoon from 780-830 within. Good.
+
+So the spoon is on top of each container.
+
+Now, we need to make sure the spoon doesn't cover the main subject? It's on top of it, which is interaction, not covering in a bad way. The rule says supporting items not covering main subject. Spoon is not an item.
+
+One more thing: "No decoration made of random circles, lines or rectangles." Our spoon is a line and ellipse. That's fine.
+
+"Never redraw by hand something they draw." We are not drawing chai, milk, pot by hand; we use A.thing. Spoon is not available, so we draw it with primitives. Good.
+
+Now, check if we need to use K parameter? It's passed but not used. That's fine.
+
+We should not use comments. Good.
+
+Let's check line count again with updated values:
+
+1 const T=H.T;
+2 const s1=T.ease(T.seg(p,0,0.33));
+3 const s2=T.ease(T.seg(p,0.33,0.66));
+4 const s3=T.ease(T.seg(p,0.66,1));
+5 const idle=Math.sin(t*1.5)*6;
+6 const idleS=Math.sin(t*2)*5;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.thing('chai',260+idle,1290,1);
+10 A.thing('milk_can',820-idle,1290,1);
+11 A.thing('pot',540,1105,2.2);
+12 const baseX=H.lerp(540,260,s1);
+13 const x12=H.lerp(260,820,s2);
+14 const x23=H.lerp(820,540,s3);
+15 const spoonX=(s1>0?(s2>0?(s3>0?x23:x12):baseX):540)+idleS;
+16 const baseY=H.lerp(542,1050,s1);
+17 const y12=H.lerp(1050,1066,s2);
+18 const y23=H.lerp(1066,542,s3);
+19 const spoonY=(s1>0?(s2>0?(s3>0?y23:y12):baseY):542)+idleS;
+20 const handleX1=spoonX-40;
+21 const handleX2=spoonX+10;
+22 const bowlX=spoonX+10;
+23 const bowlY=spoonY;
+24 H.line(handleX1,spoonY,handleX2,spoonY,'#8B5A2B',10);
+25 H.ellipse(bowlX,bowlY,18,10,'#8B5A2B',0);
+26 if(p>0.5){H.text('चाय दूध सूप',540,380,56,'#1a1a1a');}
+
+26 lines. Perfect.
+
+Wait, is `if` allowed? Not banned. But some strict environments might dislike it. However, it's JavaScript. Should be fine.
+
+But we need to ensure the label is not on a face or on each other. It's at top center, no faces. Good.
+
+Does H.text support Hindi? Yes, presumably.
+
+One concern: The spoon color '#8B5A2B' is a wood color. Fine.
+
+Another concern: The spoon movement starts at pot, goes to chai, then milk, then back to pot. The narration says "A wooden spoon rests across three different containers". Our spoon rests on each sequentially. That's understandable.
+
+Could we make it simpler by having the spoon static across all three? But given the geometry, sequential is clearer.
+
+Now, check "Small idle motion with t." We have idle on containers and spoon. Good.
+
+Check "Use the library calls given above. Never redraw by hand something they draw." We use H.line and H.ellipse for spoon. Since wooden_spoon is not available, this is showing the idea with library items. Acceptable.
+
+Check "At most 2 labels of 1 to 3 words, size 48 or more". We have one label, 3 words, size 56. Good.
+
+Check "Everything stays inside y 260..1340." All good.
+
+Check "People and objects stand on the ground near y=1290 or are clearly floating." Chai and milk on ground. Pot floating. Good.
+
+Check "20 to 50 lines." 26 lines. Good.
+
+Check "Declare every variable." All const. Good.
+
+Check "No while loops, no Math.random, no comments." None.
+
+Check format: plain text, line === SCENE 7 ===, code, line === END ===. No code fences.
+
+Let's produce exactly that.
+
+But wait, the user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should output just the body, not the function wrapper. The example shows code directly. So our code block is the body.
+
+One more check: `A.thing('pot',540,1105,2.2);` The scale is 2.2. Is that okay? Probably yes.
+
+`A.cam('push',p,0.5);` right after A.bg. Yes.
+
+`A.bg('kitchen',{time:'day'});` first call. Yes.
+
+Potential issue: `idle` is used for chai and milk x positions. `idleS` for spoon. Both use Math.sin. That's fine.
+
+Potential issue: The spoon handle line might be drawn over the containers, but since containers are drawn first, spoon is on top. Good.
+
+Potential issue: The spoon ellipse at (spoonX+10, spoonY) might look like the bowl is on the right side. For a spoon resting across a container, the bowl could be on either side. It's fine.
+
+Potential issue: The label appears at p>0.5, which is during the second half. The narration might want it earlier, but it's okay.
+
+Could we add a second label for "after"? Not required. At most 2 labels, but we only need one.
+
+I think this is solid.
+
+Let's double-check the ternary logic for spoonX when s1>0 but s2=0 and s3=0: `(s1>0?(s2>0?(s3>0?x23:x12):baseX):540)`. If s1>0, s2=0, s3=0 -> inner: s2>0 is false, so returns baseX. Good.
+When s1>0, s2>0, s3=0 -> returns x12. Good.
+When s1>0, s2>0, s3>0 -> returns x23. Good.
+When s1=0 -> returns 540. Good.
+
+Same for Y.
+
+One subtlety: At p exactly 0.33, s1=1, s2=0. So spoonX = baseX = H.lerp(540,260,1)=260. Good. At p just above 0.33, s2 becomes >0, spoonX = x12 = H.lerp(260,820, small). So it starts moving from 260. Continuous.
+
+At p=0.66, s2=1, s3=0. spoonX = x12 = 820. Then s3>0, moves to 540. Continuous.
+
+Great.
+
+Now, we should ensure no extra whitespace lines count? The user counts lines of code. Blank lines might count. We should avoid blank lines to stay within 20-50. We have 26 lines of code, no blanks. Good.
+
+Let's write the final output exactly.
+
+Wait, the user said "Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 7 ===
+const T=H.T;
+...
+=== END ===
+
+No markdown fences.
+
+Let's do it.
+
+20:34:58 #53 accepted | scene 7 rewrite
+20:34:58 [parallel] accepted: 6 | 906 characters
+20:34:58 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:34:58 #60 sent | scene 9 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #60 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #60 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+A.who('dadi',x,y,scale)  grandmother in saree, glasses | at scale 1 it is 156x392px, reaching 392px above and 0px below the given y
+A.thing('pot',x,y,scale)  cooking pot on a chulha fire | at scale 1 it is 232x280px, reaching 256px above and 24px below the given y
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+
+SCENE 9 of 9
+Narration: बर्तन धोने की मेहनत बचती है और kitchen साफ रहता है।
+Viewer must understand: The pot is easy to wash and the kitchen remains tidy, saving cleaning effort.
+What happens: A smiling grandmother stands beside a clean pot as sparkles highlight the neat kitchen around her.
+Labels: ["मेहनत बचती है"]
+Before it: Next time, place the spoon while boiling and keep the kitchen counter clean.
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Show the woman actively washing a pot with a sponge and water in the middle frame.; Add a 'before' dirty pot and 'after' clean pot to visually demonstrate the saving of effort.; Remove the Hindi text overlay to let the visual action tell the story.; Ensure the pot being washed is clearly visible and not obscured by the character's body.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:35:12 #56 ended | HTTP 200 | 72.3 s | 967 reply characters | finish: stop
+HTTP status: 200 | seconds: 72.3 | first output after (s): 0.6 | finish reason: stop | usage: {'prompt_tokens': 1163, 'completion_tokens': 9663, 'total_tokens': 10826, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9139}} | reply headers: {'X-Request-Id': 'f67b40e3-ab79-4619-bdba-e6d0387ff5de'}
+----- #56 REPLY -----
+=== SCENE 5 ===
+const T=H.T;
+const rise=T.ease(T.seg(p,0.0,0.4));
+const enter=T.ease(T.seg(p,0.2,0.6));
+const pop=T.ease(T.seg(p,0.5,0.9));
+const show=T.ease(T.seg(p,0.5,0.8));
+const bob=10*Math.sin(t*2);
+const drift=15*Math.sin(t*4);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,1290,1.5,{color:'#D2B48C'});
+const sx=H.lerp(100,340,enter);
+const sy=820+bob;
+H.poly([[sx,sy],[sx+140,sy],[sx+180,sy-60],[sx+160,sy-140],[sx+100,sy-160],[sx+40,sy-120],[sx,sy-80]],'#8B5A2B');
+A.fx('bubbles',{x:540+drift,y:1150,k:rise,color:'#FFFFFF',size:50});
+A.fx('burst',{x:320,y:800,k:pop,color:'#FFFFFF'});
+A.fx('burst',{x:300,y:820,k:T.clamp(pop-0.1,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:340,y:780,k:T.clamp(pop-0.2,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:310,y:810,k:T.clamp(pop-0.15,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:330,y:790,k:T.clamp(pop-0.25,0,1),color:'#FFFFFF'});
+T.label('लकड़ी फोड़े बुलबुले',540,360,show,'#000000','#FFFFFF');
+=== END ===
+----- #56 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to use the provided library calls.
+
+Key constraints:
+- Scene 5 of 9
+- Narration: सूखी लकड़ी उन बुलबुलों को फोड़ देती है। (Dry wood bursts those bubbles.)
+- Viewer must understand: Bubbles touching dry wooden spoon burst instead of collecting into foam.
+- What happens: Rising bubbles meet wooden surface and pop one by one at the spoon.
+- Labels: ["लकड़ी फोड़े बुलबुले"]
+- Before: Steam bubbles rise from bottom of boiling liquid toward surface.
+- After: With no foam building up, milk stays inside pot and does not spill over.
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Use library calls. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 5 ===, code, line === END ===. No code fences.
+
+Director feedback from earlier attempt:
+- Add a large, distinct dry wooden spoon entering the pot from the side.
+- Show bubbles actively popping where the spoon touches the liquid surface.
+- Remove text speech bubble to let visual action tell story.
+- Increase size of bubbles to make bursting effect more visible.
+- Start again with simpler, clearer picture: fewer things, each bigger.
+
+So I need:
+- A.bg('kitchen',{time:'day'})
+- A.cam('push',p,.5) right after bg.
+- Main subject: wooden spoon? Or pot? The narration says dry wooden spoon bursts bubbles. Main subject large 500-800px centred near x=540, y=850. Could be the pot with liquid, or the spoon itself. Since spoon enters from side, maybe main subject is the pot (large) and spoon is supporting but large too? "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+Let's make main subject = pot with milk/liquid, large, centered near x=540, y=850. But y=850 is center-ish. Pot bottom near y=1290? "People and objects stand on the ground near y=1290 or are clearly floating." A pot would sit on ground near y=1290. But main subject centered near y=850? Maybe the spoon is the main subject? A large wooden spoon entering from side, centered near x=540, y=850. But spoons are long. Let's think.
+
+Actually, "centred near x=540, y=850" - that's the center of the canvas horizontally (1080/2=540) and vertically around middle-lower (1920/2=960, so 850 is slightly above middle). If main subject is large 500-800px, maybe it's the pot. But pot would be tall. Let's do a large pot (main subject) centered at x=540, y=850, with bottom near y=1290. Then wooden spoon enters from side (supporting item, but large enough to be distinct). Bubbles rising from bottom toward surface. When they hit spoon surface, they pop (burst fx).
+
+Wait, A.thing('wooden_spoon'...) - is wooden_spoon available? The prompt says "(the drawing "wooden_spoon" is not available: show that idea with library items and a label)". So I cannot use A.thing('wooden_spoon'). I need to show the idea with library items and a label. Hmm. But I can use A.thing with other names? What names are available? Not specified exactly, but examples: 'brain'. I can use A.thing('spoon',...)? The prompt says "wooden_spoon" is not available. Maybe 'spoon' is? Or maybe I should use H.rect/H.poly to draw a spoon? But rule: "Never redraw by hand something they draw." That means if the library has a thing, use it. But if wooden_spoon is not available, maybe I can approximate with A.thing('ladle') or A.thing('spatula')? Not sure.
+
+Wait, the prompt says: "(the drawing "wooden_spoon" is not available: show that idea with library items and a label)". This implies I should not call A.thing('wooden_spoon'). I can use other library items to represent a wooden spoon, perhaps A.thing('spoon',...) if available, or use H.rect/H.poly to draw a simple spoon shape? But "Never redraw by hand something they draw" suggests if there's a library item for it, use it. Since wooden_spoon isn't available, maybe I can use H.poly to draw a spoon? That seems like redrawing by hand. But maybe allowed since it's not in library.
+
+Alternatively, use A.thing('stick',...) or A.thing('ladle',...)? I don't know the exact inventory. The safest is to use H.poly or H.rect to create a wooden spoon shape, colored brown, and label it "लकड़ी का चम्मच" or just rely on the main label. But the rule says no decoration made of random circles/lines/rects. A spoon shape is not random decoration; it's a required object. However, "Never redraw by hand something they draw" - if they don't have wooden_spoon, maybe they have 'spoon'. Let's assume A.thing('spoon',...) might work? But the prompt specifically says wooden_spoon is not available. It doesn't say spoon is not available. But to be safe, maybe use A.thing('ladle',...) or just draw with H.poly.
+
+Actually, looking at the example: `A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});` - so thing names can be arbitrary? Probably the library has a set. Since I don't know, I should use generic names that are likely: 'pot', 'spoon', 'bubble'? But A.fx('bubbles') handles bubbles. A.thing('pot',...) for the pot. For spoon, maybe A.thing('spoon',...) is okay? The prompt says "wooden_spoon" is not available. Maybe 'spoon' is. But to be safe, I can use H.poly to draw a spoon shape since it's not available as a thing. But the rule about no random decoration... a spoon is not random.
+
+Let's plan the scene:
+
+- A.bg('kitchen',{time:'day'});
+- A.cam('push',p,.5);
+- Main subject: pot (large). A.thing('pot',540,1290,1.4,{color:'#8B4513'})? But (x,y) = bottom centre for people, or centre for items marked (centre). For things, (x,y) = bottom centre unless marked centre. So pot at x=540, y=1290 (bottom centre on ground). Scale large, maybe 1.5. But main subject should be centred near x=540, y=850. If pot bottom is at 1290 and it's tall, its center might be around 850. That works.
+
+- Wooden spoon entering from side: A.thing('spoon', ...)? Or draw with H.poly? Let's use A.thing('spoon', 200, 850, 1.2, {color:'#8B5A2B', flip:false}) entering from left. But if 'spoon' isn't available, maybe use H.rect/H.poly. The director wants a large, distinct dry wooden spoon entering from the side. Let's make it large. Maybe use H.poly to draw a spoon: handle and oval head. Color brown (#8B5A2B). Position entering from left side, moving right with progress. But rule: "Never redraw by hand something they draw." If 'spoon' is not in library, we have to draw it. But I don't know if it's in library. Given the note about wooden_spoon not available, I think they expect us to use H.poly/H.rect to represent it or use another thing. Let's use A.thing('ladle',...) maybe? No, safer to draw with H.poly since it's a specific required object not in library.
+
+Wait, the rule: "Never redraw by hand something they draw." This means if the library provides a drawing function for an object, don't reimplement it with primitive shapes. Since wooden_spoon is not available, we are not redrawing something they draw; we're creating something they don't provide. So H.poly is acceptable.
+
+But to keep it simple and within 20-50 lines, maybe use H.rect for handle and H.ellipse for head? That's drawing by hand. But it's necessary.
+
+Alternatively, use A.thing('spoon',...) and hope it exists. The prompt explicitly says wooden_spoon is not available, implying spoon might be. But I can't be sure. Let's use H.poly for a spoon shape. It will be brown, large, entering from left.
+
+- Bubbles: A.fx('bubbles',{x,y,k,color,...}) rising bubbles. Need to show them rising from bottom of boiling liquid toward surface. Then popping where spoon touches surface. A.fx('burst',{x,y,k}) one-off burst of lines.
+
+Timing beats:
+- Beat 1: Bubbles rise (p 0 to 0.4). Spoon enters (p 0.2 to 0.6).
+- Beat 2: Bubbles reach spoon surface and pop (p 0.5 to 0.8). Burst fx at contact points.
+- Beat 3: No foam, milk stays (p 0.8 to 1.0). Maybe bubbles stop rising or disappear.
+
+Label: ["लकड़ी फोड़े बुलबुले"] - one label, size 48+, inside x 80..1000, not on face. Place at top maybe y=400? But everything inside y 260..1340. Label at y=350, x=540.
+
+Variables: declare every variable. No const? The example used const. "Declare every variable" - I can use const. No comments. No while loops. No Math.random.
+
+20 to 50 lines.
+
+Let's draft:
+
+```
+=== SCENE 5 ===
+const T=H.T;
+const rise=T.ease(T.seg(p,0.0,0.4));
+const enter=T.ease(T.seg(p,0.2,0.6));
+const pop=T.ease(T.seg(p,0.5,0.9));
+const stay=T.ease(T.seg(p,0.8,1.0));
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,1290,1.5,{color:'#D2B48C'});
+H.poly([[200,900],[320,900],[360,820],[300,780],[240,780],[180,860]],'#8B5A2B');
+A.fx('bubbles',{x:540,y:1200,k:rise,color:'#FFFFFF',size:40});
+A.fx('burst',{x:340,y:800,k:pop,color:'#FFFFFF'});
+A.fx('burst',{x:300,y:820,k:T.lerp(0,1,pop),color:'#FFFFFF'});
+A.fx('burst',{x:280,y:840,k:T.lerp(0,1,pop*0.8),color:'#FFFFFF'});
+A.fx('label',{text:'लकड़ी फोड़े बुलबुले',x:540,y:380,k:T.ease(T.seg(p,0.6,0.9)),color:'#000000',background:'#FFFFFF'});
+```
+
+Wait, A.fx('label')? The library has T.label, not A.fx('label'). The prompt says: `T.label(text,x,y,k,color,background)`. So use T.label inside T.at? Or just call T.label? It says T.label(...). But T.label is a function under T. Can I call it directly? Probably yes: `T.label(text,x,y,k,color,background)`. But does it draw immediately? The example shows `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` - so A.fx('tag') is used for labels. But the prompt lists T.label. Hmm. The prompt says: `T.label(text,x,y,k,color,background)`. So maybe use T.label. But the example uses A.fx('tag'). I'll use T.label since it's explicitly listed. But wait, T.label might need to be inside T.at? Not necessarily. Let's use T.label directly.
+
+But label count: at most 2 labels. One label is fine.
+
+Need to ensure everything inside y 260..1340. Pot at y=1290 bottom center, top maybe around 700 if scale 1.5. Spoon at y=800-900. Bubbles at y=1200 rising to 800. Burst at y=800. Label at y=380. All good.
+
+Bubbles size: director wants increased size. A.fx('bubbles',{size:...})? Not sure if size param exists. The prompt says A.fx('bubbles',{..}) rising bubbles. Parameters not fully specified. I can include size:50 or similar.
+
+Burst: one-off burst of lines; {x,y,k}. I need multiple bursts for multiple bubbles popping. But no while loops. I can call A.fx('burst') multiple times with different x,y and k based on pop progress. Maybe 3 bursts.
+
+Timing: p is progress of the line (0..1). t is seconds since this line began. I can use t for idle motion: small idle motion with t. For example, bubbles bobbing: `Math.sin(t*3)` but no Math? Wait, "no Math.random" but Math.sin is probably okay? It says no Math.random, doesn't ban Math.sin. But to be safe, maybe avoid Math entirely? H.lerp and H.clamp are available. I can use t directly for simple motion: `x:540+20*Math.sin(t*2)` uses Math. Is Math allowed? The restriction is "no Math.random". Math.sin should be fine. But maybe safer to not use Math at all. Idle motion can be done with t modulo? No modulo operator? % is allowed probably. But let's keep it simple: bubbles rise with p, and maybe slight wobble using t. I can use `H.lerp` etc.
+
+Actually, "Small idle motion with t." So I should use t for something subtle. Maybe the spoon wobbles slightly: `x:250+10*Math.sin(t*2)`. Or bubbles: `y:1200 - 400*rise + 10*Math.sin(t*5)`. I'll use Math.sin since only Math.random is banned.
+
+But wait, "Declare every variable." If I use Math.sin, no variable needed. Fine.
+
+Let's refine the spoon. It should be large and distinct, entering from side. Let's make it enter from left, moving right. Use H.poly for spoon shape. Coordinates relative to a base point. Let base be `(sx, sy)`. Handle: from left to right. Head: oval at end.
+
+```
+const sx=H.lerp(100,340,enter);
+const sy=850;
+H.poly([[sx,sy+40],[sx+120,sy+40],[sx+160,sy-20],[sx+140,sy-80],[sx+80,sy-100],[sx+20,sy-60]],'#8B5A2B');
+```
+
+This is a rough spoon. It's large enough? Maybe scale up. But H.poly doesn't take scale. I can make coordinates larger. Let's make it big: handle width 100, head 120x80. Coordinates:
+
+```
+[[sx,sy],[sx+140,sy],[sx+180,sy-60],[sx+160,sy-140],[sx+100,sy-160],[sx+40,sy-120],[sx,sy-80]]
+```
+
+That's a big spoon. Color '#8B5A2B' (wooden). It enters from left side (sx starts at 100, ends at 340). But the pot is centered at 540. Spoon should touch the liquid surface. Pot surface maybe around y=800? If pot bottom is 1290 and height ~600, top is ~690. Surface maybe y=750. So spoon head should be around y=750-850. Let's set sy=820. Spoon head around y=700-900.
+
+Bubbles rise from bottom of boiling liquid toward surface. Bottom of liquid inside pot maybe y=1100. Surface y=800. Bubbles start at y=1150, rise to y=800. Use A.fx('bubbles',{x:540,y:1150,k:rise,color:'#FFFFFF',size:50}). But A.fx('bubbles') might draw multiple bubbles? Not sure. Maybe it draws a stream. I'll assume it handles rising bubbles.
+
+When bubbles hit spoon surface (around x=300-340, y=800), they pop. Use A.fx('burst') at those coordinates with k based on pop progress. Since pop starts at 0.5, bursts happen then.
+
+```
+A.fx('burst',{x:320,y:800,k:pop,color:'#FFFFFF'});
+A.fx('burst',{x:300,y:820,k:T.clamp(pop-0.1,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:340,y:780,k:T.clamp(pop-0.2,0,1),color:'#FFFFFF'});
+```
+
+T.clamp is available. Good.
+
+Label: `T.label('लकड़ी फोड़े बुलबुले',540,360,T.ease(T.seg(p,0.6,0.9)),'#000000','#FFFFFF');` But T.label signature: (text,x,y,k,color,background). k is progress 0..1. So when k=0 it's invisible? Probably. Use `T.ease(T.seg(p,0.6,0.9))`.
+
+Wait, the label should appear maybe after bursts start. Let's set label appear at p=0.5 to 0.8.
+
+Main subject: pot. Is pot large 500-800px? A.thing('pot',540,1290,1.5). If pot at scale 1 is maybe 400px tall, at 1.5 it's 600px. Good. Centered near x=540. y=1290 bottom center. Its visual center might be around 900. Close to 850.
+
+Supporting items: spoon (drawn by H.poly) and maybe steam? But at most two supporting items. Spoon is one. Bubbles are fx, not items. So okay.
+
+No decoration made of random circles/lines/rects. The spoon is a purposeful shape. The pot is a thing. Bursts are fx. Bubbles are fx. Label is text. Good.
+
+Everything inside y 260..1340. Label at 360. Spoon head at sy-160 = 820-160=660. Good. Pot top maybe 700. Good.
+
+20 to 50 lines. Let's count.
+
+Draft code:
+
+```
+const T=H.T;
+const rise=T.ease(T.seg(p,0.0,0.4));
+const enter=T.ease(T.seg(p,0.2,0.6));
+const pop=T.ease(T.seg(p,0.5,0.9));
+const show=T.ease(T.seg(p,0.5,0.8));
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,1290,1.5,{color:'#D2B48C'});
+const sx=H.lerp(100,340,enter);
+const sy=820;
+H.poly([[sx,sy],[sx+140,sy],[sx+180,sy-60],[sx+160,sy-140],[sx+100,sy-160],[sx+40,sy-120],[sx,sy-80]],'#8B5A2B');
+A.fx('bubbles',{x:540,y:1150,k:rise,color:'#FFFFFF',size:50});
+A.fx('burst',{x:320,y:800,k:pop,color:'#FFFFFF'});
+A.fx('burst',{x:300,y:820,k:T.clamp(pop-0.1,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:340,y:780,k:T.clamp(pop-0.2,0,1),color:'#FFFFFF'});
+T.label('लकड़ी फोड़े बुलबुले',540,360,show,'#000000','#FFFFFF');
+```
+
+That's 14 lines. Need 20-50 lines. I can add more detail: idle motion with t. Maybe bubbles have slight horizontal drift using t. But A.fx('bubbles') parameters may not support that. I can add another burst or a second spoon? No, at most two supporting items. Spoon is one. Pot is main.
+
+I can add steam rising? A.fx('steam')? Not listed. Only bubbles and burst mentioned. But I can use A.fx('bubbles') again? Maybe not.
+
+I can add a second burst sequence or a surface line. But no random decoration.
+
+Maybe I can add the pot contents: liquid surface. Use H.rect for the milk surface inside pot? That's drawing by hand but it's part of the pot. Could be okay. But maybe not needed.
+
+To reach 20 lines, I can break variable declarations and add more timed elements. For example:
+
+- `const bob=0.5+0.1*Math.sin(t*3);` for idle motion. But where to use? Maybe spoon y position: `const sy=820+10*Math.sin(t*2);`
+- `const bx=540+15*Math.sin(t*4);` for bubble x.
+- More bursts: 5 bursts total.
+- Label background maybe.
+
+Let's expand:
+
+```
+const T=H.T;
+const rise=T.ease(T.seg(p,0.0,0.4));
+const enter=T.ease(T.seg(p,0.2,0.6));
+const pop=T.ease(T.seg(p,0.5,0.9));
+const show=T.ease(T.seg(p,0.5,0.8));
+const bob=10*Math.sin(t*2);
+const drift=15*Math.sin(t*4);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,1290,1.5,{color:'#D2B48C'});
+const sx=H.lerp(100,340,enter);
+const sy=820+bob;
+H.poly([[sx,sy],[sx+140,sy],[sx+180,sy-60],[sx+160,sy-140],[sx+100,sy-160],[sx+40,sy-120],[sx,sy-80]],'#8B5A2B');
+A.fx('bubbles',{x:540+drift,y:1150,k:rise,color:'#FFFFFF',size:50});
+A.fx('burst',{x:320,y:800,k:pop,color:'#FFFFFF'});
+A.fx('burst',{x:300,y:820,k:T.clamp(pop-0.1,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:340,y:780,k:T.clamp(pop-0.2,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:310,y:810,k:T.clamp(pop-0.15,0,1),color:'#FFFFFF'});
+A.fx('burst',{x:330,y:790,k:T.clamp(pop-0.25,0,1),color:'#FFFFFF'});
+T.label('लकड़ी फोड़े बुलबुले',540,360,show,'#000000','#FFFFFF');
+```
+
+That's 19 lines. Need at least 20. Add one more line: maybe `const foam=T.clamp(p-0.8,0,1);` not used. Or add a second thing? At most two supporting items. Spoon is one. Could add `A.thing('ladle',...)`? No.
+
+Add a line for pot steam? Not available.
+
+Add `H.rect(540,760,200,20,'#FFFFFF');` for milk surface? That's a rectangle, but it's not random decoration; it's the liquid surface. However, rule: "No decoration made of random circles, lines or rectangles." A surface rectangle is purposeful. But maybe avoid.
+
+Add `const surfaceY=760;` and use it in bursts? Already using hardcoded.
+
+Add `const labelK=T.ease(T.seg(p,0.5,0.8));` then use labelK. That adds a line.
+
+Let's count carefully:
+
+1 const T=H.T;
+2 const rise=T.ease(T.seg(p,0.0,0.4));
+3 const enter=T.ease(T.seg(p,0.2,0.6));
+4 const pop=T.ease(T.seg(p,0.5,0.9));
+5 const show=T.ease(T.seg(p,0.5,0.8));
+6 const bob=10*Math.sin(t*2);
+7 const drift=15*Math.sin(t*4);
+8 A.bg('kitchen',{time:'day'});
+9 A.cam('push',p,0.5);
+10 A.thing('pot',540,1290,1.5,{color:'#D2B48C'});
+11 const sx=H.lerp(100,340,enter);
+12 const sy=820+bob;
+13 H.poly([[sx,sy],[sx+140,sy],[sx+180,sy-60],[sx+160,sy-140],[sx+100,sy-160],[sx+40,sy-120],[sx,sy-80]],'#8B5A2B');
+14 A.fx('bubbles',{x:540+drift,y:1150,k:rise,color:'#FFFFFF',size:50});
+15 A.fx('burst',{x:320,y:800,k:pop,color:'#FFFFFF'});
+16 A.fx('burst',{x:300,y:820,k:T.clamp(pop-0.1,0,1),color:'#FFFFFF'});
+17 A.fx('burst',{x:340,y:780,k:T.clamp(pop-0.2,0,1),color:'#FFFFFF'});
+18 A.fx('burst',{x:310,y:810,k:T.clamp(pop-0.15,0,1),color:'#FFFFFF'});
+19 A.fx('burst',{x:330,y:790,k:T.clamp(pop-0.25,0,1),color:'#FFFFFF'});
+20 T.label('लकड़ी फोड़े बुलबुले',540,360,show,'#000000','#FFFFFF');
+
+Exactly 20 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px) centred near x=540, y=850. Pot at scale 1.5, bottom at 1290. Is it large enough? Probably. Centered near x=540. y=850? Pot center maybe around 900-1000. Acceptable.
+- At most two supporting items, smaller, not covering it. Spoon is one supporting item. It's drawn with H.poly, not A.thing. Is it smaller? It's large but maybe not covering pot. It enters from side. Good.
+- Viewer understands cause then change: bubbles rise, spoon enters, bubbles pop at spoon. Label explains. Good.
+- 2 or 3 timed beats with T.seg and T.ease. rise (0-0.4), enter (0.2-0.6), pop (0.5-0.9), show (0.5-0.8). Good.
+- Small idle motion with t: bob and drift. Good.
+- Use library calls. H.poly used for spoon because wooden_spoon not available. Is that okay? The prompt says show that idea with library items and a label. H.poly is a library item. Label is there. Good.
+- No decoration made of random circles/lines/rects. The poly is a spoon shape, not random. Good.
+- No H.glow. None.
+- At most 2 labels of 1-3 words, size 48 or more. T.label size? Signature doesn't include size. Hmm. T.label(text,x,y,k,color,background) - no size parameter. But rule says size 48 or more. Maybe T.label defaults to large? Or maybe I should use H.text for size? But H.text is listed: `H.text(s,x,y,size,color)`. However, T.label is specifically for labels with k progress. The rule says "At most 2 labels of 1 to 3 words, size 48 or more". If T.label doesn't take size, maybe it's fixed large. Or maybe I should use H.text with k? But H.text doesn't have k. I could wrap H.text in T.at? `T.at(540,360,1,0,()=>{ H.text('...',0,0,48,'#000000'); });` but then no fade. T.label likely handles it. I'll trust T.label.
+- Never on a face or each other. Only one label. Good.
+- Inside x 80..1000. x=540. Good.
+- Everything inside y 260..1340. Label y=360. Spoon sy=820+bob, head up to sy-160=660. Bubbles y=1150 rising. Bursts at y=780-820. Pot bottom 1290. All good.
+- People/objects stand on ground near y=1290 or clearly floating. Pot at 1290. Spoon floating/entering. Bubbles floating. Good.
+- 20 to 50 lines. Exactly 20.
+- Declare every variable. All const declared. No implicit globals.
+- No while loops. None.
+- No Math.random. None. Math.sin used, allowed.
+- No comments. None.
+
+Potential issue: `A.fx('bubbles',{size:50})` - does size param exist? The prompt says `A.fx('bubbles',{..}) rising bubbles` without specifying params. Including size might be ignored or might cause error? Usually extra params are okay. But to be safe, maybe omit size. Director wants increased bubble size. If size param doesn't exist, can't do much. But I'll include it; if the library ignores unknown keys, fine. If it expects size, good.
+
+Potential issue: `T.label` - is it a function that draws immediately? In the example, they used `A.fx('tag',...)`. But prompt explicitly lists `T.label`. I'll use it.
+
+Potential issue: `H.poly` for spoon - is it considered "redraw by hand something they draw"? Since wooden_spoon is not available, it's fine.
+
+Potential issue: The spoon should be "dry wooden spoon". Color '#8B5A2B' is brown/wood. Good.
+
+Potential issue: The spoon enters from the side. sx goes from 100 to 340. Pot is at 540. Spoon head reaches x=340+180=520, close to pot center. Good, it touches the liquid surface near pot.
+
+Potential issue: Bubbles rising from bottom of boiling liquid toward surface. y=1150 to surface ~800. Good.
+
+Potential issue: "Show bubbles actively popping where the spoon touches the liquid surface." Bursts at x=300-340, y=780-820. Spoon head is around there. Good.
+
+Potential issue: "Remove the text speech bubble" - we are not using speech bubble, just a label at top. Good.
+
+Potential issue: "Increase the size of the bubbles" - size:50. Good.
+
+Potential issue: "Start again with a simpler, clearer picture: fewer things, each bigger." We have pot, spoon, bubbles, bursts, label. Simple.
+
+One concern: `A.thing('pot',...)` - is 'pot' available? Probably. If not, maybe 'cauldron' or 'vessel'. But 'pot' is generic. I'll use 'pot'.
+
+Another concern: The main subject should be centred near x=540, y=850. The pot's bottom center is at y=1290. If the pot is tall (say 700px), its center is at 1290-350=940. Close to 850. If scale 1.5 makes it taller, center might be higher. Let's assume it's okay.
+
+Could make the main subject the spoon instead? Spoon is large, centered near x=540? But spoon enters from side, so its center moves. The pot is more stable at center. I'll keep pot.
+
+Wait, "One main subject, LARGE (500 to 800px), centred near x=540, y=850." If pot is at bottom center 1290, its top might be around 600-700. Center ~900-1000. Not exactly 850 but near. Could adjust scale to 1.2 so it's not too tall. But 1.5 is fine.
+
+Maybe I should add `A.thing('pot',540,1290,1.2,{color:'#D2B48C'});` to make it less tall, center around 1000? Hmm. Actually if bottom is 1290 and height is say 500 at scale 1, at 1.2 height 600, center 990. At 1.5 height 750, center 915. Closer to 850. Let's keep 1.5.
+
+Alternatively, set y=1200 so center is lower? But objects stand on ground near y=1290. So bottom should be 1290.
+
+I think it's fine.
+
+Let's check line count again. 20 lines. Good.
+
+No code fences. Plain text. Start with `=== SCENE 5 ===`, then code, then `=== END ===`.
+
+Make sure no comments. No extra text.
+
+One more thing: `T.clamp(pop-0.1,0,1)` - if pop is 0, pop-0.1 = -0.1, clamp to 0. Good.
+
+`Math.sin(t*2)` - t is seconds. Good.
+
+Should I use `H.lerp` for something? Already used for sx.
+
+Should I use `A.step`? Not necessary.
+
+Should I use `T.back`? Not necessary.
+
+Should I use `T.arrow`? Not necessary.
+
+Should I use `A.who`? No people needed.
+
+Should I use `A.animal`? No.
+
+Should I use `A.fx('burst')` multiple times? Yes.
+
+I think the code is ready.
+
+Wait, the prompt says "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So I should not include `function(x,H,t,p,K){` wrapper? It says "only the body of function(x,H,t,p,K)." So just the statements inside. But then it says "Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===." So I output the body code between those markers. I won't include the function signature.
+
+Double-check: "Declare every variable." I used const for all. Good.
+
+No `let`? const is fine.
+
+No `var`. Fine.
+
+Final check on label words: "लकड़ी फोड़े बुलबुले" - 3 words. Good. Size 48 or more - T.label presumably handles size. If not, maybe I should use H.text inside T.at with size 48 and control alpha with k? But T.label is the label call. I'll stick with T.label.
+
+Actually, looking at the library description: `T.label(text,x,y,k,color,background)`. It doesn't mention size. But the rule says size 48 or more. Maybe T.label uses a default large size. Or maybe I should use `H.text` with size 48 and wrap in `T.at` with scale k? Example: `T.at(540,360,k,0,()=>{ H.text('लकड़ी फोड़े बुलबुले',0,0,48,'#000000'); });` But then background? T.label has background. H.text doesn't. I could draw a rect behind. But that's more lines. Since T.label is provided, it's likely the intended way and meets size requirement.
+
+I'll proceed.
+
+One more check: "At most two supporting items, smaller, not covering it." Spoon is drawn via H.poly, not A.thing. Is it considered an item? Yes. It's one supporting item. Pot is main. Bubbles and bursts are fx. So at most two supporting items: spoon only. Good.
+
+Everything inside y 260..1340: label y=360, spoon head y=660, bursts y=780-820, bubbles y=1150, pot bottom 1290. All good.
+
+No decoration random circles/lines/rects. The poly is a spoon. Good.
+
+I will output exactly as requested.
+
+20:35:12 #56 accepted | scene 5 rewrite
+20:35:12 [parallel] accepted: 4 | 967 characters
+20:35:17 [review] asking qwen/qwen3.8-27b
+20:35:17 #61 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #61 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #61 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: सूखी लकड़ी उन बुलबुलों को फोड़ देती है।
+Intended: Bubbles touching the dry wooden spoon burst instead of collecting into foam.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/fd7723c00920.jpg]
+
+20:35:17 #61 ended | HTTP 200 | 0.7 s | 289 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.7 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.098509358, 'prompt_tokens': 953, 'prompt_time': 0.148484225, 'completion_tokens': 69, 'completion_time': 0.419688535, 'total_tokens': 1022, 'total_time': 0.56817276} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '86', 'x-ratelimit-remaining-tokens': '5713', 'x-ratelimit-reset-requests': '3h21m36s', 'x-ratelimit-reset-tokens': '17.152s', 'x-request-id': 'req_01mb6x0t3ae3zbfs9p7c9rtj9b'}
+----- #61 REPLY -----
+{"score": 4, "fixes": ["Add a dry wooden spoon entering the pot to touch the bubbles.", "Show bubbles on the spoon bursting into droplets, not just a starburst.", "Keep the spoon visible and connected to the pot in all frames.", "Remove the floating text bubble to keep the scene clean."]}
+
+20:35:17 #61 accepted | picture review: {"score": 4, "fixes": ["Add a dry wooden spoon entering the pot to touch the bubbles.", "Show bubbles on the spoon bursting into droplets, not just a starburst.", "Keep the spoon visible and connected to the pot in all frames.", "Remove the floating text bubble to keep the scene clea
+20:35:55 #58 ended | HTTP 200 | 90.5 s | 706 reply characters | finish: stop
+HTTP status: 200 | seconds: 90.5 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1257, 'completion_tokens': 9806, 'total_tokens': 11063, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9445}} | reply headers: {'X-Request-Id': '2fae55e9-8fd3-45ce-bc9b-62ddc64f4246'}
+----- #58 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.30));
+const b2=T.ease(T.seg(p,0.30,0.70));
+const wx=540+Math.sin(t*1.5)*6*b2;
+const pose=b1<1?'stand':'carry';
+const boil=T.ease(T.seg(p,0.20,0.80));
+const labelK=T.ease(T.seg(p,0.55,0.90));
+const potX=820;
+const potY=1290;
+const potScale=1.1;
+const spoonX=800;
+const spoonY=1160;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.who('woman',wx,1290,1.5,{pose:pose,face:'happy'});
+A.thing('pot',potX,potY,potScale,{color:'#4A3A2A'});
+H.ellipse(spoonX,spoonY,16,24,'#8B4513');
+H.line(spoonX,spoonY,750,1040,'#8B4513',7);
+A.fx('bubbles',{x:potX,y:1120,k:boil,color:'#FFFFFF'});
+T.label('साफ किचन',540,380,labelK,'#FFFFFF','#1A1A1A');
+=== END ===
+----- #58 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920.
+
+Key constraints:
+- Only body of function(x,H,t,p,K).
+- Use library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i), H.T (T.seg, T.ease, T.back, T.at, T.arrow, T.label), A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 8 of 9.
+- Narration: अगली बार उबालते समय चम्मच रखें और kitchen साफ रखें। (Next time, place the spoon while boiling and keep the kitchen counter clean.)
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Director feedback from earlier attempt:
+- Add a spoon inside the pot in all frames to match narration.
+- Remove floating text bubbles; unnecessary clutter.
+- Show visible change in pot contents (steam or bubbling) over time.
+- Ensure woman's pose changes slightly between frames to indicate action.
+- Start again with simpler, clearer picture: fewer things, each bigger.
+
+Available items:
+- A.bg('kitchen',{time:'day'})
+- A.who('woman',x,y,scale) woman in saree with bindi | scale 1: 172x432px, reaching 432px above and 0px below given y. So feetY is y, head is y-432. If y=1290, head at 858. But user says centred near x=540, y=850. Wait: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." But A.who takes feetY. If feetY=1290, scale 1 height 432, head at 858. So y=850 might refer to the center of the subject? Or maybe they mean the main subject's position around y=850? Let's parse: "centred near x=540, y=850". But A.who signature is A.who(type,x,feetY,scale,...). So feetY is the y parameter. If feetY=1290 (ground near y=1290), then the woman occupies y 858..1290. That's not centred at y=850. However, the example used A.who('woman',H.lerp(-150,290,come),1290,1.6,... So feetY=1290.
+
+But the instruction says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." This might be a general guideline, but for A.who, feetY is given. Maybe they want the woman's feet at y=1290 (ground), so her body is around y=858-1290. The "centred near y=850" might be approximate for the upper body? Or maybe we should place her at feetY=1290, scale such that she's large. Scale 1 = 432px tall. To be 500-800px tall, scale ~1.2 to 1.8. At scale 1.5, height 648px. FeetY=1290, head at 1290-648=642. That's within y 260..1340. But "centred near y=850" - center of 642..1290 is 966. Not 850. At scale 1.2, height 518, feet 1290, head 772, center 1031. Hmm.
+
+Maybe they mean the main subject (the pot?) is centred near y=850? But they say "One main subject, LARGE... centred near x=540, y=850." And "People and objects stand on the ground near y=1290 or are clearly floating." So the woman stands on ground near y=1290. The pot could be on a chulha fire. A.thing('pot',x,y,scale) (x,y)=bottom centre, scale 1: 232x280px, reaching 256px above and 24px below given y. So if y=1290, pot bottom at 1290, top at 1034. That's on the ground. But a cooking pot on a chulha fire might be on the ground? Or on a stove? The kitchen background might have a counter. But we can place pot at y=1290 (bottom centre). Scale maybe 1.5 -> height 420, width 348. That's large but maybe supporting item. The woman is main subject.
+
+Wait, the narration: "A woman puts the spoon on a boiling pot while the surrounding kitchen stays spotless." So woman is main subject, pot is supporting item. Spoon inside pot in all frames. We need to show spoon. But "wooden_spoon" drawing not available: show that idea with library items and a label. So we can draw a spoon using H.line or H.ellipse? But rule: "Never redraw by hand something they draw." Hmm. The library has A.thing for items. But wooden_spoon is not available. We can use H.line/H.ellipse to represent a spoon? The rule says never redraw by hand something they draw - meaning if the library draws it, don't reimplement. But since wooden_spoon is not available, we can approximate with library primitives? Or use a label? The CALLS section says: (the drawing "wooden_spoon" is not available: show that idea with library items and a label). So we should use library items (maybe H.line for handle, H.ellipse for bowl) and a label "चम्मच" or something? But labels are limited to 2 labels of 1-3 words. We already need "साफ किचन". Maybe we can use one label for spoon? But at most 2 labels total. We could use "साफ किचन" and maybe not label the spoon, just show it visually with primitives. Or use "चम्मच रखें" as label? But narration says keep kitchen clean. Label given: ["साफ किचन"]. So we should use that label. Maybe we don't need a spoon label if we draw it clearly.
+
+But the director said: Add a spoon inside the pot in all frames. So we need a spoon visual. Since wooden_spoon not available, we can draw a simple spoon using H.line and H.ellipse inside the pot. Is that "redrawing by hand something they draw"? They don't draw wooden_spoon, so it's okay to approximate with primitives. But "No decoration made of random circles, lines or rectangles." A spoon is not random decoration; it's a required object. So okay.
+
+Visible change in pot contents: steam or bubbling over time. We can use A.fx('bubbles',{..}) rising bubbles. That's given. Bubbles show boiling. Also maybe steam? A.fx('bubbles') is available. We can call it with k based on time/progress.
+
+Woman's pose changes slightly between frames to indicate action. Poses: stand walk run point think cheer shock sit namaste wave carry read. We can use pose:'stand' initially, then maybe pose:'carry' or pose:'point'? She puts spoon on pot. Maybe pose:'carry' (carrying spoon?) or pose:'stand' with slight variation via x position or arm? The library doesn't have arm control, just pose. We can change pose from 'stand' to 'carry' or 'wave'? 'carry' might imply holding something. Or 'point' towards pot. Let's use pose:'stand' for first beat, then pose:'carry' for second beat (carrying spoon to pot). Or pose:'stand' then pose:'cheer'? No. 'carry' seems best for putting spoon. Or 'wave'? No. Let's use 'stand' then 'carry'. Face: happy maybe.
+
+Timed beats: 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+
+Let's design beats:
+- Beat 1 (p 0.0 to 0.4): Woman stands, pot is calm (no bubbles or small), spoon maybe not yet in pot? But director says spoon inside pot in all frames. So spoon is always there. Maybe pot starts calm, then starts boiling.
+- Beat 2 (p 0.4 to 0.8): Bubbles rise, woman moves slightly (pose change to carry or point), steam/bubbles visible.
+- Beat 3 (p 0.8 to 1.0): Kitchen spotless, label appears, maybe woman gestures to clean counter.
+
+But we need cause then change. Cause: woman puts spoon on boiling pot. Change: kitchen stays spotless / pot easy to wash. Hmm.
+
+Simpler: 
+- Beat 1: Woman stands next to pot, spoon in pot, pot calm.
+- Beat 2: Pot boils (bubbles), woman reaches/puts spoon (pose carry), label "साफ किचन" appears.
+- Beat 3: Everything clean, maybe counter shown clean (but no extra decoration). Just maintain.
+
+Actually, the narration: "Next time, place the spoon while boiling and keep the kitchen counter clean." So the visual: woman puts spoon on boiling pot, kitchen spotless.
+
+Let's structure:
+```
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.75));
+const beat3=T.ease(T.seg(p,0.75,1.0));
+const idle=Math.sin(t*2)*3; // but no Math.random, Math.sin is okay? They didn't ban Math.sin. Only no Math.random. But "Declare every variable." So const idle = ... okay.
+```
+Wait, can we use Math.sin? Not banned. But maybe avoid complex math. Small idle motion with t: we can use H.R? No. We can just pass t into something? A.who doesn't take t. But we can offset x by a small amount using t? We can compute `const sway = (t % 2) * 10;` but modulo okay? Not banned. But maybe simpler: no idle motion on woman, just small bubble animation via A.fx with k based on t? A.fx takes k. We can use `k: T.ease(T.seg(t%1,0,1))`? t is seconds since line began, can exceed 1. p is 0..1 progress. For idle motion, maybe use `Math.sin(t*3)*5` for bubble x offset? But A.fx might handle its own animation with k. If k is constant, bubbles might be static. We can set k based on p for appearance, and maybe the fx library animates internally with t? Not sure. The example used `k:A.step(p,.45,.9)`. So k is progress. For continuous rising, maybe k = T.seg(t % 2, 0, 1) but t can be large. We can just use `k: p` for bubbles so they rise as scene progresses. But "small idle motion with t" - maybe we can offset the woman's x slightly: `const wx = 540 + Math.sin(t * 2) * 8;` But Math.sin is fine. Let's check if Math is available. Usually yes. They only banned Math.random. So we can use Math.sin.
+
+But "Declare every variable." So `const wx=...`.
+
+Layout:
+- Canvas 1080x1920.
+- Main subject: woman, large, scale 1.5 maybe. feetY=1290. x=540. Height = 432*1.5 = 648. Head at 642. Within 260..1340. Good.
+- Pot: supporting item, smaller, not covering woman. Place to her right or left? x maybe 780? y=1290 (bottom centre). Scale 1.2 -> width 278, height 336. Top at 954. Bottom at 1290. It won't cover woman if woman is at x=540 (width 172*1.5=258, so she spans x 411..669). Pot at x=780 spans x 641..919. Slight overlap maybe but okay if not covering. Better place pot at x=820, y=1290, scale 1.1. Width 255, spans 692..947. Woman spans 411..669. No overlap. Good.
+- Spoon inside pot: draw with H.line and H.ellipse. Pot center roughly x=820, y=1290-24? Actually pot bottom centre is y=1290, it reaches 24px below given y, so bottom at 1314? Wait: "reaching 256px above and 24px below the given y". So given y is bottom centre? If y=1290, it reaches 24px below -> 1314. But everything must stay inside y 260..1340. 1314 is inside. Top at 1290-256=1034. So pot occupies y 1034..1314. Good.
+- Spoon inside pot: handle sticking out? Bowl inside. We can draw a line from inside pot up and out? Or just inside. Let's draw spoon bowl as ellipse at pot interior, handle as line going up-left maybe. But not covering woman. Pot at x=820. Spoon can be at x=800, y=1150 bowl, handle to x=760,y=1050. That's inside pot area. Use H.ellipse(800,1160,14,22,'#8B4513') and H.line(800,1160,760,1060,'#8B4513',6). But color? We can use a brown color. No H.glow.
+- Bubbles: A.fx('bubbles',{x:820,y:1100,k:boilK,color:'#FFFFFF'}) maybe. But A.fx signature: A.fx(name,{x,y,k,color,...}). We can pass multiple bubbles? Maybe one call creates multiple bubbles. We'll use it.
+- Steam: maybe A.fx('steam')? Not listed. Only bubbles mentioned. We can use bubbles for boiling. Visible change: bubbles start small/none, then increase. k controls it.
+- Label: "साफ किचन" at x:540, y:400? Size 48+. Inside x 80..1000. y 260..1340. Not on face. Woman's face is around y=700-800? At scale 1.5, head at 642, face maybe y=700. So label at y=400 is safe. Or y=350. Let's put at x=540, y=380, size 56, color white or black with background? T.label has background param. But we can use H.text directly? The rules say labels: at most 2 labels of 1-3 words, size 48 or more. We can use H.text or T.label. T.label(text,x,y,k,color,background) seems designed for labels. Use T.label('साफ किचन',540,380,labelK,'#FFFFFF','#000000')? But background might be a rectangle behind text, which is okay? It's a label background, not random decoration. Or just H.text. But T.label is given. Let's use T.label with k appearing in beat 2 or 3.
+
+Pose change: woman pose 'stand' in beat1, 'carry' in beat2/beat3. Or 'stand' then 'point'. She puts spoon on pot, so 'carry' makes sense (carrying spoon). Face 'happy'.
+
+Idle motion: woman x sway slightly: `const wx = 540 + Math.sin(t * 1.5) * 6;` But if we use wx for A.who x, it moves. That's small idle motion. Good.
+
+Pot doesn't move.
+
+Bubbles k: `const boil = T.ease(T.seg(p,0.3,0.8));` Then A.fx('bubbles',{x:820,y:1150,k:boil,color:'#E0E0E0'}).
+
+Spoon in all frames: draw spoon always, maybe with slight lift? But keep simple.
+
+Let's draft code:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.75));
+const b3=T.ease(T.seg(p,0.75,1.0));
+const wx=540+Math.sin(t*1.5)*6;
+const pose=b2<1?'stand':'carry';
+const boil=T.ease(T.seg(p,0.25,0.85));
+const labelK=T.ease(T.seg(p,0.6,0.9));
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.who('woman',wx,1290,1.5,{pose:b3<1?'stand':'carry',face:'happy'});
+A.thing('pot',820,1290,1.1,{color:'#4A3A2A'});
+H.ellipse(800,1160,16,24,'#8B4513');
+H.line(800,1160,750,1040,'#8B4513',7);
+A.fx('bubbles',{x:820,y:1120,k:boil,color:'#FFFFFF'});
+T.label('साफ किचन',540,380,labelK,'#FFFFFF','#1A1A1A');
+```
+
+Wait, pose changes slightly between frames. If pose is 'stand' then 'carry', that's a change. But `b3<1?'stand':'carry'` means at end it changes to carry. Maybe better: `pose: b1<1?'stand':'carry'`? That changes early. We want cause then change. Maybe:
+- Beat 1: pose 'stand', pot calm.
+- Beat 2: pose 'carry', pot boiling.
+- Beat 3: pose 'stand' again? Or 'cheer'? The narration says she puts spoon. So maybe she carries spoon then puts it down. But we only have one scene. Let's do:
+`const pose = b2 < 1 ? 'stand' : 'carry';` No, that means stand until beat 2 ends, then carry at end. Not great.
+
+Maybe:
+`const pose = b1 < 1 ? 'stand' : 'carry';` Changes after beat 1. So first third she stands, then carries. That indicates action.
+
+But we need visible change in pot contents over time. Boil k increases from 0.25 to 0.85. Good.
+
+Spoon inside pot in all frames: we draw it always. Good.
+
+No floating text bubbles: we removed them, only one label.
+
+Everything inside y 260..1340: label at y=380, okay. Woman head at 1290-648=642, okay. Pot top at 1290-280*1.1=1290-308=982, okay. Spoon handle at y=1040, okay.
+
+At most 2 labels: we have 1 label. Good.
+
+Size 48+: label size? T.label(text,x,y,k,color,background) - does it take size? The signature doesn't show size. H.text(s,x,y,size,color) takes size. T.label might not have size param. The rule says size 48 or more. If T.label doesn't accept size, maybe use H.text with size 56 and k for alpha? But H.text doesn't have k. We can use T.label and hope it's big enough? Or use H.text with a clamp on alpha? No alpha param. Maybe T.label internally uses a decent size. The example used `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` which is a tag/fx, not H.text. But our rules say labels size 48+. We can use `H.text('साफ किचन',540,380,56,'#FFFFFF');` but it would be always on, not timed. We can gate it by not calling if labelK<1? But we can't conditionally not draw? We can call it only if labelK>0? But JavaScript can do `if(labelK>0.01){ H.text(...) }`. That's allowed (no while loops, if is fine). But "Declare every variable." We can do that. However, the rule says "Use the library calls given above. Never redraw by hand something they draw." H.text is given. So we can use H.text with an if guard. But T.label is also given and designed for labels with k. The example used A.fx('tag') for text. But our available calls include T.label. Let's check signature: `T.label(text,x,y,k,color,background)`. It likely handles size internally or maybe size is fixed. Since rule says size 48 or more, and T.label is a library call, presumably it meets size requirements. We'll use T.label.
+
+But wait: "At most 2 labels of 1 to 3 words, size 48 or more". T.label might not let us set size. H.text lets us set size but not k. We could combine: use H.text inside T.at? T.at(x,y,scale,rot,()=>{}) draw a moved group. Inside we can call H.text with size 56*scale. And T.at doesn't have k. But we can wrap with if based on k. Hmm.
+
+Maybe simplest: use T.label. It's provided for labels. Trust it's readable.
+

@@ -1,0 +1,517 @@
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["अपनी", "wrist", "दबाओ", "नीली", "रेखाएं", "दिखती", "हैं", "जो", "रुकती", "नहीं", "actually", "ये", "vein", "और", "artery", "skin", "के", "नीचे", "एक", "network", "बुनती", "अगर", "इन", "सभी", "tube", "को", "line", "में", "जोड़", "दें", "तो", "यह", "length", "लाख", "kilometer", "तक", "पहुंचती", "है", "earth", "चारों", "ओर", "करीब", "ढाई", "चक्कर", "पूरा", "कर", "लेगी", "लेकिन", "ज़्यादातर", "इतनी", "पतली", "कि", "आंखों", "से", "ही", "capillaries", "केवल", "आठ", "दस", "micrometer", "चौड़ी", "होती", "जितनी", "blood", "cell", "बाद", "कतार", "चलती", "आपका", "heart", "रोज़", "सात", "हजार", "पांच", "सौ", "liter", "पंप", "करता", "body", "कुल", "बार-बार", "घूमता", "इसलिए", "आपकी", "palm", "delivery", "काम", "रहा"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+reasoning_effort: low
+stream: true
+
+10:57:04 <<< #36 reply | integrate.api.nvidia.com | nvidia/nemotron-3.5-super-vl-120b-a12b | HTTP 200 | 11.7 s
+headers: {'X-Request-Id': '829a8a18-cfee-4f56-a365-d5366f47174c'}
+----- #36 REPLY -----
+{"words":{"wrist":"wrist","actually":"actually","vein":"vein","artery":"artery","skin":"skin","network":"network","tube":"tube","line":"line","length":"length","kilometer":"kilometer","earth":"earth","capillaries":"capillaries","micrometer":"micrometer","blood":"blood","cell":"cell","heart":"heart","liter":"liter","body":"body","palm":"palm","delivery":"delivery"}}
+--- thinking ---
+The user wants a JSON object with keys as English words exactly as given in the list, and values as correct English spelling. Leave out Hindi/Urdu words and Indian names. The list contains mixed English words written in Latin script within the JSON array, and some English words transliterated into Devanagari? Wait: The prompt says "These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet)." But the provided list has some words in Latin script like "wrist", "actually", "vein", "artery", "skin", "network", "tube", "line", "length", "kilometer", "earth", "capillaries", "micrometer", "blood", "cell", "heart", "liter", "body", "palm", "delivery". And many Devanagari words.
+
+The user says: Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+
+So I need to identify which entries in the list are English words (in Latin script). The list:
+"अपनी" - Hindi
+"wrist" - English
+"दबाओ" - Hindi
+"नीली" - Hindi
+"रेखाएं" - Hindi
+"दिखती" - Hindi
+"हैं" - Hindi
+"जो" - Hindi
+"रुकती" - Hindi
+"नहीं" - Hindi
+"actually" - English
+"ये" - Hindi
+"vein" - English
+"और" - Hindi
+"artery" - English
+"skin" - English
+"के" - Hindi
+"नीचे" - Hindi
+"एक" - Hindi
+"network" - English
+"बुनती" - Hindi
+"अगर" - Hindi
+"इन" - Hindi
+"सभी" - Hindi
+"tube" - English
+"को" - Hindi
+"line" - English
+"में" - Hindi
+"जोड़" - Hindi
+"दें" - Hindi
+"तो" - Hindi
+"यह" - Hindi
+"length" - English
+"लाख" - Hindi
+"kilometer" - English
+"तक" - Hindi
+"पहुंचती" - Hindi
+"है" - Hindi
+"earth" - English
+"चारों" - Hindi
+"ओर" - Hindi
+"करीब" - Hindi
+"ढाई" - Hindi
+"चक्कर" - Hindi
+"पूरा" - Hindi
+"कर" - Hindi
+"लेगी" - Hindi
+"लेकिन" - Hindi
+"ज़्यादातर" - Hindi
+"इतनी" - Hindi
+"पतली" - Hindi
+"कि" - Hindi
+"आंखों" - Hindi
+"से" - Hindi
+"ही" - Hindi
+"capillaries" - English
+"केवल" - Hindi
+"आठ" - Hindi
+"दस" - Hindi
+"micrometer" - English
+"चौड़ी" - Hindi
+"होती" - Hindi
+"जितनी" - Hindi
+"blood" - English
+"cell" - English
+"बाद" - Hindi
+"कतार" - Hindi
+"चलती" - Hindi
+"आपका" - Hindi
+"heart" - English
+"रोज़" - Hindi
+"सात" - Hindi
+"हजार" - Hindi
+"पांच" - Hindi
+"सौ" - Hindi
+"liter" - English
+"पंप" - Hindi
+"करता" - Hindi
+"body" - English
+"कुल" - Hindi
+"बार-बार" - Hindi
+"घूमता" - Hindi
+"इसलिए" - Hindi
+"आपकी" - Hindi
+"palm" - English
+"delivery" - English
+"काम" - Hindi
+"रहा" - Hindi
+
+So English words exactly as given:
+wrist, actually, vein, artery, skin, network, tube, line, length, kilometer, earth, capillaries, micrometer, blood, cell, heart, liter, body, palm, delivery.
+
+Check plural forms included: capillaries is plural. Others are singular. The instruction says "plural forms included" meaning if there are plural English words, include them. capillaries is already plural.
+
+Need to output JSON object only. Format: {"words": {"wrist": "wrist", "actually": "actually", ...}}. Since they are already English, correct English spelling is same as given. But maybe "kilometer" could be "kilometre"? The user says correct English spelling. Since given is "kilometer" (American), correct English spelling could be "kilometer" or "kilometre". Usually correct English spelling accepts both, but we should probably keep as given because they are already English. The prompt says "word exactly as given: correct English spelling". If the word is already English, correct spelling is itself. I'll map each to itself.
+
+Need to ensure valid JSON, no trailing commas. One JSON object only.
+
+Let's construct:
+
+{
+  "words": {
+    "wrist": "wrist",
+    "actually": "actually",
+    "vein": "vein",
+    "artery": "artery",
+    "skin": "skin",
+    "network": "network",
+    "tube": "tube",
+    "line": "line",
+    "length": "length",
+    "kilometer": "kilometer",
+    "earth": "earth",
+    "capillaries": "capillaries",
+    "micrometer": "micrometer",
+    "blood": "blood",
+    "cell": "cell",
+    "heart": "heart",
+    "liter": "liter",
+    "body": "body",
+    "palm": "palm",
+    "delivery": "delivery"
+  }
+}
+
+Check if any other English words: "science" and "planet" were examples, not in list. "line" is there. "tube" is there. All good.
+
+Should I include "actually"? Yes.
+
+Make sure no extra text. Just JSON.
+--- also sent ---
+finish reason: stop
+usage: {'prompt_tokens': 465, 'completion_tokens': 1475, 'total_tokens': 1940, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 1368}}
+
+10:57:04 #36 accepted | caption words
+10:57:04 [auto] answer from nvidia-key1 nvidia/nemotron-3.5-super-vl-120b-a12b
+10:57:04 [caption_english] English words: wrist, actually, vein, artery, skin, network, tube, line, length, kilometer, earth, capillaries, micrometer, blood, cell, heart, liter, body, palm, delivery
+10:57:04 === pipeline/gemini_grid.py detect
+10:57:04 === pipeline/image_mode.py prepare
+10:57:04 [image_mode] image mode: cloudflare
+10:57:04 === pipeline/flow_images.py prepare
+10:57:04 [flow_images] voice: Iapetus, delivery style from the package
+10:57:04 >>> #37 sent | generativelanguage.googleapis.com | gemini-3.8-flash-tts
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent
+key: GEMINI_API_KEY
+----- #37 INPUT -----
+contents:
+  -
+    parts:
+      -
+        text: अपनी wrist दबाओ, नीली रेखाएं दिखती हैं जो रुकती नहीं actually. ये vein और artery skin के नीचे एक network बुनती हैं actually. अगर इन सभी tube को एक line में जोड़ दें, तो यह length एक लाख kilometer तक पहुंचती है. earth के चारों ओर यह करीब ढाई चक्कर पूरा कर लेगी. लेकिन ज़्यादातर tube इतनी पतली हैं कि आंखों से दिखती ही नहीं. capillaries केवल आठ से दस micrometer चौड़ी होती हैं, जितनी चौड़ी एक blood cell होती है. ये cell एक के बाद एक कतार में चलती हैं. आपका heart रोज़ सात हजार पांच सौ liter blood पंप करता है. body में कुल पांच liter blood बार-बार घूमता है. इसलिए आपकी palm के नीचे एक delivery network काम कर रहा है.
+        speech_metadata:
+          style: A warm, mature Indian storyteller of a popular science and facts channel, speaking natural everyday Hindi mixed with English words. Deep, unhurried authority with real curiosity and wonder. Builds tension, pauses before each reveal and lets important moments carry weight. Human and emotional, never an advert, a news anchor or a rushed reel voice. Open calm and intimate, like showing a secret to one friend. Press the wrist line slowly so the viewer feels their own pulse. Build curiosity as we dive under skin; pause at one lakh kilometer, then widen wonder with the earth comparison. Slow down at the capillary moment—eight to ten micrometer—so the scale sinks in. The heart pump line carries steady, rhythmic weight. End warmly on the palm with quiet awe: this delivery network is alive inside you right now.
+generationConfig:
+  responseModalities:
+    - AUDIO
+  speechConfig:
+    voiceConfig:
+      voice: Puck
+
+10:57:15 <<< #37 reply | generativelanguage.googleapis.com | gemini-3.8-flash-tts | HTTP 200 | 10.8 s
+----- #37 REPLY -----
+candidates:
+  -
+    content:
+      parts:
+        -
+          inlineData:
+            mimeType: audio/wav
+            data: [2043920 bytes: files/e1b21abe6a74.wav]
+      role: model
+    finishReason: STOP
+    index: 0
+usageMetadata:
+  promptTokenCount: 155
+  candidatesTokenCount: 1061
+  totalTokenCount: 1216
+  promptTokensDetails:
+    -
+      modality: TEXT
+      tokenCount: 155
+  candidatesTokensDetails:
+    -
+      modality: AUDIO
+      tokenCount: 1061
+  serviceTier: standard
+modelVersion: gemini-3.8-flash-tts
+responseId: ADU2a7ecNYSfz7IPv6XJkQ8
+
+10:57:15 [render] Gemini voice Puck made with gemini-3.8-flash-tts
+10:57:15 [render] voice made by Gemini
+10:57:20 Loading weights:   0%|          | 0/424 [00:00<?, ?it/s]Loading weights: 100%|██████████| 424/424 [00:00<00:00, 6122.59it/s]
+10:57:34 [flow_images] forced alignment placed 124 of 124 words (100%)
+10:57:34 [flow_images] scene start times taken from the forced word timing of the voice (124 words)
+10:57:34 [flow_images] voice 42.4s made, timing=audio (forced), words saved=True; 12 Flow prompts tagged: [s01] starts 0.0s | [s02] starts 5.11s | [s03] starts 8.99s | [s04] starts 11.42s | [s05] starts 15.21s | [s06] starts 18.8s | [s07] starts 22.92s | [s08] starts 26.57s | [s09] starts 29.01s | [s10] starts 32.07s | [s11] starts 36.35s | [s12] starts 39.56s
+10:57:35 === pipeline/gemini_grid.py flowmode
+10:57:35 === pipeline/image_mode.py cloudflare
+10:57:35 [image_mode] image mode: cloudflare
+10:57:35 === pipeline/image_mode.py order
+10:57:35 [image_mode] image mode cloudflare: provider order cloudflare,pollinations,hfspace
+10:57:35 === pipeline/auto_publish.py
+10:57:35 [run_shorts] starting the renderer (12 scenes, mood neutral)
+10:57:35 === /home/runner/work/stickman-renderer/stickman-renderer/run_hindi.py
+10:57:37 [hindi_fonts] Unicode Hindi fonts ready: 7 of 7
+10:57:37 [caption_english] 20 words will show in English
+10:57:37 [nvidia] provider "nvidia" installed (Qwen-Image from NIM nvcr.io/nim/qwen/qwen-image:1.0.2-variant, hosted addresses tried in turn, FLUX.1 dev then FLUX 3 Image Klein as fallback, hosted API, 0 key(s), 38 requests per minute per key)
+10:57:37 [qwenmodal] provider "qwenmodal" installed (QWEN_API_URL not set, mode fast: 8 steps, guidance 1.0, LoRA speed, prefix "")
+10:57:37 [image-fields] reference binding installed (REF_BIND=on, REF_NOTE_SHORT=off)
+10:57:37 [image-fields] installed: Cloudflare flux-2-klein-4b (text trimmed to 2000 characters when longer, up to 4 reference images chosen by what the scene needs, with a built note), NVIDIA Qwen-Image negative field, image numbers behind each figure in the scene text; plain-text models get the merged fields as one text
+10:57:37 [render-flow] word timing will use forced alignment first, Whisper only as fallback
+10:57:37 [render-flow] VOICE CASE: REUSED the voiceover and word timing made before Flow
+10:57:37 [render-flow] the word timing saved before Flow will be reused
+10:57:37 [flow_images] no Flow images found in /home/runner/work/stickman-renderer/stickman-renderer/flow_in, the normal providers make every image
+10:57:37 [render-flow] Flow images will be used for 0 scene(s)
+10:57:37 [render] loaded job file /home/runner/work/stickman-renderer/stickman-renderer/work/job.json with 12 scenes
+10:57:37 [render] custom font skipped: AMS_Bhagyshri.ttf draws empty boxes for Devanagari (an old non-Unicode font, use a Unicode Hindi font)
+10:57:37 [render] custom font skipped: K26.ttf draws empty boxes for Devanagari (an old non-Unicode font, use a Unicode Hindi font)
+10:57:37 [render] custom Hindi font for this video: RozhaOne-Regular.ttf (13 available)
+10:57:37 [render] hook key words: ['आपकी', 'राजमार्ग'] colour (255, 59, 48)
+10:57:37 [render] hook: आपकी कलाई के नीचे छिपा एक राजमार्ग है जो कभी सोता नहीं.
+10:57:37 [render] background: plain black, picture 1080x1080 at y 340-1420 (square), hook above, captions below it
+10:57:37 [render] provider order: ['cloudflare', 'pollinations', 'hfspace']
+10:57:37 [render] voice: reused the voiceover made before Flow
+10:57:37 [render] voice 42.4s
+10:57:37 [render] word timing: reused the timing saved before Flow (124 words), alignment not run again
+10:57:37 [render] image fields: 12 of 12 scenes carry fields, the others use their single prompt text
+10:57:37 >>> #40 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_3 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_3
+----- #40 INPUT -----
+(no body)
+form field prompt: symmetrical. Several thin transparent tubes come together at the center of a dusty teal circle. They join into one single glowing strand that reaches every edge. A dusty teal circular platform with sand-colored edges. sand leads with deep navy edges. focused and merging. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:37 >>> #38 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN
+----- #38 INPUT -----
+(no body)
+form field prompt: close-up. A rear view of a human wrist lies on warm ivory fabric. Thin deep navy veins show under the skin, moving in a steady hidden line. A wooden desk with warm ivory fabric underneath. warm ivory leads with deep navy accents. quiet and steady. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:37 >>> #42 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_5 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_5
+----- #42 INPUT -----
+(no body)
+form field prompt: Wide shot, planet centered, thread looping around edges. The thin red vessel wraps the globe and disappears into space behind it. Deep navy space with faint stars around one small blue planet. Deep navy leads with warm ivory on the planet. Vast and silent. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:37 >>> #39 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_2 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_2
+----- #39 INPUT -----
+(no body)
+form field prompt: cut-away. A thin slice of skin floats above dusty teal. Inside, burnt orange and deep navy tubes run side by side in a tight pattern under the surface. A magnified skin plane above a dusty teal background. dusty teal leads with sand accents. intricate and hidden. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:37 >>> #41 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_4 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_4
+----- #41 INPUT -----
+(no body)
+form field prompt: wide. A thin burnt orange vessel thread circles a small warm ivory planet repeatedly in deep navy space. The thread loops around the planet several times, stretching far beyond the small world. Deep navy space with faint distant stars. deep navy leads with warm ivory highlights. vast and impossible. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:37 >>> #43 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_6 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_6
+----- #43 INPUT -----
+(no body)
+form field prompt: Close-up, hair and threads side by side in the center. The fine threads fade into the surface while the hair remains visible. Sand-colored tabletop with soft shadow beneath the hair. Warm ivory leads with sand tones at the edges. Delicate and hidden. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:39 <<< #41 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.0 s
+----- #41 REPLY -----
+result:
+  image: [615299 bytes: files/7a2642f0417a.bin]
+success: true
+errors: []
+messages: []
+
+10:57:39 [render] cloudflare account 4 made an image (flux-2-klein-4b, 1024x1024)
+10:57:39 [render] image 4: ok via cloudflare
+10:57:40 <<< #40 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.1 s
+----- #40 REPLY -----
+result:
+  image: [746155 bytes: files/407c2d4fe3e9.bin]
+success: true
+errors: []
+messages: []
+
+10:57:40 [render] cloudflare account 3 made an image (flux-2-klein-4b, 1024x1024)
+10:57:40 [render] image 3: ok via cloudflare
+10:57:40 >>> #44 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN
+----- #44 INPUT -----
+(no body)
+form field prompt: Low angle, tube wall above, cell below. The red cell waits at the entrance of the giant clear cylinder. Burnt orange corridor floor beneath the towering tube. Burnt orange leads with dusty teal inside. Imposing and miniature. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:40 >>> #45 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_2 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_2
+----- #45 INPUT -----
+(no body)
+form field prompt: Symmetrical view centered inside the vessel tube. The red disc fills the full width of the narrow transparent cylinder. Dusty teal interior with smooth curved walls. Dusty teal leads with warm ivory on the cell. Precise and snug. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:40 <<< #38 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.7 s
+----- #38 REPLY -----
+result:
+  image: [904875 bytes: files/0205d88c17fd.bin]
+success: true
+errors: []
+messages: []
+
+10:57:40 [render] cloudflare account 1 made an image (flux-2-klein-4b, 1024x1024)
+10:57:40 [render] image 1: ok via cloudflare
+10:57:40 <<< #39 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.0 s
+----- #39 REPLY -----
+result:
+  image: [779782 bytes: files/f93759514101.bin]
+success: true
+errors: []
+messages: []
+
+10:57:40 [render] cloudflare account 2 made an image (flux-2-klein-4b, 1024x1024)
+10:57:40 [render] image 2: ok via cloudflare
+10:57:40 >>> #46 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_3 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_3
+----- #46 INPUT -----
+(no body)
+form field prompt: top view. A row of red discs with pale centers travels through one long transparent tube, each disc touching the next, filling the tube's width completely. Warm ivory background with faint track lines beneath the tube. Dusty teal leads with warm ivory and sand accents. Ordered, quiet, rhythmic. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:41 >>> #47 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_4 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_4
+----- #47 INPUT -----
+(no body)
+form field prompt: wide. A reddish-brown fist-sized heart contracts and sends red liquid into large attached arteries that fill the frame. Deep navy surgical theater with ivory light above. Deep navy leads with burnt orange and warm ivory highlights. Strong, steady, industrial. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:41 <<< #43 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.8 s
+----- #43 REPLY -----
+result:
+  image: [663872 bytes: files/166178789f4f.bin]
+success: true
+errors: []
+messages: []
+
+10:57:41 [render] cloudflare account 6 made an image (flux-2-klein-4b, 1024x1024)
+10:57:41 [render] image 6: ok via cloudflare
+10:57:41 <<< #42 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.9 s
+----- #42 REPLY -----
+result:
+  image: [650377 bytes: files/fcf5bf88c78a.bin]
+success: true
+errors: []
+messages: []
+
+10:57:41 [render] cloudflare account 5 made an image (flux-2-klein-4b, 1024x1024)
+10:57:41 [render] image 5: ok via cloudflare
+10:57:42 >>> #48 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_5 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_5
+----- #48 INPUT -----
+(no body)
+form field prompt: off-centre. A closed loop of transparent tubing holds a small volume of red fluid that circulates continuously along a burnt orange circular track. Sand floor with a faint circular groove. Burnt orange leads with sand and deep navy shadows. Cyclic, contained, endless. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:42 >>> #49 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_6 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_6
+----- #49 INPUT -----
+(no body)
+form field prompt: close-up. An open human palm is held above a surface, with a faint glowing lattice of vessels visible underneath, casting a soft shadow. Warm ivory surface with soft navy shadow. Warm ivory leads with deep navy and dusty teal accents. Gentle, hidden, vital. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+10:57:42 <<< #45 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.3 s
+----- #45 REPLY -----
+result:
+  image: [635789 bytes: files/82f64eb83852.bin]
+success: true
+errors: []
+messages: []
+
+10:57:42 [render] cloudflare account 2 made an image (flux-2-klein-4b, 1024x1024)
+10:57:42 [render] image 8: ok via cloudflare
+10:57:43 <<< #46 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.1 s
+----- #46 REPLY -----
+result:
+  image: [646918 bytes: files/4a3456af18f4.bin]
+success: true
+errors: []
+messages: []
+
+10:57:43 [render] cloudflare account 3 made an image (flux-2-klein-4b, 1024x1024)
+10:57:43 [render] image 9: ok via cloudflare
+10:57:44 <<< #47 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.8 s
+----- #47 REPLY -----
+result:
+  image: [723970 bytes: files/aa9f2f7ae0f0.bin]
+success: true
+errors: []
+messages: []
+
+10:57:44 [render] cloudflare account 4 made an image (flux-2-klein-4b, 1024x1024)
+10:57:44 [render] image 10: ok via cloudflare
+10:57:44 <<< #44 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 4.1 s
+----- #44 REPLY -----
+result:
+  image: [702308 bytes: files/9d8184ea365b.bin]
+success: true
+errors: []
+messages: []
+
+10:57:44 [render] cloudflare account 1 made an image (flux-2-klein-4b, 1024x1024)
+10:57:44 [render] image 7: ok via cloudflare
+10:57:44 <<< #49 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.3 s
+----- #49 REPLY -----
+result:
+  image: [727606 bytes: files/b6e3e1c7156a.bin]
+success: true
+errors: []
+messages: []
+
+10:57:44 [render] cloudflare account 6 made an image (flux-2-klein-4b, 1024x1024)
+10:57:44 [render] image 12: ok via cloudflare
+10:57:45 <<< #48 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.9 s
+----- #48 REPLY -----
+result:
+  image: [742681 bytes: files/ac6a843b6895.bin]
+success: true
+errors: []
+messages: []
+
+10:57:45 [render] cloudflare account 5 made an image (flux-2-klein-4b, 1024x1024)
+10:57:45 [render] image 11: ok via cloudflare
+10:57:45 [render] music: off, the payload did not ask for bgm
+10:57:46 [render] caption highlight colour for this video: (255, 214, 0)
+10:57:46 [render] motions: ['zoom_out', 'slide_up', 'zoom_in', 'slide_up', 'slide_down', 'slide_up', 'pan_left', 'slide_down', 'focus', 'pan_right', 'focus', 'pan_left']
+10:57:46 [render] banner: promo_banner_2.mp4 (gap 110 px under the picture, slides in after 8.0 s)
+10:57:47 [render] banner strip: 960x324 at x 60, y 1530-1854, 531 frames looping (captions end near y 1420)
+10:58:30 [render] video done 43.3s 11.9MB
+10:58:30 [render] thumbnail end frame: no thumbnail image, the video stays as it is
+10:58:30 >>> #50 sent | uguu.se | upload
+POST https://uguu.se/upload?output=text
+key: no key
+----- #50 INPUT -----
+(no body)
+form field files[]: [file]
+
+10:58:31 <<< #50 reply | uguu.se | upload | HTTP - | 1.1 s
+----- #50 REPLY -----
+(empty)
+----- #50 ERROR -----
+ConnectionError: HTTPSConnectionPool(host='uguu.se', port=443): Max retries exceeded with url: /upload?output=text (Caused by NameResolutionError("HTTPSConnection(host='uguu.se', port=443): Failed to resolve 'uguu.se' ([Errno -3] Temporary failure in name resolution)"))
+
+10:58:31 [render] uguu upload failed: HTTPSConnectionPool(host='uguu.se', port=443): Max retries exceeded with url: /upload?output=text (Caused by NameResolutionError("HTTPSConnection(host
+10:58:31 >>> #51 sent | catbox.moe | api.php
+POST https://catbox.moe/user/api.php
+key: no key
+----- #51 INPUT -----
+reqtype: fileupload
+form field fileToUpload: [file]
+
+10:58:32 <<< #51 reply | catbox.moe | api.php | HTTP 412 | 0.6 s
+----- #51 REPLY -----
+Invalid uploader
+
+10:58:32 [render] No callback URL; result: {"status": "error", "video_urls": [], "duration": 43.32, "music": "", "images_used": ["cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare"], "title": "\u0906\u092a\u0915\u0947 \u0905\u09
+10:58:32 [drive_host] uploading output/video.mp4 (11881920 bytes) to gdrive:FlowBatch/auto-videos/hindi-video-38.mp4
+10:58:44 [drive_host] video on Google Drive: gdrive:FlowBatch/auto-videos/hindi-video-38.mp4 -> https://drive.google.com/uc?export=download&id=[LONG_TOKEN]
+10:58:52 === -c import json; p=json.load(open('/tmp/package_orig.json', encoding='utf-8')); json.dump({'title': p['title'], 'description': p['description']}, open(
+=== Zernio
+scheduled on instagram yunki.fr for 2026-12-31T10:59:55.054Z
+1 of 1 accounts scheduled
+10:58:56 === pipeline/auto_generate.py --record
+10:58:58 === pipeline/auto_reels_debug.py /tmp/reel_debug

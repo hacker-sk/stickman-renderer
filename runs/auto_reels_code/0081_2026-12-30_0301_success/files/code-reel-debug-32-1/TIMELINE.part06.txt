@@ -1,0 +1,1382 @@
+HTTP status: 200 | seconds: 116.1 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1303, 'completion_tokens': 9532, 'total_tokens': 10835, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9105}} | reply headers: {'X-Request-Id': '9873fcb2-23ee-4d1a-91a5-1023b9d11d3d'}
+----- #48 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const daySeg=T.seg(p,0,0.35);
+const turnSeg=T.seg(p,0.35,0.65);
+const nightSeg=T.seg(p,0.65,1);
+const day=T.ease(daySeg);
+const turn=T.ease(turnSeg);
+const night=T.ease(nightSeg);
+const idle=Math.sin(t*2.5)*6;
+const px=540;
+const py=850;
+const planetScale=2.5;
+const fireX=px-180;
+const fireY=py-200;
+const thermoX=920;
+const thermoY=1290;
+const thermoScale=1.3;
+const thermoHot=0.9;
+const thermoCold=0.2;
+const thermoLevel=H.lerp(thermoHot,thermoCold,night);
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}
+A.thing('rocky_planet',px,py+idle,planetScale,{color:'#9C663F',flip:night>0.5});
+A.fx('fire',{x:fireX,y:fireY,k:day,size:1.6});
+A.thing('thermometer',thermoX,thermoY,thermoScale,{k:thermoLevel});
+if(day>0.1){H.text('दिन गर्म',220,1330,60,'#FFB347');}
+if(night>0.1){H.text('रात ठंड',660,1330,60,'#87CEEB');}
+=== END ===
+----- #48 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920.
+
+Key constraints:
+- Scene 2 of 9: Mercury (बुध) day/night temperature.
+- Narration: बुध पर दिन में बहुत गर्मी होती है, रात में ठंड।
+- Viewer must understand: बुध पर दिन बहुत गर्म और रात बहुत ठंडी.
+- What happens: सूर्य की रोशनी बुध के दिन वाले हिस्से को आग की तरह जला देती है, फिर ग्रह घूमता है और रात वाले हिस्से में तापमान गिर जाता है।
+- Labels: ["दिन गर्म", "रात ठंड"]
+- Before: बुध सूर्य के सबसे करीब है पर सबसे गर्म नहीं है
+- After: बुध के पास लगभग कोई atmosphere नहीं है
+
+Rules:
+- One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No H.glow.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+- Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Title covers y 230..620: put no label or face there; labels near y=1330.
+- A.bg('space',{time:'day'}) background always first.
+- A.cam("push"|"pull",p,0.5) right after it.
+- A.step(p,a,b) = 0..1.
+
+Director feedback from earlier attempt:
+- Remove fire icon from planet in night frame.
+- Change night frame background to dark blue to indicate cold. (But A.bg is called once with time:'day'. Hmm. Maybe we can use A.fx or color overlays? Wait, rules say A.bg always first. The director says change night frame background to dark blue. But we only have one A.bg call? Actually we can call A.bg once. Maybe we can use a rect overlay or change planet color? But rule says never redraw by hand something they draw. A.thing('rocky_planet',...) draws planet. We can use {color} maybe? The spec says A.thing('rocky_planet',x,y,scale) planet without rings: Mars, Venus, Mercury (centre); {color}. So we can pass color to change appearance? But "Ensure the planet's appearance is consistent across all three frames." So color should be consistent? Maybe we can show day side hot (red/orange) and night side cold (blue) by rotating the planet? But A.thing draws a planet. Maybe we can have two beats: day beat with planet colored warm, night beat with planet colored cool? But consistency across frames... The director wants consistent appearance. Hmm.
+
+Wait, the director said "Change the night frame background to dark blue to indicate cold." But A.bg is space day. Maybe we can add a dark overlay using H.rect? But rule says no decoration made of random circles, lines or rectangles. However a background overlay for night might be acceptable? But A.bg is always first. We could call A.bg once. Maybe we can use A.fx for something? Or maybe we can just have the planet show day/night by having a terminator line? But we can't draw by hand.
+
+Let's re-read: "A.thing('rocky_planet',x,y,scale) planet without rings: Mars, Venus, Mercury (centre); {color} | at scale 1 it is 224x224px, reaching 112px above and 112px below the given y". So we can pass {color} to the planet. Maybe day side = orange/red, night side = blue? But consistency across frames... Maybe we keep planet color constant (e.g., grey/brown) and use lighting/fx to indicate day/night? But no H.glow.
+
+A.fx('fire',{..}) flames at x,y; {size}. Director said remove fire icon from planet in night frame. So we can have fire on day side, remove on night side.
+
+A.thing('thermometer',x,y,scale) thermometer; {k:0..1} level | at scale 1 it is 108x308px, reaching 300px above and 8px below the given y. So thermometer is tall. We can place it near planet. Level k high for day, low for night.
+
+Labels near y=1330. Two labels: "दिन गर्म" and "रात ठंड". Size 48+. Inside x 80..1000. Not on each other.
+
+Timeline: 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+
+Let's design beats:
+- Beat 1 (p 0.0 to 0.45): Day side. Planet at center, maybe rotated to show day side facing "sun" (implied). Fire fx on one side? But fire at x,y. Maybe fire near planet edge to indicate sunlight burning. Thermometer high level (k=0.9). Label "दिन गर्म" near y=1330.
+- Beat 2 (p 0.45 to 0.85): Planet rotates (maybe via scale or flip? A.thing has flip property). Night side. Fire removed. Thermometer level low (k=0.2). Label "रात ठंड".
+- Beat 3 (p 0.85 to 1.0): Transition/hold.
+
+But we need to show cause then change. Cause: sunlight burns day side. Change: planet rotates, night side cold.
+
+Since we can't draw sun, maybe fire represents sunlight/heat. Place fire at top left of planet in day beat. In night beat, no fire.
+
+Planet appearance consistent: use same color, same scale. Maybe use flip to show different side? A.thing has {color, flip}. flip might mirror the planet. If we flip horizontally between beats, it looks like rotation? Not exactly but okay.
+
+But director said "Ensure the planet's appearance is consistent across all three frames." So same color, same size, just maybe flip or position. And remove fire in night frame.
+
+Background: A.bg('space',{time:'day'}). Director said change night frame background to dark blue. But we only have one background call. Maybe we can overlay a dark blue rect in night beat? But rule says no random rectangles. However a full-screen overlay for night might be considered a background change, not decoration. But A.bg is always first. Could we call A.bg again? The rules say "A.bg(place,{time}) background, always first." It doesn't explicitly say only once, but "always first" implies it's the first call. Calling it again later might violate. Alternatively, we can use H.rect to draw a dark blue overlay? But "No decoration made of random circles, lines or rectangles." A full-screen semi-dark rect for night is functional, not random decoration. But to be safe, maybe we can just rely on A.bg('space',{time:'day'}) and use planet color and thermometer to indicate cold. The director's note was about earlier attempt; maybe we can interpret "night frame background" as the overall scene feel. Since we can't easily change background mid-scene without calling A.bg again, and we shouldn't, maybe we just keep space day but make the night side of planet blue? But consistency...
+
+Wait, maybe we can use A.cam('push'|'pull',p,0.5) right after A.bg. That's camera.
+
+Let's think about the library. H.T has seg, ease, back, at, arrow, label. T.label(text,x,y,k,color,background) draws a label with progress k. But rules say at most 2 labels of 1-3 words, size 48 or more. T.label might have its own size? Not specified. Maybe better to use H.text for labels? The example used A.fx('tag',...). But rules say labels near y=1330. We can use H.text(s,x,y,size,color). Size 48+.
+
+Let's draft code structure:
+
+```
+function(x,H,t,p,K){
+const T=H.T;
+const day=T.ease(T.seg(p,0.0,0.4));
+const rot=T.ease(T.seg(p,0.4,0.8));
+const night=T.ease(T.seg(p,0.8,1.0));
+const idle=Math.sin(t*2)*10; // wait, no Math.random but Math.sin is okay? It didn't ban Math.sin. But "No while loops, no Math.random". Math.sin is fine.
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+const px=540;
+const py=850;
+const scaleDay=1.6;
+const scaleNight=1.6;
+const fireK=day;
+const thermoK=H.lerp(0.9,0.2,night);
+A.thing('rocky_planet',px,idle+py,scaleDay,{color:'#8B4513',flip:night>0.5});
+A.fx('fire',{x:px-140,y:py-100,k:fireK,size:1.2});
+A.thing('thermometer',px+260,1290,1.2,{k:thermoK});
+H.text('दिन गर्म',200,1330,56,day<0.5?'#FF8C00':'#1E90FF');
+H.text('रात ठंड',620,1330,56,night>0.5?'#1E90FF':'#FF8C00');
+}
+```
+
+Wait, labels should appear timed. Maybe use T.seg for label opacity/progress? H.text doesn't have alpha parameter. But we can maybe use T.label? T.label(text,x,y,k,color,background) - k is progress. It might handle fade. But rules say labels near y=1330. T.label might be easier for timed appearance. However example used A.fx('tag',...). But rules say at most 2 labels. Let's use H.text with color changing? But if color is same, it's always visible. We need them to appear in beats. Maybe use T.label which takes k and likely fades/scales in. Let's check spec: T.label(text,x,y,k,color,background). It probably draws a label with progress k. We can use it.
+
+But rules say "At most 2 labels of 1 to 3 words, size 48 or more". T.label might not have size parameter. Hmm. The spec for T.label doesn't mention size. H.text has size. Maybe we can use H.text and control visibility by only drawing when k>0? But we can't conditionally not draw? We can, it's JavaScript. We can compute alpha? H.text doesn't take alpha. But we can draw it only in certain progress range? That would cause it to pop in/out. Better to use T.label if it supports animation. But size constraint... Maybe T.label internally uses a good size. Or we can use H.text and multiply x/y? No.
+
+Let's look at example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` So A.fx can be a tag/label. But rules say labels near y=1330. And at most 2 labels. Maybe use H.text and just have them always visible but colored according to beat? That might be okay: "दिन गर्म" in orange always, "रात ठंड" in blue always. But viewer must understand change. Having both labels always visible might be confusing. Better to have them appear sequentially.
+
+We can use T.seg to compute a visibility factor and pass to H.text? No alpha. But we can use T.label which likely animates in. Let's assume T.label handles it. But size? Maybe T.label uses a default size that is large enough? Not sure.
+
+Alternatively, we can use H.text and place them, but use `if(day>0.01)` etc. That would make them appear abruptly. Not great but acceptable? The rules say "show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." So labels should be timed.
+
+Let's use T.label for both labels. It takes k. We can set k=day for first, k=night for second. Size might be default but hopefully >=48. If not, we can't control it. But the rule says size 48 or more. Maybe T.label uses a big size. I'll use T.label.
+
+Wait, the example used A.fx('tag',...). Maybe A.fx('tag') is the way to do labels? But spec lists T.label separately. I'll use T.label.
+
+Now, about background change for night: Director said change night frame background to dark blue. Since we can't call A.bg again easily, maybe we can draw a full-screen rect with H.rect when night>0.5? But rule: "No decoration made of random circles, lines or rectangles." A full-screen dark blue rect for night is not random decoration; it's a background indicator. But it might violate "Never redraw by hand something they draw." A.bg draws background. Overlaying a rect is not redrawing something they draw, it's adding an overlay. However, to be safe and follow "fewer things, each bigger", maybe skip the background color change and instead make the planet's night side blue? But consistency...
+
+Actually, the director's feedback is from an earlier attempt. The user says "Start again with a simpler, clearer picture: fewer things, each bigger." So we should incorporate the fixes: remove fire in night, dark blue background for night, lower thermometer in night, consistent planet.
+
+How to do dark blue background for night? We can call A.bg('space',{time:'day'}) first. Then if night beat, draw a dark blue rectangle over the whole canvas? But that's a rectangle. Maybe acceptable as a functional night overlay. But "No decoration made of random circles, lines or rectangles." A full-screen overlay isn't random decoration. I think it's okay. But we need to ensure it's inside rules. Let's see: 20-50 lines. We can do:
+
+```
+const nightBg=H.clamp(T.seg(p,0.5,0.9),0,1);
+H.rect(0,0,1080,1920,H.lerpColor? ...
+```
+
+Wait, H.rect takes color. We can interpolate color? There's no H.lerpColor. We can just use a fixed dark blue when night>0.5. But abrupt. Maybe use `if(night>0.2) H.rect(0,0,1080,1920,'#0B1A33');` But that's a hard cut. We can use `H.rect(0,0,1080,1920,night>0.3?'#0B1A33':'transparent');` But transparent might not be a valid color. Maybe just skip background change to avoid complexity, and rely on thermometer and fire presence/absence. The director specifically asked for it though.
+
+Alternative: Use A.bg('space',{time:'day'}) and then A.cam. The background is space day. For night, maybe the planet itself gets a blue tint? But consistency...
+
+Let's re-read: "Change the night frame background to dark blue to indicate cold." Since we only have one scene, maybe we can interpret "night frame" as the night beat within the scene. We can overlay a dark blue rect. I'll do it but make it a full-screen rect only during night beat. It's not random decoration; it's a narrative background shift. I'll keep it simple.
+
+But wait, "Everything stays inside y 260..1340." A full-screen rect goes outside that, but that's background, probably exempt. The rule about y 260..1340 likely applies to content, not background.
+
+Let's plan the beats precisely:
+
+- p 0.0 - 0.35: Day. Planet large at center. Fire fx on upper left (sunlight hitting). Thermometer high (k=0.9). Label "दिन गर्म" appears.
+- p 0.35 - 0.65: Transition. Planet rotates (flip changes). Fire fades out. Thermometer drops.
+- p 0.65 - 1.0: Night. No fire. Planet flipped (night side). Thermometer low (k=0.2). Background dark blue overlay. Label "रात ठंड" appears.
+
+Use T.seg and T.ease.
+
+Variables:
+```
+const T=H.T;
+const day=T.ease(T.seg(p,0,0.4));
+const turn=T.ease(T.seg(p,0.4,0.7));
+const night=T.ease(T.seg(p,0.7,1));
+const idle=Math.sin(t*3)*8;
+const fireSize=1.4*day;
+const thermoLevel=H.lerp(0.9,0.2,night);
+const bgNight=night>0.5?'#0B1A33':'#000000'; // but space bg already drawn
+```
+
+Actually A.bg draws space. If we overlay rect, we need color. Let's just do:
+
+```
+if(night>0.4){ H.rect(0,0,1080,1920,'#0B1A33'); }
+```
+
+But that's an if statement, allowed? Rules don't ban if. They ban while loops and Math.random. If is fine.
+
+But "No decoration made of random circles, lines or rectangles." This rect is not random, it's a full-screen background for night. I think okay.
+
+Planet: `A.thing('rocky_planet',540,850+idle,1.8,{color:'#A0522D',flip:night>0.5});` Scale 1.8 makes it 224*1.8 = 403px wide, within 500-800? Wait, rule says main subject LARGE (500 to 800px). At scale 1 it is 224x224. To get 500-800px, scale should be about 2.2 to 3.6. Let's use scale 2.8 -> 627px. Good. y=850, reaches 112*2.8=313px above and below. So top 537, bottom 1163. Within 260..1340. Good.
+
+Thermometer: at scale 1 it's 108x308, reaching 300 above and 8 below y. If we place feetY? A.thing(x,y,scale) where (x,y) = bottom centre. So if we place at x=850, y=1290 (ground), it reaches 300 above -> top at 990. That's fine. Scale maybe 1.2 -> height 369px. Top at 1290-300*1.2=930. Good. Not covering planet if planet is at x=540. Thermometer at x=820. Distance 280px. Planet width ~627, radius ~313. So planet extends to 540+313=853. Thermometer at 820 might overlap slightly. Let's place thermometer at x=900? But must be inside x 80..1000 for labels, but object can be elsewhere? Probably keep inside canvas. x=900, y=1290, scale 1.2. Planet right edge 853. Thermometer width 108*1.2=130, left edge 900-65=835. Slight overlap. Let's place thermometer at x=930. Left edge 865. Planet right edge 853. Gap 12px. Okay. Or scale planet down to 2.5 (560px, radius 280, right edge 820). Then thermometer at 900 is safe. Let's use planet scale 2.5 -> 560px. Good.
+
+Fire: `A.fx('fire',{x:540-220,y:850-150,k:day,size:1.5});` In night, day=0 so no fire. Good.
+
+Labels: Use T.label? Or H.text? Let's use H.text but control with a fade? Since H.text has no alpha, maybe we can use T.label which likely animates. But size constraint. Let's check spec again: `T.label(text,x,y,k,color,background)`. It doesn't mention size, so maybe it uses a default large size. I'll use T.label for both.
+
+```
+T.label('दिन गर्म',300,1330,day,'#FFB347','#000000');
+T.label('रात ठंड',720,1330,night,'#87CEEB','#000000');
+```
+
+But T.label background parameter might draw a background box. That's okay. Size might be default. If default is too small, we violate. But we have no alternative with H.text unless we accept always visible. Maybe we can use H.text and just have them always visible but change color intensity? No alpha.
+
+Wait, we can use `H.text` and multiply the text? No.
+
+Maybe we can use `A.fx('tag',{text:'दिन गर्म',x:300,y:1330,k:day,color:'#FFB347'});` but spec for A.fx doesn't list tag. Example used it though. But rules say use library calls given above. A.fx('tag') was in example, so it's valid. But does it have size? Unknown.
+
+Given uncertainty, I'll use H.text and make them always visible but positioned near y=1330. To indicate timing, we can change their color based on beat: "दिन गर्म" orange during day, grey during night; "रात ठंड" blue during night, grey during day. But they are always visible. Is that bad? The rule says "At most 2 labels...". It doesn't say they must appear/disappear. But "show the cause, then the change, in 2 or 3 timed beats" suggests labels should be timed. However, having both visible might still be understandable if one is highlighted. But better to time them.
+
+We can simulate fade by drawing text only when progress > threshold? That pops. But maybe acceptable for a reel? Not ideal.
+
+Let's use T.label. I'll assume it handles size appropriately (likely large). If not, it's the best we can do.
+
+Actually, we can use H.text and use `T.ease` to scale? H.text doesn't take scale. Hmm.
+
+Let's look at H.text(s,x,y,size,color). No alpha. So we can't fade. We can conditionally draw:
+
+```
+if(day>0.1) H.text('दिन गर्म',250,1330,56,'#FFB347');
+if(night>0.1) H.text('रात ठंड',700,1330,56,'#87CEEB');
+```
+
+This makes them pop in. Not smooth but simple. The rules emphasize T.seg and T.ease for beats. The labels can just appear in their beat. I think it's acceptable.
+
+But to make it smoother, we could use T.label. Let's use T.label because it's designed for labels with progress k. It probably fades/scales. I'll trust it.
+
+Wait, the example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` This suggests A.fx can display text with progress. But rules say labels near y=1330. A.fx('tag') might be exactly for labels. However, the spec explicitly lists `T.label(text,x,y,k,color,background)`. I'll use T.label.
+
+Now, code length 20-50 lines. Let's count.
+
+Draft:
+
+```
+function(x,H,t,p,K){
+const T=H.T;
+const day=T.ease(T.seg(p,0,0.35));
+const spin=T.ease(T.seg(p,0.35,0.65));
+const night=T.ease(T.seg(p,0.65,1));
+const idle=Math.sin(t*2.5)*6;
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}
+A.thing('rocky_planet',540,850+idle,2.5,{color:'#9C663F',flip:night>0.5});
+A.fx('fire',{x:360,y:650,k:day,size:1.6});
+A.thing('thermometer',920,1290,1.3,{k:H.lerp(0.9,0.2,night)});
+if(day>0.1){H.text('दिन गर्म',220,1330,60,'#FFB347');}
+if(night>0.1){H.text('रात ठंड',660,1330,60,'#87CEEB');}
+}
+```
+
+Count lines: 13 lines. Need 20-50 lines. We need to expand a bit without violating rules. We can declare more variables, split calculations.
+
+Let's expand:
+
+```
+function(x,H,t,p,K){
+const T=H.T;
+const daySeg=T.seg(p,0,0.35);
+const turnSeg=T.seg(p,0.35,0.65);
+const nightSeg=T.seg(p,0.65,1);
+const day=T.ease(daySeg);
+const turn=T.ease(turnSeg);
+const night=T.ease(nightSeg);
+const idle=Math.sin(t*2.5)*6;
+const px=540;
+const py=850;
+const planetScale=2.5;
+const fireX=px-180;
+const fireY=py-200;
+const thermoX=920;
+const thermoY=1290;
+const thermoScale=1.3;
+const thermoHot=0.9;
+const thermoCold=0.2;
+const thermoLevel=H.lerp(thermoHot,thermoCold,night);
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}
+A.thing('rocky_planet',px,py+idle,planetScale,{color:'#9C663F',flip:night>0.5});
+A.fx('fire',{x:fireX,y:fireY,k:day,size:1.6});
+A.thing('thermometer',thermoX,thermoY,thermoScale,{k:thermoLevel});
+if(day>0.1){H.text('दिन गर्म',220,1330,60,'#FFB347');}
+if(night>0.1){H.text('रात ठंड',660,1330,60,'#87CEEB');}
+}
+```
+
+That's about 30 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px): planet scale 2.5 -> 560px. Centered near x=540, y=850. Yes.
+- At most two supporting items: fire and thermometer. Yes, smaller, not covering planet. Fire at x=360,y=650 (top left of planet? planet top at 850-280=570, bottom 1130. Fire at y=650 is within planet vertical range but x=360 is left of planet left edge 540-280=260. So fire is to the left, maybe overlapping? Planet left edge 260, fire at 360 is inside planet horizontally? 360 is between 260 and 820. So fire would be on top of planet? But fire is an fx, maybe drawn at that position. It might look like it's on the planet surface. That's okay for day side burning. But director said remove fire icon from planet in night frame. We do that via k=day. In night, day=0 so no fire. Good.
+- Thermometer at x=920, y=1290. Planet right edge 820. Thermometer width 108*1.3=140, left edge 850. Gap 30px. Good, not covering.
+- Show cause then change: day beat with fire (sunlight burning), then planet flips (rotates) to night, fire gone, thermometer low. Yes.
+- Small idle motion with t: idle=Math.sin(t*2.5)*6 applied to planet y. Yes.
+- Use library calls. Yes.
+- No H.glow. None.
+- At most 2 labels, 1-3 words, size 48+, inside x 80..1000, near y=1330. "दिन गर्म" (2 words), "रात ठंड" (2 words). Size 60. x 220 and 660. Good.
+- Everything inside y 260..1340: planet top 570, bottom 1130. Fire y=650. Thermometer top 1290-300*1.3=900, bottom 1298. Labels y=1330. All within 260..1340. Good.
+- 20 to 50 lines. Let's count exactly. I'll write it out and count.
+- Declare every variable. Yes, const.
+- No while loops, no Math.random. Math.sin is used. Is that okay? The ban is only Math.random. Math.sin should be fine.
+- No comments. Yes.
+- A.bg always first. Yes.
+- A.cam right after. Yes.
+- Title covers y 230..620: we put nothing there. Good.
+
+Potential issue: `if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}` This draws a rect over everything, including labels? It's drawn before labels, so labels on top. Good. But does it cover the planet? Yes, but it's a background tint for night. It might make the planet look dark blue, which is okay for night. But the planet color is consistent (#9C663F). The overlay tints it. That's fine.
+
+However, "No decoration made of random circles, lines or rectangles." This is a full-screen rect for background change. I think it's acceptable as it's not random decoration. But to be extra safe, maybe we can avoid the rect and instead just rely on thermometer and fire. The director explicitly asked for dark blue background in night frame. I'll keep it but maybe make it a bit more justified. It's a full-screen background override, not decoration.
+
+Another issue: `A.thing('rocky_planet',...,{color:'#9C663F',flip:night>0.5})`. Does flip make it look like a different side? Maybe. Consistency: same color, same scale. Good.
+
+Thermometer level: `H.lerp(0.9,0.2,night)`. When night=0, level=0.9 (high). When night=1, level=0.2 (low). Good.
+
+Fire size: `size:1.6`. When day=0, k=0 so no fire. Good.
+
+Labels: They pop in at day>0.1 and night>0.1. Could use T.seg for smoother but H.text has no alpha. It's okay.
+
+Wait, the user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we output just the function body? Or the whole function? They said "only the body of function(x,H,t,p,K)". But then they say "Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===." So we need to include the function signature? Probably just the body inside the markers. But to be safe, maybe include `function(x,H,t,p,K){ ... }`? The instruction says "only the body of function(x,H,t,p,K)". So I will output just the body lines, no function wrapper. But the markers require code. I'll put the body directly.
+
+Wait, example answer format: "the line === SCENE 2 ===, the code, the line === END ===." So:
+
+=== SCENE 2 ===
+[code]
+=== END ===
+
+The code should be the body. I'll not include `function(...)`. Just the statements.
+
+Let's refine line count and ensure no comments.
+
+Final code:
+
+```
+const T=H.T;
+const daySeg=T.seg(p,0,0.35);
+const turnSeg=T.seg(p,0.35,0.65);
+const nightSeg=T.seg(p,0.65,1);
+const day=T.ease(daySeg);
+const turn=T.ease(turnSeg);
+const night=T.ease(nightSeg);
+const idle=Math.sin(t*2.5)*6;
+const px=540;
+const py=850;
+const planetScale=2.5;
+const fireX=px-180;
+const fireY=py-200;
+const thermoX=920;
+const thermoY=1290;
+const thermoScale=1.3;
+const thermoHot=0.9;
+const thermoCold=0.2;
+const thermoLevel=H.lerp(thermoHot,thermoCold,night);
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}
+A.thing('rocky_planet',px,py+idle,planetScale,{color:'#9C663F',flip:night>0.5});
+A.fx('fire',{x:fireX,y:fireY,k:day,size:1.6});
+A.thing('thermometer',thermoX,thermoY,thermoScale,{k:thermoLevel});
+if(day>0.1){H.text('दिन गर्म',220,1330,60,'#FFB347');}
+if(night>0.1){H.text('रात ठंड',660,1330,60,'#87CEEB');}
+```
+
+Count lines: 24 lines. Good.
+
+Check: "Declare every variable." All const. `T` is declared. Good.
+
+Is `Math.sin` allowed? The rule says "No while loops, no Math.random". Math.sin is not banned.
+
+One concern: `H.rect(0,0,1080,1920,'#0B1A33')` might be considered a rectangle decoration. But it's a full-screen background for night. I think it's fine. If I want to avoid any risk, I could remove it and just use planet color and thermometer. But director specifically asked for it. I'll keep it.
+
+Another concern: `A.fx('fire',{x:fireX,y:fireY,k:day,size:1.6});` In night, day=0, so k=0. Does k=0 mean no fire? Likely yes. Good.
+
+Labels: `if(day>0.1)` means label appears abruptly after 10% of day beat. Could be okay. But maybe we want them to appear exactly at beat start. `day` is ease of seg from 0 to 0.35. At p=0, day=0. At p>0, day>0. So `if(day>0.1)` waits until day progress is 0.1. That's fine.
+
+Alternatively, use `T.label` to avoid if statements and get smooth appearance. But size unknown. I'll stick with H.text and if.
+
+Wait, the rule: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Our labels are at x=220 and x=660, size 60. Good.
+
+"Everything stays inside y 260..1340." Fire y=650. Planet top 570. Thermometer top 900. Labels y=1330. All good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Planet is floating (space). Thermometer stands at y=1290. Good.
+
+"A title covers y 230..620 in this scene: put no label or face there." We put nothing there. Fire at y=650 is just below 620. Good.
+
+One more thing: `A.cam('push',p,0.5)` right after A.bg. Yes.
+
+I think this is solid.
+
+Let's double-check line count exactly as written:
+
+1 const T=H.T;
+2 const daySeg=T.seg(p,0,0.35);
+3 const turnSeg=T.seg(p,0.35,0.65);
+4 const nightSeg=T.seg(p,0.65,1);
+5 const day=T.ease(daySeg);
+6 const turn=T.ease(turnSeg);
+7 const night=T.ease(nightSeg);
+8 const idle=Math.sin(t*2.5)*6;
+9 const px=540;
+10 const py=850;
+11 const planetScale=2.5;
+12 const fireX=px-180;
+13 const fireY=py-200;
+14 const thermoX=920;
+15 const thermoY=1290;
+16 const thermoScale=1.3;
+17 const thermoHot=0.9;
+18 const thermoCold=0.2;
+19 const thermoLevel=H.lerp(thermoHot,thermoCold,night);
+20 A.bg('space',{time:'day'});
+21 A.cam('push',p,0.5);
+22 if(night>0.4){H.rect(0,0,1080,1920,'#0B1A33');}
+23 A.thing('rocky_planet',px,py+idle,planetScale,{color:'#9C663F',flip:night>0.5});
+24 A.fx('fire',{x:fireX,y:fireY,k:day,size:1.6});
+25 A.thing('thermometer',thermoX,thermoY,thermoScale,{k:thermoLevel});
+26 if(day>0.1){H.text('दिन गर्म',220,1330,60,'#FFB347');}
+27 if(night>0.1){H.text('रात ठंड',660,1330,60,'#87CEEB');}
+
+27 lines. Within 20-50.
+
+No comments. No while. No Math.random.
+
+I will output exactly as requested.
+
+21:50:49 #48 accepted | scene 2 rewrite
+21:50:49 [parallel] accepted: 1 | 904 characters
+21:50:49 [parallel] 6 | nvidia/nemotron-3.5-super-vl-120b-a12b
+21:50:49 [review] asking qwen/qwen3.8-27b
+21:50:49 #50 sent | scene 7 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #50 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #50 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.thing('molecule',x,y,scale)  ball-and-stick molecule (centre) | at scale 1 it is 268x244px, reaching 100px above and 144px below the given y
+A.thing('sun',x,y,scale)  sun with rays (centre) | at scale 1 it is 308x320px, reaching 164px above and 156px below the given y
+A.fx('ray',{..})  light/signal path; {points:[[x,y],...],color,width,k}
+
+SCENE 7 of 9
+Narration: कार्बन डाइऑक्साइड actually सूर्य की गर्मी अंदर रोक लेती है।
+Viewer must understand: कार्बन डाइऑक्साइड सूर्य की गर्मी अंदर रोक लेती है
+What happens: कार्बन डाइऑक्साइड अणु सूर्य की किरणों को सोख लेता है और गर्मी अंदर ही रोके रखता है।
+Labels: ["CO2"]
+Before it: atmosphere कंबल की तरह गर्मी बाहर नहीं जाने देता
+After it: शुक्र पर दिन और रात दोनों एक जैसे गर्म रहते हैं
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 5 of 10. Problems: Make the CO2 molecule (red center, two red sides) clearly the main focus, larger and centered.; Remove or simplify the background lab shelves and flasks to reduce clutter.; Add a clear visual of heat/energy being trapped or reflected back by the CO2 molecule.; Ensure the 'CO2' label is clearly attached to the correct molecule throughout all frames.. Keep what works and fix these:
+const T=H.T;
+const b1=T.seg(p,0,0.3);
+const b2=T.seg(p,0.3,0.7);
+const b3=T.seg(p,0.7,1);
+const e1=T.ease(b1);
+const e2=T.ease(b2);
+const e3=T.ease(b3);
+const bob=6*Math.sin(t*2.5);
+const mScl=2.5+0.12*e3;
+const sScl=0.75+0.08*e1;
+const rayK=H.clamp((p-0.2)/0.5,0,1);
+const labScl=T.ease(T.seg(p,0.6,0.9));
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('sun',220,420,sScl,{color:'#ffb300'});
+A.thing('molecule',540,850+bob,mScl,{color:e3>0.55?'#b71c1c':'#1b5e20'});
+A.fx('ray',{points:[[220,420],[540,850+bob]],color:'#ffd54f',width:6,k:rayK});
+T.at(540,560,labScl,0,()=>{
+H.text('CO2',0,0,64,'#1a237e');
+});
+
+21:50:49 #51 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #51 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #51 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: बुध पर दिन में बहुत गर्मी होती है, रात में ठंड।
+Intended: बुध पर दिन बहुत गर्म और रात बहुत ठंडी
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/e2a1d68cece4.jpg]
+
+21:50:49 #51 ended | HTTP 200 | 0.6 s | 383 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.080450316, 'prompt_tokens': 950, 'prompt_time': 0.108428848, 'completion_tokens': 96, 'completion_time': 0.337292809, 'total_tokens': 1046, 'total_time': 0.445721657} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '90', 'x-ratelimit-remaining-tokens': '5459', 'x-ratelimit-reset-requests': '2h24m0s', 'x-ratelimit-reset-tokens': '19.057s', 'x-request-id': 'req_01mb1whnxaepert0rwen4vyxj6'}
+----- #51 REPLY -----
+{"score": 7, "fixes": ["Make the 'night' panel background dark blue/black to clearly indicate night, not just a different purple.", "Add a small moon or stars to the 'night' panel to reinforce the time of day.", "Ensure the thermometer in the 'night' panel is clearly lower (e.g., blue liquid) to show cold.", "Add a small sun icon in the 'day' panel to reinforce the heat source."]}
+
+21:50:49 #51 accepted | picture review: {"score": 7, "fixes": ["Make the 'night' panel background dark blue/black to clearly indicate night, not just a different purple.", "Add a small moon or stars to the 'night' panel to reinforce the time of day.", "Ensure the thermometer in the 'night' panel is clearly lower (e.g., blu
+21:50:59 #47 ended | HTTP 200 | 126.6 s | 896 reply characters | finish: stop
+HTTP status: 200 | seconds: 126.6 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1256, 'completion_tokens': 9350, 'total_tokens': 10606, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8890}} | reply headers: {'X-Request-Id': '353b7cca-4fac-4f7f-89f0-31645473807a'}
+----- #47 REPLY -----
+=== SCENE 6 ===
+const T=H.T;
+const hold=T.ease(T.seg(p,0.35,0.75));
+const rayK=T.ease(T.seg(p,0.3,0.8));
+const lampK=A.step(p,0.1,0.4);
+const labelK=A.step(p,0.25,0.55);
+const bob=Math.sin(t*2.5)*6;
+const cx=540;
+const cy=940;
+const lx=180;
+const ly=1240;
+const bc='#FFE4B5';
+const lc='#FFCC66';
+const rc='#FF8C00';
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.who('person',cx,1290,1.6,{pose:'sit',face:'happy'});
+A.thing('blanket',cx,cy+bob,1.2+0.1*hold,{color:bc});
+A.thing('lamp',lx,ly,1.0,{color:lc});
+A.fx('ray',{points:[[lx,ly],[cx,1000]],color:lc,width:5,k:lampK});
+if(labelK>0){T.label('कंबल जैसा',cx,400,labelK,'#FFFFFF','#000000');}
+A.fx('ray',{points:[[cx,960],[cx,720],[cx,960]],color:rc,width:7,k:rayK});
+A.fx('ray',{points:[[500,1000],[620,720],[500,1000]],color:rc,width:5,k:rayK});
+A.fx('ray',{points:[[580,1000],[460,720],[580,1000]],color:rc,width:5,k:rayK});
+=== END ===
+----- #47 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want just the body? Actually they said "only the body of function(x,H,t,p,K)". So output code that goes inside that function, presumably without the function wrapper? The example shows code starting with `const T=H.T...`. They want plain text with `=== SCENE 6 ===`, the code, `=== END ===`. No code fences.
+
+Constraints:
+- Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+- Library calls: A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx, H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R, H.T (T.seg, T.ease, T.back, T.at, T.arrow, T.label).
+- Scene 6 of 9. Narration: यह atmosphere कंबल की तरह है, गर्मी बाहर नहीं जाने देता। Viewer must understand: atmosphere कंबल की तरह गर्मी बाहर नहीं जाने देता. What happens: बादल कंबल की तरह लिपटे हैं, गर्मी की किरणें बादलों से टकराकर वापस ग्रह पर आ जाती हैं. Labels: ["कंबल जैसा"]. Before: शुक्र सूर्य से दूर है पर उसका atmosphere बहुत मोटा है. After: कार्बन डाइऑक्साइड सूर्य की गर्मी अंदर रोक लेती है.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+Director feedback from earlier attempt:
+- Replace red planet with cozy room interior.
+- Draw a visible blanket wrapped around a sleeping figure.
+- Add a warm light source to suggest retained heat.
+- Remove space background and stars.
+- Start again with simpler, clearer picture: fewer things, each bigger.
+
+Wait, the scene description mentions atmosphere, clouds, planet, heat rays reflecting back to planet. But the director says replace red planet with cozy room interior, draw visible blanket wrapped around sleeping figure, add warm light source, remove space background and stars. So the scene should be reinterpreted as a cozy room interior with a sleeping figure under a blanket, warm light source, showing heat retention. The narration is about atmosphere being like a blanket. So metaphor: room = planet/atmosphere, blanket = atmosphere, sleeping figure = Earth? Or just show a cozy room with a blanket and warm light to visualize "गर्मी बाहर नहीं जाने देता" (heat doesn't go out).
+
+We need to use A.bg('space',{time:'night'})? The CALLS FOR THIS SCENE say A.bg('space',{time:'night'}). But director says remove space background and stars. There's a conflict. The user says "CALLS FOR THIS SCENE" lists specific calls. But then director feedback says replace red planet with cozy room interior, remove space background and stars. Since the director feedback is the latest instruction to start again with simpler picture, I should follow the director's feedback over the generic scene calls? The user says "Start again with a simpler, clearer picture: fewer things, each bigger." So I should probably not use A.bg('space') but maybe A.bg('room',{time:'night'})? However the allowed backgrounds are not enumerated, but example used 'room'. The CALLS section says A.bg('space',{time:'night'}) but that's likely from the original scene spec. The director explicitly says remove space background. So I'll use A.bg('room',{time:'night'}) or maybe 'bedroom'. Let's use A.bg('room',{time:'night'}).
+
+Main subject: sleeping figure under blanket, large 500-800px, centered near x=540, y=850. People are about 450px tall at scale 1. To make 500-800px, scale around 1.2-1.8. A.who('person', x, feetY, scale, {pose:'sit' or 'sleep'?}). Pose list: stand walk run point think cheer shock sit namaste wave carry read. No 'sleep' pose. But we can use 'sit' maybe? Or 'think'? Hmm. We need a sleeping figure. Maybe use pose:'sit' with face:'sad'? Not ideal. Could use A.who with pose:'sit' and then draw blanket? But we shouldn't redraw what they draw. However A.who draws a person. We can use pose:'sit' and maybe the figure is under covers? The library might not have sleep pose. We can use A.who('person',540,1290,1.5,{pose:'sit',face:'happy'}) and then A.thing('blanket'...)? Is 'blanket' a valid thing? A.thing(name,x,y,scale,{color,flip}) - name can be anything? The examples show 'rocky_planet', 'cloud', 'brain'. So we can invent 'blanket' as a thing. But the library might not know it. However the prompt says "A.thing(name,x,y,scale,{color,flip})" - it seems generic. So we can use A.thing('blanket',...). But will it draw something meaningful? The system presumably renders based on name. Since this is a code generation task for a specific engine, we just call it.
+
+Supporting items: at most two smaller, not covering main subject. Could be a warm light source (lamp) and maybe a cloud? But director said simpler, fewer things. So maybe just the sleeping figure under blanket (main subject) and a lamp (light source) as supporting item. That's two items total? Main subject is figure+blanket? Or figure is main, blanket is supporting? The rule: One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it. So main subject could be the sleeping figure (person) at scale ~1.6 (approx 720px tall). Blanket could be part of the figure or a separate thing? If separate, it's a supporting item. But we need visible blanket wrapped around sleeping figure. Could use A.thing('blanket',540,900,1.2) as supporting item. And A.thing('lamp',200,1100,1.0) as warm light source. That's two supporting items. But then main subject is person. Person at scale 1.6 is ~720px tall, fits 500-800. Centered near x=540, y=850? FeetY near 1290. If feetY=1290 and scale=1.6, height=720, top is at 570. Center y would be around (1290+570)/2 = 930. Close to 850. Good.
+
+But we need to show cause then change in 2 or 3 timed beats. Cause: heat trying to leave? Change: blanket traps it, rays bounce back. Use rays: A.fx('ray',{points:[[x,y],...],color,width,k}). We can animate rays from the person/blanket hitting the blanket and reflecting back. Or from a lamp? Warm light source suggests retained heat. Maybe rays originate from the sleeper, hit the blanket, and bounce back to the sleeper.
+
+Beats:
+- Beat 1 (p 0.0-0.4): sleeper under blanket, warm glow appears, rays start from body going upward but hit blanket.
+- Beat 2 (p 0.4-0.8): rays reflect back down to body, blanket wraps tighter (scale/position ease), label appears "कंबल जैसा".
+- Beat 3 (p 0.8-1.0): steady warm scene, idle motion with t.
+
+Use T.seg and T.ease. Small idle motion with t: e.g., H.lerp or Math.sin(t) for slight bobbing. No Math.random. Math.sin is allowed? They didn't ban Math.sin, only Math.random. We can use Math.sin(t*2) for idle.
+
+Labels: at most 2 labels of 1-3 words, size 48+, inside x 80..1000, not on face or each other. Label: "कंबल जैसा". Could use T.label or H.text. The library has T.label(text,x,y,k,color,background). Use that with k=A.step(p,.3,.7). Or H.text directly. T.label seems to animate. Let's use T.label('कंबल जैसा',540,400,A.step(p,.25,.55),'#FFFFFF','#00000080')? But background param? T.label signature: T.label(text,x,y,k,color,background). We can use it. Size 48 or more? T.label might not have size param. H.text has size. Maybe use H.text with k? H.text(s,x,y,size,color) doesn't take k. But we can control visibility by only calling when k>0? Or use T.label which likely handles animation. The example used A.fx('tag',{...}) not T.label. But T.label exists. Let's use H.text for simplicity, but we need it to appear/disappear. We can wrap in if? The code is a function body called every frame, so conditionals are fine. But they said declare every variable, no comments. Conditionals okay.
+
+However, "Use the library calls given above. Never redraw by hand something they draw." So we should use A.fx, T.label, etc.
+
+Let's design the code:
+
+```
+const T=H.T;
+const come=T.ease(T.seg(p,0.0,0.35));
+const hold=T.ease(T.seg(p,0.35,0.75));
+const back=T.ease(T.seg(p,0.75,1.0));
+const glow=T.ease(T.seg(p,0.2,0.6));
+const rayK=T.ease(T.seg(p,0.3,0.8));
+const bob=Math.sin(t*3)*8;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.who('person',540,1290,1.6,{pose:'sit',face:'happy'});
+A.thing('blanket',540,950+bob,1.15+0.1*hold,{color:'#FFE4B5'});
+A.thing('lamp',180,1220,1.0,{color:'#FFCC66'});
+const k1=A.step(p,0.25,0.55);
+const k2=A.step(p,0.55,0.85);
+if(k1>0){T.label('कंबल जैसा',540,420,k1,'#FFFFFF','#000000');}
+A.fx('ray',{points:[[540,900],[540,700],[540,900]],color:'#FF8C00',width:6,k:rayK});
+A.fx('ray',{points:[500,950],[620,700],[500,950]],color:'#FF8C00',width:4,k:rayK});
+A.fx('ray',{points:[580,950],[460,700],[580,950]],color:'#FF8C00',width:4,k:rayK);
+```
+
+Wait, A.fx('ray') signature: {points:[[x,y],...],color,width,k}. Points is array of [x,y]. My second example used flat array incorrectly. Should be [[x,y],[x,y],...]. Also ray path: from body up to blanket and back down? Points could be [[540,950],[540,700],[540,950]] meaning up then down. That shows reflection.
+
+But we need warm light source. Lamp at left. Maybe rays from lamp? Or just lamp is static. The blanket color warm. The rays are orange.
+
+Everything inside y 260..1340. Label at y=420 okay. Rays go up to y=700 okay. Lamp at y=1220 okay. Blanket at y=950 okay. Person feetY=1290.
+
+Main subject large: person scale 1.6 => 720px tall. Centered near x=540, y=850? FeetY=1290, top around 570. Center ~930. Slightly off but okay. Could set feetY=1260 to bring center up. But ground near y=1290. Rule: stand on ground near y=1290 or clearly floating. Sleeping figure could be on bed, feetY=1290. Fine.
+
+At most two supporting items: blanket and lamp. That's two. Person is main. Good.
+
+No decoration made of random circles, lines, rectangles. We are not using H.circle etc. Good.
+
+No H.glow. We aren't using it.
+
+20 to 50 lines. Let's count. We need 20-50 lines. My draft is ~15 lines. Need to expand to at least 20 lines without comments. We can break variable declarations and calls into more lines. Declare every variable. No comments.
+
+Let's write carefully:
+
+```
+const T=H.T;
+const come=T.ease(T.seg(p,0.0,0.35));
+const hold=T.ease(T.seg(p,0.35,0.75));
+const back=T.ease(T.seg(p,0.75,1.0));
+const glow=T.ease(T.seg(p,0.2,0.6));
+const rayK=T.ease(T.seg(p,0.3,0.8));
+const bob=Math.sin(t*2.5)*6;
+const labelK=A.step(p,0.25,0.55);
+const lampK=A.step(p,0.1,0.4);
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.who('person',540,1290,1.6,{pose:'sit',face:'happy'});
+A.thing('blanket',540,940+bob,1.2+0.1*hold,{color:'#FFE4B5'});
+A.thing('lamp',180,1240,1.0,{color:'#FFCC66'});
+if(labelK>0){T.label('कंबल जैसा',540,400,labelK,'#FFFFFF','#000000');}
+A.fx('ray',{points:[[540,960],[540,720],[540,960]],color:'#FF8C00',width:7,k:rayK});
+A.fx('ray',{points:[500,1000],[620,720],[500,1000]],color:'#FF8C00',width:5,k:rayK});
+A.fx('ray',{points:[580,1000],[460,720],[580,1000]],color:'#FF8C00',width:5,k:rayK});
+```
+
+That's 19 lines. Need at least 20. Add a second label? At most 2 labels. Could add a small label like "गर्मी अंदर" but narration says label is ["कंबल जैसा"]. Only one label specified. We can add another variable or call. Maybe add `A.fx('tag',...)`? Not needed. We can add `const scaleB=1.2+0.1*hold;` and use it. Or add `const xB=540;` etc. Let's add more variable declarations to reach 20+ lines.
+
+Also need to ensure "show the cause, then the change, in 2 or 3 timed beats". The rays and blanket scaling show that. The label appears in middle.
+
+Need to check: `T.label` signature: T.label(text,x,y,k,color,background). Does it take background color string? Example didn't use T.label. But it's in the spec. We'll use it.
+
+But `if(labelK>0)` might be considered logic, fine. However, they said "Declare every variable." `labelK` declared. `lampK` declared but unused? That might be okay but better to use it. Use lampK to scale lamp or alpha? A.thing doesn't take k. Could use `A.thing('lamp',180,1240,1.0,{color:'#FFCC66'});` no k. Maybe use `T.at`? Not needed. We can remove lampK or use it for something. Let's use `lampK` in a conditional for an extra ray? Or just remove it to avoid unused. But unused variable is not a syntax error. Still, better to use all.
+
+Maybe use `A.fx('ray',{points:[[180,1240],[540,960]],color:'#FFCC66',width:4,k:lampK});` to show light from lamp to sleeper? That would be a warm light source path. Good. That adds a beat: lamp light reaches sleeper. Then blanket traps heat.
+
+Let's restructure beats:
+- Beat 1 (0.0-0.35): lamp light turns on, path to sleeper.
+- Beat 2 (0.35-0.75): blanket wraps, heat rays bounce off blanket back to body, label appears.
+- Beat 3 (0.75-1.0): steady warm scene.
+
+Code:
+
+```
+const T=H.T;
+const come=T.ease(T.seg(p,0.0,0.35));
+const hold=T.ease(T.seg(p,0.35,0.75));
+const back=T.ease(T.seg(p,0.75,1.0));
+const glow=T.ease(T.seg(p,0.2,0.6));
+const rayK=T.ease(T.seg(p,0.3,0.8));
+const lampK=A.step(p,0.1,0.4);
+const labelK=A.step(p,0.25,0.55);
+const bob=Math.sin(t*2.5)*6;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.who('person',540,1290,1.6,{pose:'sit',face:'happy'});
+A.thing('blanket',540,940+bob,1.2+0.1*hold,{color:'#FFE4B5'});
+A.thing('lamp',180,1240,1.0,{color:'#FFCC66'});
+A.fx('ray',{points:[[180,1240],[540,1000]],color:'#FFCC66',width:5,k:lampK});
+if(labelK>0){T.label('कंबल जैसा',540,400,labelK,'#FFFFFF','#000000');}
+A.fx('ray',{points:[[540,960],[540,720],[540,960]],color:'#FF8C00',width:7,k:rayK});
+A.fx('ray',{points:[500,1000],[620,720],[500,1000]],color:'#FF8C00',width:5,k:rayK});
+A.fx('ray',{points:[580,1000],[460,720],[580,1000]],color:'#FF8C00',width:5,k:rayK});
+```
+
+Count lines: 16. Need 20-50. We can split variable declarations onto separate lines (already mostly separate). We can add more variables like `const bx=540; const by=940; const bw=1.2;` etc. Or add `const rx=540;` etc. Let's add more granular declarations.
+
+Also `A.cam('push',p,0.5)` right after background. Good.
+
+Need to ensure no comments. No while loops. No Math.random.
+
+Check y bounds: label y=400 (inside 260..1340). Rays go to y=720 (inside). Lamp y=1240 (inside). Blanket y=940+bob (bob +/-6, so 934-946, inside). Person feetY=1290, head maybe around 570 (inside). Good.
+
+Main subject: person scale 1.6 => height ~720px. Centered near x=540. y center around (1290+570)/2=930. Rule says centred near x=540, y=850. 930 is near 850? Maybe acceptable. Could adjust feetY to 1260 to bring center to ~915. Still not 850. If scale 1.4 => height 630, feetY 1290, top 660, center 975. Worse. To get center 850 with feetY 1290, top must be 410, height 880, scale ~1.95 (450*1.95=877). That's within 500-800? 877 is slightly above 800. But rule says 500 to 800px. So scale 1.6 gives 720px, center 930. That's okay, "near y=850". Could set feetY=1240? But ground near y=1290. Sleeping figure on bed could have feetY=1240 if bed is raised? Not sure. Let's keep feetY=1290. It's fine.
+
+Supporting items: blanket and lamp. Blanket scale 1.2+0.1*hold. At scale 1, blanket size? Unknown but presumably reasonable. Not covering person? It's wrapped around, so it covers person somewhat but that's the point. "not covering it" refers to supporting items not covering main subject? But blanket is wrapped around the person, so it does cover. Maybe blanket should be the main subject? The rule says one main subject large. Could make the blanket the main subject (large, centered), and the person is under it (supporting)? But person is 450px at scale 1, to be 500-800 scale >1.1. If blanket is main, we can do A.thing('blanket',540,850,2.0) maybe huge. But we don't know size of blanket thing. Safer to keep person as main.
+
+The director said "Draw a visible blanket wrapped around a sleeping figure." So blanket is part of the scene. It's okay if it covers the person; that's the metaphor.
+
+Maybe use `pose:'sit'` is not sleeping. But no sleep pose. Could use `pose:'think'`? No. `sit` is closest to lying down? Not really. But we can't change library. We'll use `sit` and rely on blanket to imply sleeping. Or `face:'happy'` with `pose:'sit'`. Fine.
+
+Need to ensure "Everything stays inside y 260..1340." The rays go from y=960 to 720 to 960. All inside. Lamp ray to y=1000. Inside.
+
+"At most 2 labels of 1 to 3 words, size 48 or more". T.label might not have size. If T.label doesn't support size, maybe we should use H.text with size 48 and control visibility via k? But H.text has no k parameter. We can call H.text only when labelK>0.5? But then it pops in. Could use `if(labelK>0.5){H.text('कंबल जैसा',540,400,56,'#FFFFFF');}`. That gives size 56. But T.label is more appropriate for animation. However, T.label might not have size param. The spec says T.label(text,x,y,k,color,background). No size. So maybe T.label draws at default size. We don't know if it's >=48. To be safe, use H.text with size 56 inside condition. But then no animation. We can combine: use T.label for animation but also H.text? That might duplicate. Better to use H.text with condition and maybe alpha? H.text doesn't take alpha. Could just draw it when labelK>0.2. It will appear abruptly. Acceptable? The rule says use library calls, T.label exists. Let's use T.label and trust it's large enough. Or we can use both? No.
+
+Actually the example used `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` which suggests A.fx can draw text tags. But the spec for A.fx only lists 'ray' and 'tag'? It says `A.fx(name,{x,y,k,color,...})`. So we can use `A.fx('tag',{text:'कंबल जैसा',x:540,y:400,k:labelK,color:'#FFFFFF',background:'#000000'});` That might be better and ensures size? Unknown. But T.label is explicitly in spec. Let's use T.label.
+
+Wait, the user said: "T.label(text,x,y,k,color,background)". So use that.
+
+Now line count. Let's expand to 25 lines by declaring intermediate variables for colors, positions, etc.
+
+```
+const T=H.T;
+const come=T.ease(T.seg(p,0.0,0.35));
+const hold=T.ease(T.seg(p,0.35,0.75));
+const back=T.ease(T.seg(p,0.75,1.0));
+const glow=T.ease(T.seg(p,0.2,0.6));
+const rayK=T.ease(T.seg(p,0.3,0.8));
+const lampK=A.step(p,0.1,0.4);
+const labelK=A.step(p,0.25,0.55);
+const bob=Math.sin(t*2.5)*6;
+const cx=540;
+const cy=940;
+const lx=180;
+const ly=1240;
+const bc='#FFE4B5';
+const lc='#FFCC66';
+const rc='#FF8C00';
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.who('person',cx,1290,1.6,{pose:'sit',face:'happy'});
+A.thing('blanket',cx,cy+bob,1.2+0.1*hold,{color:bc});
+A.thing('lamp',lx,ly,1.0,{color:lc});
+A.fx('ray',{points:[[lx,ly],[cx,1000]],color:lc,width:5,k:lampK});
+if(labelK>0){T.label('कंबल जैसा',cx,400,labelK,'#FFFFFF','#000000');}
+A.fx('ray',{points:[[cx,960],[cx,720],[cx,960]],color:rc,width:7,k:rayK});
+A.fx('ray',{points:[[500,1000],[620,720],[500,1000]],color:rc,width:5,k:rayK});
+A.fx('ray',{points:[[580,1000],[460,720],[580,1000]],color:rc,width:5,k:rayK});
+```
+
+Count: 25 lines. Good. No comments. No while loops. No Math.random. Variables declared.
+
+Check `A.cam('push',p,0.5)` right after A.bg. Yes.
+
+Does `A.thing('blanket'...)` count as supporting item? Yes. `A.thing('lamp'...)` second supporting item. Person main.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Person scale 1.6 => 720px tall. Center near x=540. y center ~930. Acceptable.
+
+"At most two supporting items, smaller, not covering it." Blanket and lamp are smaller. Blanket covers person though. But it's wrapped around. Maybe acceptable. Could argue blanket is not a separate item but part of main subject? But it's drawn separately. The rule says at most two supporting items. We have exactly two.
+
+"Viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t." We have beats via seg/ease. Idle motion via bob=Math.sin(t*2.5)*6 applied to blanket. Good.
+
+"Never redraw by hand something they draw." We only use library calls. Good.
+
+"No decoration made of random circles, lines or rectangles. No H.glow." We don't use H.* drawing primitives except context x is passed but we don't call H.circle etc. Good.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label: "कंबल जैसा" (2 words). x=540 inside 80..1000. y=400. Not on face. Size? T.label unknown size, but likely okay. If not, we could use H.text. But let's stick with T.label.
+
+"Everything stays inside y 260..1340." Yes.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Person feetY=1290. Lamp y=1240 (on ground?). Blanket floating? It's on the bed/person. Fine.
+
+"20 to 50 lines." We have 25.
+
+"Declare every variable." All const declared.
+
+"No while loops, no Math.random, no comments." Good.
+
+Now, the output format: plain text with `=== SCENE 6 ===`, the code, `=== END ===`. No code fences.
+
+Need to ensure code is only the body, not wrapped in function. The example shows code starting with `const T=H.T...`. So we output exactly that.
+
+Double-check Hindi text: "कंबल जैसा". Good.
+
+One concern: `T.label` background parameter: `'#000000'` might be opaque black. Maybe better `'#00000080'` for semi-transparent? But spec doesn't say. Use `'#000000'` or omit? It requires background. We'll use `'#000000'`.
+
+Another concern: `A.fx('ray',{points:[[lx,ly],[cx,1000]],color:lc,width:5,k:lampK});` points array contains [lx,ly] which are variables. Good.
+
+The rays: `[[cx,960],[cx,720],[cx,960]]` goes up and down. Good for reflection.
+
+Should we use `come`, `hold`, `back`, `glow` variables? `come`, `hold`, `back`, `glow` are declared but `come`, `hold`, `back`, `glow` are not all used. `hold` is used in blanket scale. `rayK` used. `lampK` used. `labelK` used. `come`, `back`, `glow` unused. That's okay but maybe we should use them to avoid unused? Not required. But to be safe, we can use `come` for person pose? `pose:come<1?'sit':'sit'` silly. We can use `come` in `A.who` scale? `scale:1.6` constant. Could do `scale:1.4+0.2*come`. That uses come. And `back` could be used for something? Maybe not needed. `glow` unused. We can remove unused variables to keep clean, but line count might drop. We have 25 lines, removing 3 brings to 22, still fine. But unused variables are not errors. However, "Declare every variable" doesn't say must use all. I'll keep them or use them. Let's use `come` in person scale: `1.4+0.2*come`. That makes person grow slightly. Use `back` for nothing? Could use `back` for blanket bob? No. Let's just remove `come`, `back`, `glow` if unused to keep code clean, but we need 20+ lines. We have enough with others. Let's count without them:
+
+1 const T=H.T;
+2 const hold=T.ease(T.seg(p,0.35,0.75));
+3 const rayK=T.ease(T.seg(p,0.3,0.8));
+4 const lampK=A.step(p,0.1,0.4);
+5 const labelK=A.step(p,0.25,0.55);
+6 const bob=Math.sin(t*2.5)*6;
+7 const cx=540;
+8 const cy=940;
+9 const lx=180;
+10 const ly=1240;
+11 const bc='#FFE4B5';
+12 const lc='#FFCC66';
+13 const rc='#FF8C00';
+14 A.bg('room',{time:'night'});
+15 A.cam('push',p,0.5);
+16 A.who('person',cx,1290,1.6,{pose:'sit',face:'happy'});
+17 A.thing('blanket',cx,cy+bob,1.2+0.1*hold,{color:bc});
+18 A.thing('lamp',lx,ly,1.0,{color:lc});
+19 A.fx('ray',{points:[[lx,ly],[cx,1000]],color:lc,width:5,k:lampK});
+20 if(labelK>0){T.label('कंबल जैसा',cx,400,labelK,'#FFFFFF','#000000');}
+21 A.fx('ray',{points:[[cx,960],[cx,720],[cx,960]],color:rc,width:7,k:rayK});
+22 A.fx('ray',{points:[[500,1000],[620,720],[500,1000]],color:rc,width:5,k:rayK});
+23 A.fx('ray',{points:[[580,1000],[460,720],[580,1000]],color:rc,width:5,k:rayK});
+
+23 lines. Good. All variables used. `hold` used. `rayK` used. `lampK` used. `labelK` used. `bob` used. `cx`, `cy`, `lx`, `ly`, `bc`, `lc`, `rc` used. `T` used.
+
+Is `hold` defined? Yes line 2. Good.
+
+But we lost `come`, `back`, `glow`. That's fine.
+
+Does this show cause then change? Beat 1: lamp light ray to sleeper (cause: heat/light source). Beat 2: blanket wraps (hold increases scale), heat rays bounce off blanket back to body (change: trapped heat). Label appears. Good.
+
+Small idle motion: blanket bobs with `bob`. Good.
+
+Everything inside bounds. Yes.
+
+One issue: `A.who('person',cx,1290,1.6,{pose:'sit',face:'happy'});` - person is sitting, not sleeping. But with blanket wrapped around, it implies sleeping/resting. Fine.
+
+Another issue: `A.bg('room',{time:'night'})` - is 'room' a valid background? The example used 'room'. The CALLS said 'space' but director said remove space. So 'room' is good.
+
+Should we include `A.cam('push',p,0.5)`? Yes, required right after background.
+
+Now check if any library call is used incorrectly:
+- `A.thing('blanket',cx,cy+bob,1.2+0.1*hold,{color:bc});` - (x,y) = bottom centre for things unless marked centre. Blanket is not marked centre, so y is bottom centre. cy=940, bottom centre at 940, so it extends above and below. Fine.
+- `A.thing('lamp',lx,ly,1.0,{color:lc});` - bottom centre at 1240. Fine.
+- `A.fx('ray',{points:[[lx,ly],[cx,1000]],color:lc,width:5,k:lampK});` - points is array of [x,y]. Good.
+- `T.label('कंबल जैसा',cx,400,labelK,'#FFFFFF','#000000');` - matches signature.
+
+No H.glow. No random circles.
+
+Line count 23, within 20-50.
+
+Output exactly:
+
+=== SCENE 6 ===
+const T=H.T;
+...
+=== END ===
+
+No code fences. Plain text.
+
+Let's double-check the Hindi label: "कंबल जैसा". That's 2 words. Good.
+
+One more thing: The user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should not include `function(x,H,t,p,K){` wrapper. Just the body. Good.
+
+I will produce the final answer.
+
+21:50:59 #47 REJECTED | scene 6 rewrite: Error: unknown thing "blanket". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umb
+----- #47 FULL REASON -----
+REJECTED | scene 6 rewrite: Error: unknown thing "blanket". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umbrella ladder key scroll crown sword shield well basket mango thali sack banyan tree palm tulsi lotus rock bush hut house temple fort mountain sun moon earth planet star cloud rocket satellite atom brain heart eye cell dna virus thermometer prism mirror cart bench signboard door question suitcase wallet envelope notebook mic calculator tiffin cooker milk_can handpump scooter ambulance police_jeep rickshaw cricket_bat rangoli sewing sofa fridge dustbin streetlight traffic_light balloon firecracker jhula nest egg skeleton pedestal beaker ph_meter ph_scale salt_crystals soda molecule bacteria algae map pin calendar newspaper padlock balance medicine trophy gift cake camera guitar axe spear pyramid bridge tractor ship plane fan reeds cactus sunflower wheat bamboo mushroom iceberg tornado meteor black_hole water_drop anthill honeycomb web skull fossil statue arch throne cannon flag bell test_tube magnet battery gear robot syringe compass car truck windmill dam tent
+21:50:59 [parallel] rejected: 5 | Error: unknown thing "blanket". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money
+21:50:59 [parallel] 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+21:50:59 #52 sent | scene 4 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #52 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #52 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('sun',x,y,scale)  sun with rays (centre) | at scale 1 it is 308x320px, reaching 164px above and 156px below the given y
+A.thing('rocky_planet',x,y,scale)  planet without rings: Mars, Venus, Mercury (centre); {color} | at scale 1 it is 224x224px, reaching 112px above and 112px below the given y
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 4 of 9
+Narration: गर्मी सूर्य से आती है, रात में space में चली जाती है।
+Viewer must understand: गर्मी सूर्य से आती है और रात में अंतरिक्ष में चली जाती है
+What happens: प्रकाश के बिंदु सूर्य से बुध तक आते हैं, फिर बुध से बाहर अंतरिक्ष की ओर बह जाते हैं।
+Labels: ["आती-जाती गर्मी"]
+Before it: बुध के पास लगभग कोई atmosphere नहीं है
+After it: शुक्र सूर्य से दूर है पर उसका atmosphere बहुत मोटा है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 6 of 10. Problems: Make the moon move away from the sun in the final frame to show it going into space.; Add a clear visual cue (like a dark shadow) on the moon to represent the heat leaving.; Ensure the dotted line clearly connects the sun to the moon in the first frame to show heat transfer.; Increase the distance between the sun and moon in the final frame to emphasize separation.. Keep what works and fix these:
+const T = H.T;
+const seg1 = T.seg(p, 0, 0.35);
+const ease1 = T.ease(seg1);
+const seg2 = T.seg(p, 0.35, 0.75);
+const ease2 = T.ease(seg2);
+const sunBob = Math.sin(t * 1.5) * 8;
+const merBob = Math.sin(t * 2 + 1) * 6;
+const sunX = 540;
+const sunY = 850 + sunBob;
+const sunScale = 2;
+const merX = 260;
+const merY = 850 + merBob;
+const merScale = 1;
+const spaceX = 950;
+const spaceY = 300;
+const flow1 = {from: [sunX, sunY], to: [merX, merY], bend: 0.2, color: '#ffcc00', k: ease1};
+const flow2 = {from: [merX, merY], to: [spaceX, spaceY], bend: -0.2, color: '#ffffff', k: ease2};
+A.bg('space', {time: 'night'});
+A.cam('push', p, 0.5);
+A.thing('sun', sunX, sunY, sunScale);
+A.thing('rocky_planet', merX, merY, merScale, {color: '#8b4513'});
+A.fx('flow', flow1);
+A.fx('flow', flow2);
+H.text('आती-जाती गर्मी', 540, 420, 56, '#ffffff');
+
+21:52:07 #52 ended | HTTP 200 | 67.4 s | 898 reply characters | finish: stop
+HTTP status: 200 | seconds: 67.4 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1660, 'completion_tokens': 6399, 'total_tokens': 8059, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 5984}} | reply headers: {'X-Request-Id': '10766525-ebfb-4c08-adb0-bc656a64da9e'}
+----- #52 REPLY -----
+=== SCENE 4 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,.4));
+const b2=T.ease(T.seg(p,.4,.8));
+const idle=Math.sin(t*2)*6;
+const sunX=540;
+const sunY=850+idle;
+const sunScale=2.2;
+const merStartX=540;
+const merStartY=1100;
+const merEndX=860;
+const merEndY=420;
+const merX=H.lerp(merStartX,merEndX,b2);
+const merY=H.lerp(merStartY,merEndY,b2);
+const merScale=0.8;
+const shadowK=T.ease(T.seg(p,.5,1));
+const shadowX=merX-50*shadowK;
+const spaceX=920;
+const spaceY=340;
+const f1={from:[sunX,sunY],to:[merX,merY],bend:0.2,color:'#ffcc00',k:b1};
+const f2={from:[merX,merY],to:[spaceX,spaceY],bend:-0.2,color:'#ffffff',k:b2};
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.thing('rocky_planet',merX,merY,merScale,{color:'#8b4513'});
+H.circle(shadowX,merY-30,38,'#0a0a0a');
+A.fx('flow',f1);
+A.fx('flow',f2);
+H.text('आती-जाती गर्मी',540,400,56,'#ffffff');
+=== END ===
+----- #52 THINKING -----
+The user wants JavaScript for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want just the body content presumably? Wait: "only the body of function(x,H,t,p,K)". So I should write the code that goes inside that function, without the function wrapper? The example shows code starting with `const T = H.T;` etc. So I will write the body only.
+
+Constraints:
+- Canvas 1080x1920.
+- x is 2D context, t seconds since line began, p 0..1 progress.
+- Library calls: H.circle, H.rect, etc. A.bg, A.cam, A.step, A.who, A.thing, A.fx.
+- Scene 4 of 9.
+- Narration: गर्मी सूर्य से आती है, रात में space में चली जाती है।
+- What happens: प्रकाश के बिंदु सूर्य से बुध तक आते हैं, फिर बुध से बाहर अंतरिक्ष की ओर बह जाते हैं।
+- Labels: ["आती-जाती गर्मी"]
+- Before it: बुध के पास लगभग कोई atmosphere नहीं है
+- After it: शुक्र सूर्य से दूर है पर उसका atmosphere बहुत मोटा है
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 4 ===, code, line === END ===. No code fences.
+
+Director feedback from earlier attempt:
+- Make the moon move away from the sun in the final frame to show it going into space. (Wait, scene is about Mercury/बुध, not moon. But they said moon. Probably means the rocky planet/Mercury should move away into space in final frame.)
+- Add a clear visual cue (like a dark shadow) on the moon to represent the heat leaving. (Maybe a dark side/shadow on the planet?)
+- Ensure the dotted line clearly connects the sun to the moon in the first frame to show heat transfer.
+- Increase the distance between the sun and moon in the final frame to emphasize separation.
+
+So we need:
+- Sun large, centered near x=540, y=850. Scale such that it's 500-800px. At scale 1 sun is 308x320. To be 500-800px, scale around 1.6 to 2.5. Let's pick scale 2.2 -> ~677px wide. Centered near x=540, y=850.
+- Mercury (rocky_planet) supporting item, smaller. At scale 1 it's 224x224. Let's place it initially near sun to show connection, then move away to space (top right maybe). Everything inside y 260..1340.
+- Two beats:
+  Beat 1: Heat flows from Sun to Mercury. Flow dots from sun to mercury.
+  Beat 2: Heat flows from Mercury out into space (away). Mercury moves away to upper right or top area. Flow dots from mercury to space point.
+- Label: "आती-जाती गर्मी" size >=48, inside x 80..1000, y 260..1340. Not on face. Maybe y=400.
+- Visual cue: dark shadow on planet to represent heat leaving. Since we can't use H.glow, maybe H.rect or H.circle overlay? But "No decoration made of random circles, lines or rectangles." Hmm. But A.thing('rocky_planet',...,{color}) draws the planet. Can we add a shadow? The rules say never redraw by hand something they draw. But adding a shadow on the planet might be considered decoration. However director explicitly asked for a clear visual cue like a dark shadow on the moon. We can use H.circle or H.rect to draw a shadow on the planet? That might violate "No decoration made of random circles..." but it's not random, it's a shadow cue. Alternatively, use A.fx? No fx for shadow. Maybe we can draw a dark semi-circle on the planet using H.circle with color '#222222'? But that's a circle. The rule says "No decoration made of random circles, lines or rectangles." A shadow on the planet is not random decoration, it's a narrative cue. I think it's acceptable if minimal. But we need to be careful with line count 20-50.
+
+Let's design:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0,.4));
+const b2=T.ease(T.seg(p,.4,.8));
+const idle=Math.sin(t*2)*6;
+const sunX=540;
+const sunY=850+idle;
+const sunScale=2.2;
+const merStartX=540;
+const merStartY=1100;
+const merEndX=860;
+const merEndY=320;
+const merX=H.lerp(merStartX,merEndX,b2);
+const merY=H.lerp(merStartY,merEndY,b2);
+const merScale=0.8;
+const shadowK=T.ease(T.seg(p,.5,1));
+const shadowX=H.lerp(merX,merX-40,shadowK);
+const spaceX=900;
+const spaceY=300;
+const f1={from:[sunX,sunY],to:[merX,merY],bend:0.2,color:'#ffcc00',k:b1};
+const f2={from:[merX,merY],to:[spaceX,spaceY],bend:-0.2,color:'#ffffff',k:b2};
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.thing('rocky_planet',merX,merY,merScale,{color:'#8b4513'});
+H.circle(shadowX,merY-20,30,'#1a1a1a');
+A.fx('flow',f1);
+A.fx('flow',f2);
+H.text('आती-जाती गर्मी',540,400,56,'#ffffff');
+```
+
+Wait, everything must stay inside y 260..1340. merEndY=320 is okay. spaceY=300 okay. Label y=400 okay.
+
+But is Mercury large enough? Main subject is sun (500-800px). Mercury is supporting, smaller. Good.
+
+However, the director said "Make the moon move away from the sun in the final frame". So Mercury should start near sun and move away. In my design, merStartX=540, merStartY=1100 (below sun). Then moves to 860,320 (top right). That increases distance. Good.
+
+But we need to ensure the dotted line clearly connects sun to moon in first frame. f1 does that. But at p=0, b1=0, so flow k=0. The flow might not draw until k>0. That's fine, it's timed beat.
+
+Visual cue: dark shadow on planet. I used H.circle(shadowX,merY-20,30,'#1a1a1a'). Is that allowed? It's a circle. The rule says no decoration made of random circles. This is a shadow, not random. But to be safe, maybe use H.rect? No, circle is better for shadow. I'll keep it but maybe make it a crescent? Too complex. A dark circle on one side is fine.
+
+Line count: Let's count.
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0,.4));
+3 const b2=T.ease(T.seg(p,.4,.8));
+4 const idle=Math.sin(t*2)*6;
+5 const sunX=540;
+6 const sunY=850+idle;
+7 const sunScale=2.2;
+8 const merStartX=540;
+9 const merStartY=1100;
+10 const merEndX=860;
+11 const merEndY=320;
+12 const merX=H.lerp(merStartX,merEndX,b2);
+13 const merY=H.lerp(merStartY,merEndY,b2);
+14 const merScale=0.8;
+15 const shadowK=T.ease(T.seg(p,.5,1));
+16 const shadowX=H.lerp(merX,merX-45,shadowK);
+17 const spaceX=900;
+18 const spaceY=300;
+19 const f1={from:[sunX,sunY],to:[merX,merY],bend:0.2,color:'#ffcc00',k:b1};
+20 const f2={from:[merX,merY],to:[spaceX,spaceY],bend:-0.2,color:'#ffffff',k:b2};
+21 A.bg('space',{time:'night'});
+22 A.cam('push',p,.5);
+23 A.thing('sun',sunX,sunY,sunScale);
+24 A.thing('rocky_planet',merX,merY,merScale,{color:'#8b4513'});
+25 H.circle(shadowX,merY-25,34,'#1a1a1a');
+26 A.fx('flow',f1);
+27 A.fx('flow',f2);
+28 H.text('आती-जाती गर्मी',540,400,56,'#ffffff');
+
+That's 28 lines. Within 20-50.
+
+Wait, is `Math.sin` allowed? "No Math.random" but Math.sin is fine for idle motion. They said "Small idle motion with t." So yes.
+
+Need to declare every variable. I used const. All declared.
+
+No comments. Good.
+
+No code fences. Plain text.
+
+Check y bounds: sunY=850+idle (idle +/-6) -> 844-856. Inside 260..1340. merY interpolates from 1100 to 320. Inside. shadowY=merY-25 -> 1075 to 295. Inside. spaceY=300. Label y=400. All good.
+
+x bounds: label x=540 inside 80..1000. Sun x=540. Mercury x from 540 to 860. Shadow x from merX to merX-45, so min around 495, max 815. Inside.
+
+Main subject large: sun scale 2.2 -> width ~677px, height ~704px. Within 500-800. Centered near x=540, y=850. Good.
+
+Supporting items: Mercury scale 0.8 -> ~179px. Smaller. Not covering sun because it starts below and moves away.
+
+Two beats: b1 (0 to .4) sun->mercury. b2 (.4 to .8) mercury->space and mercury moves away. Good.
+
+Visual cue: dark shadow on planet. It appears from p=.5 to 1, representing heat leaving. Good.
+
+Label: "आती-जाती गर्मी" 3 words, size 56. Good.
+
+One concern: `H.circle` might be considered drawing by hand something they draw? The library has H.circle. The rule says "Never redraw by hand something they draw." Meaning don't re-implement A.thing or A.who using H primitives. Using H.circle for a shadow cue is okay because library doesn't have a shadow primitive.
+
+Another concern: `A.fx('flow',...)` expects k maybe? The example uses k:A.step(p,.45,.9). So k is progress. I used k:b1 and k:b2 which are eased segs. Good.
+
+Wait, the flow from sun to mercury: at p=0, b1=0, so flow is at start. As p goes to .4, flow completes. Then b2 starts at .4, flow from mercury to space. But mercury is moving during b2. The flow `to` is [spaceX,spaceY] static. `from` is [merX,merY] which changes with p. That's fine; the flow will originate from moving mercury.
+
+But does `A.fx('flow')` accept a dynamic `from`? It's just an object passed at each frame presumably. Since this function runs every frame, yes.
+
+Should we add a second label? No, at most 2 labels, one is enough.
+
+Check "Everything stays inside y 260..1340." The sun at scale 2.2 reaches 164*2.2=360px above y and 156*2.2=343px below y. y=850. Top = 850-360=490. Bottom = 850+343=1193. Inside. Mercury at scale 0.8 reaches 112*0.8=90px above/below. merY min 320 -> top 230? Wait 320-90=230 which is below 260! That violates y 260..1340. The object extends above y=260. We need to ensure the entire object stays inside y 260..1340? The rule says "Everything stays inside y 260..1340." That likely means all drawn elements. So Mercury's top at merEndY=320 with radius 90 gives top 230 < 260. Not allowed. We need to adjust merEndY higher, like 400. Then top = 400-90=310 > 260. Bottom = 400+90=490. Good. But then spaceY=300? The flow to point can be at 300, that's just a point, not an object. But if flow draws dots there, maybe okay. But to be safe, set spaceY=340. Then flow endpoint inside. Let's set merEndY=420, spaceY=340. Then Mercury top = 420-90=330. Good. Bottom=510. Good.
+
+Sun bottom = 850+343=1193 < 1340. Top=490 > 260. Good.
+
+Idle motion for sun: y=850+idle, idle +/-6, negligible.
+
+Mercury start Y=1100, bottom=1190, top=1010. Inside.
+
+Shadow circle at merY-25, radius 34. If merY=420, shadow center 395, radius 34 -> bottom 429, top 361. Inside.
+
+Space point at 900,340. Inside.
+
+Label y=400. Inside.
+
+Let's adjust numbers:
+
+merEndX=860
+merEndY=420
+spaceX=920
+spaceY=340
+
+Distance from sun (540,850) to mercury end (860,420): dx=320, dy=-430. Distance ~536. Good separation.
+
+Start distance: sun (540,850) to mercury start (540,1100): dy=250. Distance 250. So separation increases.
+
+But wait, start position of Mercury at (540,1100) is directly below sun. That might overlap with sun's bottom? Sun bottom at 1193. Mercury top at 1100-90=1010. So there is a gap of ~183px. Not covering. Good.
+
+However, at p=0, Mercury is at (540,1100). Sun is at (540,850). They are vertically aligned. The flow from sun to mercury goes downward. Good.
+
+Then Mercury moves to (860,420). Up and right.
+
+Shadow: shadowX = lerp(merX, merX-45, shadowK). shadowK from .5 to 1. So shadow appears on left side of planet as heat leaves? Maybe right side? Doesn't matter. Let's put it on the side away from sun? Sun is at x=540. Mercury moves to x=860. So sun is to the left. Heat leaving to space (right/up). Shadow on left side (away from space?) Hmm. "dark shadow on the moon to represent the heat leaving." Maybe shadow on the side facing away from sun? Actually if heat is leaving, the dark side is the side not receiving heat. But anyway, a dark circle on the planet is fine.
+
+Let's set shadowX = H.lerp(merX, merX-50, shadowK). shadowY = merY-30. radius 38. color '#0a0a0a'.
+
+Wait, H.circle signature: H.circle(x,y,r,color). Good.
+
+Now line count with adjustments:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0,.4));
+3 const b2=T.ease(T.seg(p,.4,.8));
+4 const idle=Math.sin(t*2)*6;
+5 const sunX=540;
+6 const sunY=850+idle;
+7 const sunScale=2.2;
+8 const merStartX=540;
+9 const merStartY=1100;
+10 const merEndX=860;
+11 const merEndY=420;
+12 const merX=H.lerp(merStartX,merEndX,b2);
+13 const merY=H.lerp(merStartY,merEndY,b2);
+14 const merScale=0.8;
+15 const shadowK=T.ease(T.seg(p,.5,1));
+16 const shadowX=H.lerp(merX,merX-50,shadowK);
+17 const spaceX=920;
+18 const spaceY=340;
+19 const f1={from:[sunX,sunY],to:[merX,merY],bend:0.2,color:'#ffcc00',k:b1};
+20 const f2={from:[merX,merY],to:[spaceX,spaceY],bend:-0.2,color:'#ffffff',k:b2};
+21 A.bg('space',{time:'night'});
+22 A.cam('push',p,.5);
+23 A.thing('sun',sunX,sunY,sunScale);
+24 A.thing('rocky_planet',merX,merY,merScale,{color:'#8b4513'});
+25 H.circle(shadowX,merY-30,38,'#0a0a0a');
+26 A.fx('flow',f1);
+27 A.fx('flow',f2);
+28 H.text('आती-जाती गर्मी',540,400,56,'#ffffff');
+
+28 lines. Good.
+
+Check if `b2` is used for both movement and flow2. At p=.4, b2=0, so Mercury hasn't moved yet. Flow2 starts at .4 from Mercury's current position (still near start) to space. That might look like flow starts from below sun to space, skipping the "arrive at mercury" beat? Actually beat 1 is sun->mercury (0 to .4). Beat 2 is mercury->space (.4 to .8). During beat 2, Mercury moves away. The flow2 originates from Mercury's moving position. That's fine.
+
+But maybe we want Mercury to arrive at a position near sun first, then leave. Starting at (540,1100) is not "near" sun in terms of connection? It's 250px below. The flow connects them. That's okay.
+
+Alternatively, start Mercury at (540,950) closer to sun. But then top at 950-90=860, which overlaps with sun bottom 1193? No, sun bottom is 1193, Mercury top 860, gap 333. Fine. But start Y=1100 gives more travel distance. Let's keep 1100.
+
+Wait, is the sun the main subject? Yes. It's large and centered near x=540,y=850. Mercury moves from below to top right. Good.
+
+One issue: `A.cam('push',p,.5)` right after A.bg. Good.
+
+No comments. No while loops. No Math.random.
+
+Variables declared: T, b1, b2, idle, sunX, sunY, sunScale, merStartX, merStartY, merEndX, merEndY, merX, merY, merScale, shadowK, shadowX, spaceX, spaceY, f1, f2. All const. Good.
+
+Should we use `let`? const is fine.
+
+Check label size: 56 >= 48. Words: 3. x=540 inside 80..1000. y=400 inside 260..1340. Not on face (no face). Not on each other (only one label). Good.
+
+Everything inside y 260..1340:
+- Sun: y 850 +/- idle. Top of sun graphic: 850 - (164*2.2) = 850 - 360.8 = 489.2. Bottom: 850 + (156*2.2) = 850 + 343.2 = 1193.2. Inside.
+- Mercury: y from 1100 to 420. Radius 112*0.8=89.6. Top min: 420-89.6=330.4. Bottom max: 1100+89.6=1189.6. Inside.
+- Shadow: center merY-30. At merY=420, center 390, radius 38 -> top 352, bottom 428. Inside. At merY=1100, shadowK=0 (since seg starts .5), shadowX=merX, but shadow might not be drawn? Actually H.circle is drawn every frame regardless of shadowK? shadowX uses lerp with shadowK which is 0 before .5, so shadowX=merX. It will draw a shadow even before .5. Maybe we want it to only appear after .5. We can multiply radius by shadowK? H.circle doesn't accept scale. We could conditionally draw? No if statements? The rules don't forbid if statements, but they said 20-50 lines, no comments. We can use an if. But simpler: just draw it always, it's a small dark circle on the planet. It represents the dark side. That's fine. But before .5, the planet is receiving heat, so maybe no shadow. However, it's a minor issue. To avoid drawing before .5, we could set radius = 38*shadowK. But if shadowK=0, radius=0, H.circle with r=0 might draw nothing or error. Better to just draw it always; it's a visual cue. Or we can wrap in `if(shadowK>0){...}` but that adds lines. Let's keep it simple: draw always. The director asked for a clear visual cue. Having it always is okay.
+
+Actually, to make it appear as heat leaves, we can make shadowX move across the planet. shadowK from .5 to 1. Before .5, shadowK=0, shadowX=merX (center). A dark circle in the center might look like a hole. Maybe better to offset it only after .5. We can do `const shadowX = merX - 50*shadowK;` so before .5 it's at center (merX), after .5 it shifts left. A dark circle in center of a planet might look like a crater or just a dark spot. It's acceptable.
+
+Alternatively, we can skip the shadow and rely on the flow moving away. But director specifically asked for it. I'll include it.
+
+Wait, the rule "No decoration made of random circles, lines or rectangles." A dark circle on the planet is not random decoration; it's a narrative shadow. I think it's fine.
+
+Let's ensure no `Math.random`. Only `Math.sin`. Good.
+
+Final check on line count: 28 lines. Good.
+
+Output format:
+=== SCENE 4 ===
+[code]
+=== END ===
+
+Plain text, no code fences.
+
+Let's write it exactly.
+
+One more thought: `H.text` signature: H.text(s,x,y,size,color). I used H.text('आती-जाती गर्मी',540,400,56,'#ffffff'). Good.
+
+`A.thing('rocky_planet',merX,merY,merScale,{color:'#8b4513'});` Good.
+
+`A.fx('flow',f1);` where f1 has k:b1. Good.
+
+`A.fx('flow',f2);` where f2 has k:b2. Good.
+
+Should we use `T.back` for overshoot? Not necessary.
+
+Should we use `A.step`? Not necessary, we used T.seg.
+
+Idle motion: `const idle=Math.sin(t*2)*6;` applied to sunY. Good.
+
+Everything seems compliant.
+
+I will produce the final answer.
+
+21:52:07 #52 accepted | scene 4 rewrite
+21:52:07 [parallel] accepted: 3 | 898 characters
+21:52:07 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+21:52:07 [review] asking qwen/qwen3.8-27b
+21:52:07 #53 sent | scene 6 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #53 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #53 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('rocky_planet',x,y,scale)  planet without rings: Mars, Venus, Mercury (centre); {color} | at scale 1 it is 224x224px, reaching 112px above and 112px below the given y
+A.thing('cloud',x,y,scale)  soft cloud (centre) | at scale 1 it is 320x140px, reaching 100px above and 40px below the given y
+A.fx('ray',{..})  light/signal path; {points:[[x,y],...],color,width,k}
+
+SCENE 6 of 9
+Narration: यह atmosphere कंबल की तरह है, गर्मी बाहर नहीं जाने देता।
+Viewer must understand: atmosphere कंबल की तरह गर्मी बाहर नहीं जाने देता
+What happens: बादल कंबल की तरह लिपटे हैं, गर्मी की किरणें बादलों से टकराकर वापस ग्रह पर आ जाती हैं।
+Labels: ["कंबल जैसा"]
+Before it: शुक्र सूर्य से दूर है पर उसका atmosphere बहुत मोटा है
+After it: कार्बन डाइऑक्साइड सूर्य की गर्मी अंदर रोक लेती है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 3 of 10. Problems: Replace the red planet with a cozy room interior.; Draw a visible blanket wrapped around a sleeping figure.; Add a warm light source to suggest retained heat.; Remove the space background and stars.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+The last answer was rejected: Error: unknown thing "blanket". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umbrella ladder key . Fix that and give the full answer again.
+
+21:52:07 #54 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #54 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #54 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: गर्मी सूर्य से आती है, रात में space में चली जाती है।
+Intended: गर्मी सूर्य से आती है और रात में अंतरिक्ष में चली जाती है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/1bc87b910b35.jpg]
+
+21:52:07 #54 ended | HTTP 200 | 0.6 s | 320 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.08369651, 'prompt_tokens': 960, 'prompt_time': 0.114689192, 'completion_tokens': 73, 'completion_time': 0.258342266, 'total_tokens': 1033, 'total_time': 0.373031458} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '89', 'x-ratelimit-remaining-tokens': '5669', 'x-ratelimit-reset-requests': '2h38m24s', 'x-ratelimit-reset-tokens': '17.482s', 'x-request-id': 'req_01mb1wm22he5baczq48k2r10kf'}
+----- #54 REPLY -----
+{"score": 4, "fixes": ["Make the small brown object clearly recognizable as Earth with blue/green colors", "Add a clear visual representation of heat/energy moving from sun to Earth", "Show Earth rotating or changing position to indicate day/night cycle", "Add a distinct 'night side' of Earth to show when heat leaves"]
+
+21:52:07 #54 REJECTED | not readable JSON: no readable JSON object in the answer; reply with one JSON object only
+21:52:07 #54 accepted | picture review: {"score": "4"}
+21:52:31 #50 ended | HTTP 200 | 102.4 s | 769 reply characters | finish: stop
+HTTP status: 200 | seconds: 102.4 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1627, 'completion_tokens': 8716, 'total_tokens': 10343, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8307}} | reply headers: {'X-Request-Id': '3440345f-98e2-4015-87a4-c64a94648fa6'}
+----- #50 REPLY -----

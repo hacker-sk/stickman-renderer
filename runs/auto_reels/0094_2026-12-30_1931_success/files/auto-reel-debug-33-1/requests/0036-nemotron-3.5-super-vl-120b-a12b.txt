@@ -1,0 +1,235 @@
+POST https://integrate.api.nvidia.com/v1/chat/completions
+key: NVIDIA_API_KEY
+----- #36 INPUT -----
+model: nvidia/nemotron-3.5-super-vl-120b-a12b
+temperature: 0.8
+max_tokens: 32000
+messages:
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["बाहर", "तीन", "switch", "अंदर", "एक", "बंद", "bulb", "मौका", "सही", "चुनने", "का", "पहले", "को", "दस", "minute", "चालू", "रखें", "फिर", "उसे", "करके", "दूसरा", "करें", "अब", "बार", "जाएं", "जलता", "दूसरे", "है", "warm", "बुझा", "cold", "तीसरे", "रोशनी", "के", "साथ", "गर्मी", "भी", "छोड़ता", "जैसे", "metal", "से", "छूने", "पर", "पता", "चलती", "पक्का", "चलता"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+reasoning_effort: low
+stream: true
+HTTP 200 | 38.6 s
+headers: {'X-Request-Id': '5ff84164-825b-4fed-8e20-00c77de66780'}
+----- #36 REPLY -----
+{"words": {"switch": "switch", "bulb": "bulb", "minute": "minute", "warm": "warm", "cold": "cold", "metal": "metal"}}
+--- thinking ---
+The user wants me to identify English words from a list of Hindi/Devanagari words and return them as a JSON object mapping the exact Devanagari/English word to its correct English spelling.
+
+Wait, looking at the list: ["बाहर", "तीन", "switch", "अंदर", "एक", "बंद", "bulb", "मौका", "सही", "चुनने", "का", "पहले", "को", "दस", "minute", "चालू", "रखें", "फिर", "उसे", "करके", "दूसरा", "करें", "अब", "बार", "जाएं", "जलता", "दूसरे", "है", "warm", "बुझा", "cold", "तीसरे", "रोशनी", "के", "साथ", "गर्मी", "भी", "छोड़ता", "जैसे", "metal", "से", "छूने", "पर", "पता", "चलती", "पक्का", "चलता"]
+
+The words that are in English script (Latin characters) are:
+- switch
+- bulb
+- minute
+- warm
+- cold
+- metal
+
+The instruction says: "Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet)." But then it says: "Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names."
+
+Wait, "with every English word in the list" - does this mean words that are English words but written in Devanagari? Or words that appear in English script in the list?
+
+Looking at the examples: "switch", "bulb", "minute", "warm", "cold", "metal" are already in English script. The Hindi words like "बाहर" (outside), "तीन" (three), etc. are Hindi words. Are there any English words written in Devanagari in this list? Let's check:
+
+बाहर - outside (Hindi)
+तीन - three (Hindi)
+switch - English (Latin script)
+अंदर - inside (Hindi)
+एक - one (Hindi)
+बंद - closed/off (Hindi)
+bulb - English (Latin script)
+मौका - opportunity/chance (Hindi/Urdu)
+सही - correct/right (Hindi)
+चुनने - to choose (Hindi)
+का - of (Hindi)
+पहले - before/first (Hindi)
+को - to (Hindi particle)
+दस - ten (Hindi)
+minute - English (Latin script)
+चालू - on/switched on (Hindi)
+रखें - keep (Hindi)
+फिर - then (Hindi)
+उसे - it/him/her (Hindi)
+करके - doing (Hindi)
+दूसरा - second/other (Hindi)
+करें - do (Hindi)
+अब - now (Hindi)
+बार - time/occasion (Hindi/Urdu)
+जाएं - go (Hindi)
+जलता - burns (Hindi)
+दूसरे - second/other (Hindi)
+है - is (Hindi)
+warm - English (Latin script)
+बुझा - extinguished (Hindi)
+cold - English (Latin script)
+तीसरे - third (Hindi)
+रोशनी - light (Hindi)
+के - of (Hindi)
+साथ - with (Hindi)
+गर्मी - heat (Hindi)
+भी - also/too (Hindi)
+छोड़ता - leaves (Hindi)
+जैसे - like (Hindi)
+metal - English (Latin script)
+से - from/by (Hindi)
+छूने - to touch (Hindi)
+पर - on (Hindi)
+पता - know (Hindi)
+चलती - runs/moves (Hindi)
+पक्का - sure/confirmed (Hindi)
+चलता - runs/moves (Hindi)
+
+So the English words in Latin script are: switch, bulb, minute, warm, cold, metal.
+
+But wait, the user says "Some are English words written in Devanagari". Are any of the Devanagari words actually English words transliterated? Let me check:
+- "बार" could be "bar" but in Hindi it means time/occasion. Not English here.
+- None of the others look like English transliterations except maybe... no.
+
+Actually, looking carefully at the instruction: "Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included."
+
+This likely means: for every word in the list that is an English word (regardless of script?), provide the mapping. But since all English words in the list are already in Latin script and spelled correctly in English, the mapping would be identity? Or maybe they want the Devanagari words that represent English concepts? No, that doesn't make sense because "बाहर" means outside, but it's a Hindi word, not an English word written in Devanagari.
+
+Wait, maybe I should reconsider. The user says "These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari". But the list provided contains mixed script - some Devanagari, some Latin. This might be a preprocessing artifact where some words weren't converted to Devanagari. The task is to extract the English words.
+
+The English words present in Latin script are:
+- switch
+- bulb
+- minute
+- warm
+- cold
+- metal
+
+Are there any English words written in Devanagari? Let's look again:
+- "बार" (baar) - could mean "bar" but contextually it's Hindi for "time/turn". Not English.
+- "मौका" (mauka) - not English.
+- "पक्का" (pakka) - not English.
+
+Actually, looking at the context of the paragraph (it seems to be about the classic 3 bulbs and 3 switches puzzle), the English words inserted are switch, bulb, minute, warm, cold, metal. These are clearly English words that weren't transliterated.
+
+So the JSON should be:
+{
+  "words": {
+    "switch": "switch",
+    "bulb": "bulb",
+    "minute": "minute",
+    "warm": "warm",
+    "cold": "cold",
+    "metal": "metal"
+  }
+}
+
+But wait, "plural forms included" - none of these are plural. "bulbs" would be plural but it's "bulb". "minutes" would be plural but it's "minute". So just these.
+
+Should I include words that are English but written in Devanagari? The prompt says "Some are English words written in Devanagari" but I don't see any clear examples in this specific list. Unless... "बार" = bar? No. Let me check if any Devanagari word is actually an English word transliterated:
+- बाहर = bahar (outside)
+- तीन = teen (three)
+- अंदर = andar (inside)
+- एक = ek (one)
+- बंद = band (closed)
+- मौका = mauka (chance)
+- सही = sahi (correct)
+- चुनने = chunne (to choose)
+- का = ka (of)
+- पहले = pehle (before)
+- को = ko (to)
+- दस = das (ten)
+- चालू = chalu (on)
+- रखें = rakhen (keep)
+- फिर = phir (then)
+- उसे = use (it) - wait, "उसे" is pronounced "use" but means "him/her/it". It's not the English word "use".
+- करके = karke (doing)
+- दूसरा = doosra (second/other)
+- करें = karen (do)
+- अब = ab (now)
+- बार = baar (time) - pronounced like "bar" but means occasion/time.
+- जाएं = jayen (go)
+- जलता = jalta (burns)
+- दूसरे = doosre (second/other)
+- है = hai (is)
+- बुझा = bujha (extinguished)
+- तीसरे = teesre (third)
+- रोशनी = roshni (light)
+- के = ke (of)
+- साथ = saath (with)
+- गर्मी = garmi (heat)
+- भी = bhi (also)
+- छोड़ता = chhodta (leaves)
+- जैसे = jaise (like)
+- से = se (from)
+- छूने = chhoone (to touch)
+- पर = par (on)
+- पता = pata (know)
+- चलती = chalti (runs)
+- पक्का = pakka (sure)
+- चलता = chalta (runs)
+
+None of these are English words written in Devanagari. They are all Hindi words. So the only English words are the ones in Latin script.
+
+Wait, but "उसे" sounds like "use". Is it possible the user considers this an English word? No, it's clearly Hindi.
+
+So the answer should be the JSON with those 6 words.
+
+Let me double check the exact format: `{"words": {word exactly as given: correct English spelling}}`
+
+So keys should be exactly as given in the list. Values should be correct English spelling. Since they are already English words spelled correctly, values are the same.
+
+JSON:
+{
+  "words": {
+    "switch": "switch",
+    "bulb": "bulb",
+    "minute": "minute",
+    "warm": "warm",
+    "cold": "cold",
+    "metal": "metal"
+  }
+}
+
+Should I preserve order? JSON objects don't guarantee order, but I'll list them in order of appearance.
+
+Order in list:
+1. switch (index 2)
+2. bulb (index 6)
+3. minute (index 14)
+4. warm (index 30)
+5. cold (index 32)
+6. metal (index 39)
+
+Final check: "Leave out all Hindi and Urdu words and Indian names." So only English words.
+
+One more thought: Could "बार" be considered the English word "bar"? In the context of the puzzle (3 switches, 3 bulbs, 10 minutes), "बार" means "time" as in "go again" or "one time". It's the Hindi/Urdu word "baar" meaning occasion/time. It's not the English word "bar". So exclude.
+
+What about "मौका"? Means "chance/opportunity". Not English.
+
+So final answer is just those 6.
+
+Wait, I need to make sure I output ONLY one JSON object, no markdown code blocks? The user said "Reply with one JSON object only." I should output raw JSON, not inside ```json blocks, though sometimes that's acceptable. To be safe, I'll output just the JSON object without any markdown fences.
+
+Actually, looking at the instruction again: "Reply with one JSON object only." I'll provide just the JSON.
+
+Let me construct it carefully.
+
+{
+  "words": {
+    "switch": "switch",
+    "bulb": "bulb",
+    "minute": "minute",
+    "warm": "warm",
+    "cold": "cold",
+    "metal": "metal"
+  }
+}
+
+That should be it.
+--- also sent ---
+finish reason: stop
+usage: {'prompt_tokens': 306, 'completion_tokens': 2582, 'total_tokens': 2888, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 2531}}
+#36 accepted | caption words

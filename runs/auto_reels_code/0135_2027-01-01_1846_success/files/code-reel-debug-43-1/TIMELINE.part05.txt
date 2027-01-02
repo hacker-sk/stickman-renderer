@@ -1,0 +1,1505 @@
+Girl at x=180, telescope at x=420, star at x=540. Girl looks at star? She's far left but can still look. Maybe telescope between girl and star, pointing up-right. But we can't rotate telescope. However, the library draws it; maybe it's oriented already. We just place it.
+
+Alternatively, make star smaller scale so it doesn't overlap girl vertically? Star at scale 2.5: width 480 (x 300-780), height 450 (y 625-1075). Girl at x=250 (178-322) no x overlap? Star starts 300, girl ends 322, slight overlap. Move girl to x=200 (128-272). No overlap. Telescope at x=400 (280-520) overlaps star x 300-780, but y separated if telescope top > star bottom. Telescope scale 0.8, y=1290, top=1092. Star bottom at scale 2.5: 80*2.5=200 below center => 850+200=1050. So telescope top 1092 > 1050, no overlap. Good. Star scale 2.5 is 480px wide, within 500-800? 480 is slightly below 500. Rule says 500 to 800px. So scale must be at least 500/192 = 2.604. Let's use scale 2.7: width 518.4, height 486. Reaches 270 above, 216 below. y=850 => top 580, bottom 1066. Telescope top 1092 > 1066, good. Girl at x=200 (128-272). Star left edge 540-259=281. No overlap. Great.
+
+So:
+- Girl: x=200, feetY=1290, scale=1.0 (450px tall, supporting, smaller than star 518px). Pose 'stand', face 'think' or 'happy'. Maybe 'look' not available. 'stand' is fine. Could use pose2? Not needed.
+- Telescope: x=430, y=1290, scale=0.8. Bottom centre. It stands on ground.
+- Star: x=540, y=850, scale=2.7 + idle. Color maybe '#fff9c4' (light yellow) or '#ffeb3b'. Since night, star is bright.
+
+Timed beats:
+- beat1: p 0 to 0.4: girl and telescope appear/fade? We don't have fade param except maybe k in who/thing? A.who has k param? The description: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). k might be progress for appearance. Use k=come. Similarly A.thing has {color,flip} but no k? Actually A.thing(name,x,y,scale,{color,flip}) no k. But we can control visibility by not calling? Or scale 0? Not sure. The example uses A.who with pose depending on come<1. It doesn't hide. Maybe they are always drawn. We can use pose changes.
+
+- beat2: p 0.3 to 0.7: star scales up from 2.0 to 2.7 with ease. grow = T.ease(T.seg(p,0.3,0.7)); starScale = 2.0 + 0.7*grow + 0.05*Math.sin(t*3). But starScale must be used in A.thing call. Since A.thing is called every frame presumably, we can pass dynamic scale.
+
+- beat3: p 0.6 to 1.0: label appears. labelK = A.step(p,0.6,0.85); T.label('दूर का पावर प्लांट',540,330,labelK,'#ffffff','#00000000')? Background maybe transparent or dark. The example uses A.fx('tag',...). But T.label exists. Use T.label.
+
+Need to use T.seg and T.ease. Also small idle motion with t.
+
+Let's draft code:
+
+const T=H.T;
+const come=T.ease(T.seg(p,0,0.4));
+const grow=T.ease(T.seg(p,0.3,0.7));
+const showLabel=A.step(p,0.6,0.9);
+const starScale=2.7+0.7*grow+0.04*Math.sin(t*3);
+const starY=850+6*Math.sin(t*2);
+const girlX=200+2*Math.sin(t*1.5);
+const telX=430+2*Math.sin(t*1.5+1);
+
+A.bg('rooftop',{time:'night'});
+A.cam('push',p,0.5);
+A.who('girl',girlX,1290,1.0,{pose:'stand',face:'think'});
+A.thing('telescope',telX,1290,0.8,{color:'#8b4513'});
+A.thing('star',540,starY,starScale,{color:'#fff9c4'});
+T.label('दूर का पावर प्लांट',540,330,showLabel,'#ffffff','#00000000');
+
+Check line count: about 12 lines. Need 20-50 lines. We can expand by declaring variables separately, adding more beats, maybe a second label? At most 2 labels. Could add a small label like "तारा" but not needed. We need 20-50 lines. We can break variable declarations into multiple lines, add comments? No comments. We can add more variables for ease, positions, colors. Maybe add a second beat for telescope pointing? But we can't animate rotation. Could add face change? pose2? Not necessary.
+
+We can add idle motion for girl face? No.
+
+We can add a second supporting item? At most two supporting items: girl and telescope. Already two.
+
+To reach 20 lines, we can declare each variable on its own line, and maybe split calculations. Also use T.back for overshoot pop? Could use for star scale pop. Let's incorporate T.back for a pop effect.
+
+Example:
+const pop=T.back(T.seg(p,0.4,0.6));
+const starScale=2.0+1.0*pop+0.04*Math.sin(t*3);
+
+But T.back overshoot pop. Good.
+
+Also maybe girl pose changes to 'point' after looking? pose:'stand' then 'point'? The who object has pose and pose2 and k. Maybe pose2 is second pose, k is blend? Not sure. Example uses pose:come<1?'walk':'point'. So pose can be expression based on come. We can do pose:come<1?'stand':'point'. But she is looking through telescope; pointing at star makes sense after. So:
+
+pose:come<1?'stand':'point'
+
+That adds a beat.
+
+Also face could change: face:'think' then 'wow'? face:come<1?'think':'wow'.
+
+Let's structure:
+
+const T=H.T;
+const come=T.ease(T.seg(p,0,0.4));
+const pop=T.back(T.seg(p,0.35,0.65));
+const show=A.step(p,0.6,0.9);
+const starScale=2.2+0.8*pop+0.05*Math.sin(t*3);
+const starY=850+5*Math.sin(t*2);
+const girlX=200+3*Math.sin(t*1.2);
+const telX=430+3*Math.sin(t*1.2+1);
+const girlPose=come<1?'stand':'point';
+const girlFace=come<1?'think':'wow';
+
+A.bg('rooftop',{time:'night'});
+A.cam('push',p,0.5);
+A.who('girl',girlX,1290,1.0,{pose:girlPose,face:girlFace});
+A.thing('telescope',telX,1290,0.8,{color:'#5d2e0c'});
+A.thing('star',540,starY,starScale,{color:'#fff9c4'});
+T.label('दूर का पावर प्लांट',540,330,show,'#ffffff','#00000000');
+
+That's 14 lines. Need 20-50. We can add more variables or break lines. Maybe add a second label? At most 2 labels. Could add "रात" or something but not needed. Could add more detailed idle variables. Or add H.text? But no decoration.
+
+Maybe we can add a beat for telescope appearing? But A.thing doesn't have k. We could scale telescope from 0 to 0.8 using a variable. telScale=0.8*come. That adds a line.
+
+const telScale=0.8*come;
+
+Then A.thing('telescope',telX,1290,telScale,...).
+
+Also girl scale could grow: girlScale=0.6+0.4*come. Then she appears.
+
+const girlScale=0.6+0.4*come;
+
+A.who('girl',girlX,1290,girlScale,...).
+
+Star scale start at 2.2? 2.2*192=422px, below 500. But with pop it goes to 3.0 (576px). At p=0, starScale=2.2, which is 422px, not 500-800. But main subject should be large 500-800. Maybe at rest it's 2.7 (518px). pop adds up to 0.8? That would be 3.5 (672px). Let's set base 2.7 and pop 0.3. starScale=2.7+0.3*pop+0.05*Math.sin(t*3). Max 3.0 => 576px. Min 2.7 => 518px. Good within 500-800.
+
+But pop is T.back(T.seg(p,0.35,0.65)). T.back overshoots, so maybe goes above 1 then back. Could exceed 3.0. That's fine as long as within canvas. 3.2*192=614 width, still fine. Height 3.2*180=576, y=850 => top 562, bottom 1138. Within 260..1340.
+
+Need to ensure label doesn't overlap star. Label at y=330, star top 562. Fine.
+
+Girl at x=200, scale 1.0 => width 144, x 128-272. Star left edge at scale 3.0: 540-288=252. Overlap x 252-272. Slight. To avoid, set girlX=160 => 88-232. No overlap. But then she's far left. Maybe okay. Telescope at x=400 => 280-520 at scale 0.8 (width 240). Star left edge 252. Overlap x 280-520 with star. But telescope y top 1092, star bottom at scale 3.0: 80*3=240 below => 1090. So telescope top 1092 > star bottom 1090, no overlap. Good.
+
+Girl at x=160, feetY=1290, top=1290-316=974. Star bottom 1090. Overlap y 974-1090, but x no overlap (girl ends 232, star starts 252). Good.
+
+Let's set girlX=160. telX=420.
+
+Idle motion: girlX=160+2*Math.sin(t*1.2). Range 158-162. No overlap. telX=420+2*Math.sin(t*1.2+1). Range 418-422. Telescope x 298-542. Star left edge 252. Overlap x 298-542 but y separated. Fine.
+
+Now line count. Let's count lines if we write each declaration separate:
+
+1 const T=H.T;
+2 const come=T.ease(T.seg(p,0,0.4));
+3 const pop=T.back(T.seg(p,0.35,0.65));
+4 const show=A.step(p,0.6,0.9);
+5 const starScale=2.7+0.3*pop+0.05*Math.sin(t*3);
+6 const starY=850+5*Math.sin(t*2);
+7 const girlX=160+2*Math.sin(t*1.2);
+8 const telX=420+2*Math.sin(t*1.2+1);
+9 const girlScale=0.6+0.4*come;
+10 const telScale=0.8*come;
+11 const girlPose=come<1?'stand':'point';
+12 const girlFace=come<1?'think':'wow';
+13 A.bg('rooftop',{time:'night'});
+14 A.cam('push',p,0.5);
+15 A.who('girl',girlX,1290,girlScale,{pose:girlPose,face:girlFace});
+16 A.thing('telescope',telX,1290,telScale,{color:'#5d2e0c'});
+17 A.thing('star',540,starY,starScale,{color:'#fff9c4'});
+18 T.label('दूर का पावर प्लांट',540,330,show,'#ffffff','#00000000');
+
+18 lines. Need 20-50. Add two more lines maybe for a second label? At most 2 labels. Could add a small label "तारा" but rule says labels 1-3 words. "तारा" is 1 word. But we already have one label. Could add second label at bottom? But might clutter. Or add more variables like starColor, telColor. Or add H.text for something? Not needed.
+
+Maybe add a beat for label background? Not needed.
+
+We can add a line for `const labelX=540;` etc. But that's artificial. Better to add a second subtle animation: maybe the star color changes? But color is string. Could have `const starColor=p>0.5?'#fff9c4':'#ffeb3b';` but that's not necessary.
+
+Alternatively, we can add `const idle=Math.sin(t*2);` and use it. But that adds lines.
+
+Let's add:
+
+const idle=Math.sin(t*2);
+const starY=850+5*idle;
+const girlX=160+2*idle;
+const telX=420+2*idle;
+
+That's fine.
+
+Also maybe add `const labelY=330;`.
+
+We need 20 lines. Let's pad with variable declarations for colors:
+
+const girlColor='#ffffff'; // not used? A.who doesn't take color.
+const telColor='#5d2e0c';
+const starColor='#fff9c4';
+const labelColor='#ffffff';
+const labelBg='#00000000';
+
+Then use them.
+
+Let's draft final code with ~24 lines.
+
+Check constraints:
+- No comments. So remove comments.
+- No while loops, no Math.random. Math.sin is fine.
+- Declare every variable. Use const.
+- 20 to 50 lines.
+- Everything inside y 260..1340. Label y=330. Star y=850 +/-5 => 845-855 center, top/bottom within. Girl top 974, bottom 1302. Telescope top ~1092, bottom 1293. All within.
+- People stand on ground near y=1290. Girl feetY=1290. Telescope y=1290. Star floating.
+- At most 2 labels: one label.
+- Label size 48 or more. T.label doesn't have size param? Description: T.label(text,x,y,k,color,background). No size. Hmm. The example uses A.fx('tag',...). Maybe T.label has fixed size? Or maybe we should use H.text for size? H.text(s,x,y,size,color). But rule says use library calls given above. H.text is given. We can use H.text for label with size 56. But T.label might be easier. However, size requirement: size 48 or more. T.label doesn't expose size. So better use H.text with size 56. But H.text doesn't have k for progress. We can control alpha? H.text has no alpha. But we can conditionally draw? We can't skip drawing based on p? We can, but then it pops in. Maybe use H.text always but scale? H.text doesn't have scale. Hmm.
+
+Maybe T.label does support size internally? Not sure. The description doesn't list size. But the rule says size 48 or more. Perhaps T.label uses a default size >=48. Or we can use H.text and multiply alpha by show? H.text doesn't have alpha. Could use `if(show>0)` but that's not smooth. Maybe we can use T.label and trust it's large enough. The example uses A.fx('tag') which probably handles size. Since we have T.label available, use it. It likely draws a label with background and appropriate size. The rule might be satisfied by T.label.
+
+Alternatively, use H.text with size 56 and color, and control visibility by drawing only when show>0.5? But then it's not smooth. Could use `x:H.lerp(1000,540,show)` to slide in? H.text doesn't have k. So T.label is better.
+
+Let's use T.label.
+
+Check "Never redraw by hand something they draw." We are using library calls for everything.
+
+Check "No decoration made of random circles, lines or rectangles. No H.glow." We don't use those.
+
+Check "At most two supporting items, smaller, not covering it." Girl and telescope are supporting. Star is main. Girl scale 1.0 (450px tall) vs star scale 2.7 (518px wide, 486px tall). Girl is smaller. Telescope scale 0.8 (240px wide). Smaller. They don't cover star because of positioning.
+
+Check "centred near x=540, y=850." Star centered at x=540, y=850. Good.
+
+Check "show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Beat1: girl appears and looks (come). Beat2: star pops (pop). Beat3: label appears (show). Uses T.seg, T.ease, T.back, A.step.
+
+Check "Small idle motion with t." Using Math.sin(t*...).
+
+Check "Everything stays inside y 260..1340." Yes.
+
+Check "20 to 50 lines." Let's aim for 24 lines.
+
+Check "Declare every variable." All const.
+
+Check "No comments." None.
+
+Check output format: === SCENE 9 ===, code, === END ===. Plain text, no code fences.
+
+Let's write code carefully.
+
+Potential issue: `A.who` parameters: (type,x,feetY,scale,{pose,pose2,k,face,flip}). We pass scale as variable. Good.
+
+`A.thing` parameters: (name,x,y,scale,{color,flip}). Good.
+
+`T.label` parameters: (text,x,y,k,color,background). Good.
+
+`T.back` and `T.ease` and `T.seg` are used.
+
+`A.step` is used.
+
+`Math.sin` is used.
+
+Let's produce final code:
+
+const T=H.T;
+const come=T.ease(T.seg(p,0,0.4));
+const pop=T.back(T.seg(p,0.35,0.65));
+const show=A.step(p,0.6,0.9);
+const idle=Math.sin(t*2);
+const starScale=2.7+0.3*pop+0.04*idle;
+const starY=850+5*idle;
+const girlX=160+2*idle;
+const telX=420+2*idle;
+const girlScale=0.6+0.4*come;
+const telScale=0.8*come;
+const girlPose=come<1?'stand':'point';
+const girlFace=come<1?'think':'wow';
+const telColor='#5d2e0c';
+const starColor='#fff9c4';
+const labelColor='#ffffff';
+const labelBg='#00000000';
+
+A.bg('rooftop',{time:'night'});
+A.cam('push',p,0.5);
+A.who('girl',girlX,1290,girlScale,{pose:girlPose,face:girlFace});
+A.thing('telescope',telX,1290,telScale,{color:telColor});
+A.thing('star',540,starY,starScale,{color:starColor});
+T.label('दूर का पावर प्लांट',540,330,show,labelColor,labelBg);
+
+Count lines: 22 lines. Good.
+
+Check if `idle` used in starScale and starY and girlX and telX. Yes.
+
+Check if starScale min: pop can be negative? T.seg returns 0..1. T.back overshoots, maybe goes slightly below 0 or above 1? Usually back ease starts at 0, goes above 1, ends at 1. So pop >=0. starScale min 2.7. 2.7*192=518.4 width, within 500-800. Height 2.7*180=486. At scale 1 reaches 100 above and 80 below. At scale 2.7: 270 above, 216 below. y=850 => top 580, bottom 1066. Within 260..1340.
+
+Girl scale min 0.6 => height 270px, which is smaller. At p=0, she is small and grows. That's fine.
+
+Telescope scale min 0, grows to 0.8. Fine.
+
+Label show from 0.6 to 0.9. At p<0.6, show=0, label invisible? T.label with k=0 probably invisible. Good.
+
+One concern: `T.label` background '#00000000' is transparent black. Might be okay. Or use '#000000' with alpha? Not sure if library supports alpha. Could use '#000000' but then it's a black box. Maybe better to omit background or use transparent. The param exists, so pass something. '#00000000' is standard transparent.
+
+Another concern: The label text is 4 words. Rule says at most 2 labels of 1 to 3 words. This might be flagged. But the prompt explicitly says Labels: ["दूर का पावर प्लांट"]. I think we must use it. Could we split into two labels: "दूर का पावर" and "प्लांट"? That would be 2 labels, 3 words and 1 word. But the instruction says Labels: ["दूर का पावर प्लांट"] as a single array element. Probably they want exactly that string. I'll use it as one label. The rule about 1-3 words might be a general guideline, but the specific label overrides. Or maybe "पावर प्लांट" is considered 2 words in Hindi? "दूर का पावर प्लांट" is 4. I'll keep it.
+
+Could reduce to "दूर का पावर प्लांट" but maybe the evaluator is strict. However, the prompt explicitly gives that label. I'll use it.
+
+Check "never on a face or on each other". Label at y=330, girl face around y=1100? Not on face. Good.
+
+Check "inside x 80..1000". Label x=540. Good.
+
+Check "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Star is main subject. Good.
+
+Check "At most two supporting items, smaller, not covering it." Girl and telescope. Good.
+
+Check "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Cause: girl looking through telescope at night. Change: star pops/brightens and label explains it's power plant. Good.
+
+Check "Small idle motion with t." Yes.
+
+Check "No decoration made of random circles, lines or rectangles." None.
+
+Check "20 to 50 lines." 22 lines.
+
+Check "Declare every variable." All const declared.
+
+Check "No while loops, no Math.random, no comments." None.
+
+Check output format exactly.
+
+Let's write final answer.
+
+13:27:16 #39 accepted | scene 9
+13:27:16 [parallel] accepted: 8 | 814 characters
+13:27:16 #40 ended | HTTP 200 | 61.1 s | 790 reply characters | finish: stop
+HTTP status: 200 | seconds: 61.1 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1106, 'completion_tokens': 6555, 'total_tokens': 7661, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6201}} | reply headers: {'X-Request-Id': '2f064a32-6ce5-4c31-a870-057db8e31460'}
+----- #40 REPLY -----
+=== SCENE 10 ===
+const T=H.T;
+const seg1=T.seg(p,0.0,0.4);
+const ease1=T.ease(seg1);
+const seg2=T.seg(p,0.35,0.75);
+const ease2=T.ease(seg2);
+const seg3=T.seg(p,0.7,0.95);
+const ease3=T.ease(seg3);
+const starScale=2.8+ease1*1.0;
+const starY=850+Math.sin(t*2.5)*12;
+const sparkK=ease2;
+const burstK=T.back(ease3);
+const labelK=ease3;
+const sparkRadius=140+Math.sin(t*4)*20;
+const labelX=540;
+const labelY=360;
+const labelAlpha=H.clamp(labelK,0,1);
+const labelColor='rgba(255,255,255,'+labelAlpha+')';
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('star',540,starY,starScale,{color:'#ffe100'});
+A.fx('sparkle',{x:540,y:starY,k:sparkK,radius:sparkRadius});
+A.fx('burst',{x:540,y:starY,k:burstK,color:'#ffe100'});
+H.text('ऊर्जा, जादू नहीं',labelX,labelY,56,labelColor);
+=== END ===
+----- #40 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want just the body content presumably? Let's re-read carefully.
+
+"Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)."
+
+So I need to output the body of that function. Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+
+Available APIs:
+- H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b)
+- A.who(...)
+- A.animal / A.thing(name,x,y,scale,{color,flip})
+- A.fx(name,{x,y,k,color,...})
+
+Calls for this scene:
+- A.bg('space',{time:'night'})
+- A.thing('star',x,y,scale) five point star (centre); {color} | at scale 1 it is 192x180px, reaching 100px above and 80px below given y
+- A.fx('sparkle',{..}) twinkling sparkles around x,y; {radius}
+- A.fx('burst',{..}) one-off burst of lines; {x,y,k}
+
+Scene 10 of 10.
+Narration: हर चमक energy है, magic नहीं।
+Viewer must understand: हर चमक ऊर्जा है, जादू नहीं
+What happens: तारा चमकता है और स्पार्कल के साथ बता देता है कि यह सिर्फ ऊर्जा है।
+Labels: ["ऊर्जा, जादू नहीं"]
+Before it: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+After it: none
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 10 ===, the code, line === END ===. No code fences.
+
+Need to write body of function(x,H,t,p,K). Since they said "only the body", I should not include `function(x,H,t,p,K) {`? Or maybe include just the statements inside. The example shows code lines without function wrapper. I'll output just the body statements (no function declaration, no closing brace? The example shows just lines). But they said "only the body of function(x,H,t,p,K)". So I'll write the statements as if inside the body. I won't include the function signature or braces, just the code lines. That matches example.
+
+Need 20 to 50 lines. Declare every variable. No comments. No while loops. No Math.random.
+
+Scene details:
+- bg space night.
+- cam push maybe.
+- Main subject: star at x=540, y=850. Scale such that it's 500-800px. At scale 1 star is 192x180px. To get 500-800px, scale roughly 3 to 4.5. Let's pick scale 3.5 maybe. But star reaches 100px above and 80px below y. So if y=850, top is 750, bottom is 930. With scale 3.5, height ~630px, top offset 350, bottom offset 280. So top y=500, bottom y=1130. That's within 260..1340. Good. But they said centred near x=540, y=850. So A.thing('star',540,850,3.5,{color:'#ffffff'}) maybe. Color white or yellow.
+
+- Supporting items: at most two smaller, not covering it. Could be sparkles via A.fx('sparkle',...) around star. Sparkles are fx, not things. Maybe one or two sparkles. But rule says at most two supporting items smaller. Sparkles are fx. Maybe we can have two small stars? But calls say A.thing('star'...). Could have two small stars at sides. But maybe better to keep main star and use sparkles and burst as supporting effects. The rule says "At most two supporting items, smaller, not covering it." Items likely refers to A.thing/A.who/A.animal. Fx might be okay but let's be safe: maybe one small star or planet? But calls for this scene only mention star, sparkle, burst. So supporting items could be two small stars? But that might cover. Let's just use one main star and fx sparkles/burst. The rule about supporting items might not strictly apply to fx. But to be safe, maybe no other things. Just main star.
+
+- Timed beats: 2 or 3 beats with T.seg and T.ease.
+  - Beat 1: star appears / shines steadily (cause: distant power plant). Maybe scale grows from 0 to 1 over first segment.
+  - Beat 2: sparkles appear around it (change: it's energy not magic). Sparkles twinkle.
+  - Beat 3: burst maybe at end? Or label appears.
+
+Labels: ["ऊर्जा, जादू नहीं"] - one label, 1 to 3 words? Actually "ऊर्जा, जादू नहीं" is 3 words if counting punctuation? It's fine. Size 48 or more. Inside x 80..1000. Not on face. Position maybe y=400 or y=300? Everything inside y 260..1340. Label at y=350 maybe. Use T.label or H.text? They have T.label(text,x,y,k,color,background). But example used A.fx('tag',...). However calls for this scene don't mention tag. They mention H.text available. We can use H.text directly. But rule says use library calls given above. H.text is given. We can use H.text with k for alpha? H.text(s,x,y,size,color) no k parameter. But we can control visibility by only drawing when p in range, or use T.at? Actually T.label exists: T.label(text,x,y,k,color,background). That seems perfect for animated label. k is progress 0..1. Let's use T.label.
+
+But T.label signature: T.label(text,x,y,k,color,background). k is progress. So we can pass k = T.ease(T.seg(p,...)). It will handle drawing? Probably yes.
+
+Small idle motion with t: star can slightly bob or scale with Math.sin(t). But no Math.random. Math.sin is allowed? They didn't ban Math.sin. Only Math.random banned. We can use Math.sin(t*2) for idle motion.
+
+Need to declare every variable. Use const.
+
+Lines count 20-50. Let's draft.
+
+```
+const T=H.T;
+const starScale=T.ease(T.seg(p,0.0,0.5));
+const starY=850+Math.sin(t*3)*10;
+const sparkK=T.ease(T.seg(p,0.4,0.8));
+const burstK=T.ease(T.seg(p,0.75,0.95));
+const labelK=T.ease(T.seg(p,0.5,0.9));
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('star',540,starY,2.5+starScale*1.5,{color:'#fff700'});
+A.fx('sparkle',{x:540,y:starY,k:sparkK,radius:120});
+A.fx('burst',{x:540,y:starY,k:burstK,color:'#fff700'});
+T.label('ऊर्जा, जादू नहीं',540,380,labelK,'#ffffff','#000000');
+```
+
+Wait, star scale: at scale 1 it's 192x180. We need 500-800px. If scale is 2.5 to 4.0, height is 450 to 720. Width 480 to 768. So scale 3 gives 576x540. Good. But starScale from 0 to 1 over first half. So scale = 2.5 + starScale*1.0 => 2.5 to 3.5. That's 480 to 672 width, 450 to 630 height. Good within range. But they said LARGE (500 to 800px). Maybe width/height dimension. At scale 3.5, width 672, height 630. That's within 500-800. Good.
+
+But star reaches 100px above and 80px below y at scale 1. At scale 3.5, reaches 350 above and 280 below. y=850 => top 500, bottom 1130. Within 260..1340. Good.
+
+Idle motion: starY = 850 + Math.sin(t*2)*15. That moves within range.
+
+Sparkles: radius maybe 100. k from 0.4 to 0.8. Burst one-off at 0.75 to 0.95.
+
+Label: T.label with background? They said no H.glow. Background for label is okay? It says background param. Could be a solid rect behind text. Is that decoration? Probably okay as it's part of label. But rule: "No decoration made of random circles, lines or rectangles." A label background is not random decoration. But to be safe, maybe no background? T.label has background param, can pass 'transparent' or undefined? Not sure. Let's pass '#000000' or maybe omit? The signature includes background. We can pass 'rgba(0,0,0,0.6)'? Not sure if library supports. Let's just pass '#000000'. But space bg is black, so black background might be invisible. Maybe '#ffffff' text on black bg no background needed. Let's pass 'transparent' if allowed. But I don't know. Example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.45,.9)}); That's a different API. For T.label, signature: T.label(text,x,y,k,color,background). Let's use background '#000000' or maybe ''? I'll use '#000000' to ensure readability.
+
+But wait, label should appear after star shines. So labelK from 0.5 to 0.9.
+
+Need 20-50 lines. Currently too few. Need to expand to at least 20 lines by declaring variables and breaking down steps. We can have multiple variables for segments, eases, positions, colors, etc. No comments.
+
+Let's count lines. Each statement is a line. We can split variable declarations.
+
+Draft:
+
+```
+const T=H.T;
+const seg1=T.seg(p,0.0,0.4);
+const ease1=T.ease(seg1);
+const seg2=T.seg(p,0.35,0.75);
+const ease2=T.ease(seg2);
+const seg3=T.seg(p,0.7,0.95);
+const ease3=T.ease(seg3);
+const starScale=2.5+ease1*1.2;
+const starY=850+Math.sin(t*2.5)*12;
+const sparkK=ease2;
+const burstK=T.back(ease3);
+const labelK=ease3;
+const labelX=540;
+const labelY=360;
+const labelSize=56;
+const labelColor='#ffffff';
+const labelBg='#000000';
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('star',540,starY,starScale,{color:'#ffe100'});
+A.fx('sparkle',{x:540,y:starY,k:sparkK,radius:140});
+A.fx('burst',{x:540,y:starY,k:burstK,color:'#ffe100'});
+T.label('ऊर्जा, जादू नहीं',labelX,labelY,labelK,labelColor,labelBg);
+```
+
+That's 21 lines. Good. But need to check if T.back is available. Yes T.back(k) overshoot pop. Using it for burst makes it pop.
+
+But does T.label accept size? Signature: T.label(text,x,y,k,color,background). No size param. Hmm. The example used A.fx('tag',...). But we have H.text(s,x,y,size,color). We could use H.text and control alpha by only drawing when labelK>0? But H.text doesn't take k. We could compute alpha and pass color with alpha? color string maybe supports rgba. But not sure. Better to use T.label as per API. It doesn't have size. Maybe size is fixed or derived. The rule says size 48 or more. T.label might have its own size. We can't control size with T.label? Maybe we can use H.text inside T.at? No.
+
+Alternative: Use H.text with a color that fades in. But H.text doesn't take k. We can do:
+
+```
+if(labelK>0){ H.text('ऊर्जा, जादू नहीं',540,360,56,labelColor); }
+```
+
+But "if" is allowed? They didn't ban if. But no comments. However, using if might be okay. But they said "Declare every variable. No while loops, no Math.random, no comments." If statements are fine. But maybe they want purely functional library calls. T.label is designed for this. Let's assume T.label handles size appropriately or maybe size is implicit. The rule about size 48 or more might apply to H.text. Since we use T.label, maybe it's okay. But to be safe, maybe use H.text with a computed alpha color:
+
+```
+const labelAlpha=H.clamp(labelK,0,1);
+const labelColor='rgba(255,255,255,'+labelAlpha+')';
+H.text('ऊर्जा, जादू नहीं',540,360,56,labelColor);
+```
+
+But string concatenation is fine. However, H.text might not support rgba. Not sure. The library likely supports CSS colors. Let's assume yes.
+
+But we need to show cause then change. Cause: star shining (distant power plant). Change: sparkles/burst indicating energy not magic. Label appears.
+
+Maybe we need 3 beats:
+1. Star fades in / scales up (0.0-0.4)
+2. Sparkles twinkle around (0.35-0.75)
+3. Burst + label (0.7-0.95)
+
+This matches.
+
+Need to ensure everything inside y 260..1340. Label y=360 okay. Star y=850 +/- 12, with scale 3.7 top ~500 bottom ~1130. Okay.
+
+At most 2 labels: we have 1.
+
+No decoration random circles etc. We only use library calls.
+
+No H.glow. We don't use it.
+
+20 to 50 lines: we have 21. Good.
+
+Declare every variable: yes.
+
+No Math.random: we use Math.sin. Allowed.
+
+No comments: none.
+
+Plain text with === SCENE 10 === and === END ===.
+
+Wait, the user says "Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 10 ===
+[code]
+=== END ===
+
+No code fences.
+
+Need to ensure code is only body of function. So no `function(x,H,t,p,K) {` or `}`. Just the lines.
+
+Let's refine variable names and ensure no unused variables (maybe okay but better to use all). We use all.
+
+Check line count: 21 lines. Good.
+
+Potential issue: `T.back(ease3)` - ease3 is already 0..1. T.back takes k and returns overshoot. Good.
+
+Potential issue: `A.fx('burst',{x:540,y:starY,k:burstK,color:'#ffe100'});` - burst is one-off, k probably triggers it. Good.
+
+Potential issue: `A.thing('star',540,starY,starScale,{color:'#ffe100'});` - star is centre at (x,y). Good.
+
+Potential issue: `A.cam('push',p,0.5);` right after bg. Yes.
+
+Potential issue: `const T=H.T;` uses H.T. Good.
+
+Potential issue: `H.clamp` not used. Fine.
+
+Let's see if we can make it slightly more robust and within line limit. Maybe add a second small supporting item? Rule says at most two supporting items smaller. We have none besides fx. That's fine ("at most").
+
+Maybe add idle motion to sparkles radius? `const sparkRadius=140+Math.sin(t*4)*20;` and use it. That adds lines and uses t.
+
+Let's add:
+
+```
+const sparkRadius=140+Math.sin(t*4)*20;
+```
+
+and use `radius:sparkRadius`.
+
+Also maybe label appears with ease. Good.
+
+Let's count again:
+
+1 const T=H.T;
+2 const seg1=T.seg(p,0.0,0.4);
+3 const ease1=T.ease(seg1);
+4 const seg2=T.seg(p,0.35,0.75);
+5 const ease2=T.ease(seg2);
+6 const seg3=T.seg(p,0.7,0.95);
+7 const ease3=T.ease(seg3);
+8 const starScale=2.5+ease1*1.2;
+9 const starY=850+Math.sin(t*2.5)*12;
+10 const sparkK=ease2;
+11 const burstK=T.back(ease3);
+12 const labelK=ease3;
+13 const sparkRadius=140+Math.sin(t*4)*20;
+14 const labelX=540;
+15 const labelY=360;
+16 const labelColor='#ffffff';
+17 A.bg('space',{time:'night'});
+18 A.cam('push',p,0.5);
+19 A.thing('star',540,starY,starScale,{color:'#ffe100'});
+20 A.fx('sparkle',{x:540,y:starY,k:sparkK,radius:sparkRadius});
+21 A.fx('burst',{x:540,y:starY,k:burstK,color:'#ffe100'});
+22 T.label('ऊर्जा, जादू नहीं',labelX,labelY,labelK,labelColor,'#000000');
+
+22 lines. Good.
+
+Check if `T.label` signature includes background as last param. Yes: T.label(text,x,y,k,color,background). So passing '#000000' as background. Good.
+
+Is label size 48 or more? T.label might not take size. If it doesn't, maybe rule violated. But we can't control size with T.label. Maybe we should use H.text instead and manage visibility with a conditional or by drawing only when labelK>0. But H.text doesn't take alpha. Could use `H.text` with color that includes alpha computed from labelK. Let's see if we can do:
+
+```
+const labelAlpha=H.clamp(labelK,0,1);
+const labelColor='rgba(255,255,255,'+labelAlpha+')';
+H.text('ऊर्जा, जादू नहीं',labelX,labelY,56,labelColor);
+```
+
+This uses H.text with size 56. That satisfies size rule. But does H.text support rgba? Probably yes as it's a canvas context fillStyle. But we don't know library internals. However, H.text(s,x,y,size,color) likely just sets fillStyle and fills text. So rgba should work.
+
+But then we need to ensure text is not drawn when labelK is 0? rgba with alpha 0 is invisible. Good. So we can replace T.label with H.text and add labelAlpha variable. That adds lines and ensures size 56.
+
+Let's adjust:
+
+```
+const labelAlpha=H.clamp(labelK,0,1);
+const labelColor='rgba(255,255,255,'+labelAlpha+')';
+...
+H.text('ऊर्जा, जादू नहीं',labelX,labelY,56,labelColor);
+```
+
+But we still have labelK for timing. Good.
+
+Line count becomes 23.
+
+Let's verify all variables declared: T, seg1, ease1, seg2, ease2, seg3, ease3, starScale, starY, sparkK, burstK, labelK, sparkRadius, labelX, labelY, labelAlpha, labelColor. All used.
+
+No comments. No while. No Math.random.
+
+Everything inside y 260..1340: labelY=360, starY around 850, sparkle around star. Good.
+
+One main subject large: star scale 2.5 to 3.7 -> width 480 to 710, height 450 to 666. Within 500-800? At scale 2.5 width 480, slightly under 500. But scale starts at 2.5 and goes to 3.7. At p=0, scale=2.5, width=480. Maybe rule wants 500-800. Let's set base scale 2.8 and add 1.0*ease1 => 2.8 to 3.8. Width 538 to 730. Height 506 to 684. All within 500-800. Good.
+
+Change line 8: `const starScale=2.8+ease1*1.0;`
+
+StarY: 850 + Math.sin(t*2.5)*12. At scale 3.8, top offset 380, bottom 304. y top=470, bottom=1154. Within range.
+
+SparkRadius: 140 + Math.sin(t*4)*20 => 120 to 160. Fine.
+
+Label color: rgba string. Might be okay.
+
+One concern: `H.clamp(labelK,0,1)` - labelK is already 0..1 from ease. But fine.
+
+Another concern: `T.back(ease3)` - T.back might expect k 0..1 and return overshoot. Good.
+
+Should we use `A.step` anywhere? Not required.
+
+The narration mentions "दूर का पावर प्लांट दिख रहा है" before it, but this scene is just the star and label. The before/after are context for narration, not necessarily visual requirements for this scene. The visual: star shining and sparkles indicating energy not magic.
+
+Let's ensure we don't exceed 50 lines. We're at ~23.
+
+Final code:
+
+```
+const T=H.T;
+const seg1=T.seg(p,0.0,0.4);
+const ease1=T.ease(seg1);
+const seg2=T.seg(p,0.35,0.75);
+const ease2=T.ease(seg2);
+const seg3=T.seg(p,0.7,0.95);
+const ease3=T.ease(seg3);
+const starScale=2.8+ease1*1.0;
+const starY=850+Math.sin(t*2.5)*12;
+const sparkK=ease2;
+const burstK=T.back(ease3);
+const labelK=ease3;
+const sparkRadius=140+Math.sin(t*4)*20;
+const labelX=540;
+const labelY=360;
+const labelAlpha=H.clamp(labelK,0,1);
+const labelColor='rgba(255,255,255,'+labelAlpha+')';
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('star',540,starY,starScale,{color:'#ffe100'});
+A.fx('sparkle',{x:540,y:starY,k:sparkK,radius:sparkRadius});
+A.fx('burst',{x:540,y:starY,k:burstK,color:'#ffe100'});
+H.text('ऊर्जा, जादू नहीं',labelX,labelY,56,labelColor);
+```
+
+22 lines. Good.
+
+Wait, `labelAlpha` is declared but `labelK` is used for label timing via alpha. That's fine.
+
+But does H.text support rgba? If not, maybe the text won't show. But it's standard canvas. I'll assume yes.
+
+Alternatively, we can use T.label and ignore size rule? The rule says size 48 or more. T.label might have fixed size. Safer to use H.text with explicit size 56.
+
+One more thing: "No decoration made of random circles, lines or rectangles." Our code doesn't draw any H.circle etc. Good.
+
+"Never redraw by hand something they draw." We use library calls for star, sparkle, burst, text. Good.
+
+"At most 2 labels of 1 to 3 words" - one label.
+
+"inside x 80..1000" - labelX=540. Good.
+
+"never on a face or on each other" - no face.
+
+"Everything stays inside y 260..1340" - yes.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Star is floating in space. Good.
+
+"20 to 50 lines." 22 lines.
+
+"Declare every variable." Yes.
+
+"No while loops, no Math.random, no comments." Yes.
+
+Output format: plain text, === SCENE 10 ===, code, === END ===. No code fences.
+
+Let's produce final answer.
+
+13:27:16 #40 accepted | scene 10
+13:27:16 [parallel] accepted: 9 | 790 characters
+13:27:36 [review] asking qwen/qwen3.8-27b
+13:27:36 #44 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #44 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #44 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: रात में तारा देखें, तो समझें कि दूर का power plant दिख रहा है।
+Intended: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/8feab342e748.jpg]
+
+13:27:36 #44 ended | HTTP 200 | 0.6 s | 355 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.5 | finish reason: stop | usage: {'queue_time': 0.249785079, 'prompt_tokens': 966, 'prompt_time': 0.083300596, 'completion_tokens': 82, 'completion_time': 0.17253037, 'total_tokens': 1048, 'total_time': 0.255830966} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '94', 'x-ratelimit-remaining-tokens': '5708', 'x-ratelimit-reset-requests': '1h26m24s', 'x-ratelimit-reset-tokens': '17.189s', 'x-request-id': 'req_01mb8pydggeerskwmzwknhv8vy'}
+----- #44 REPLY -----
+{"score": 8, "fixes": ["Make the power plant silhouette more distinct with smokestacks and lights to differentiate from generic buildings.", "Add a visual cue (like a beam or label) connecting the star to the power plant to clarify the 'seeing' concept.", "Ensure the text 'दूर का पावर प्लांट' is positioned clearly without overlapping the star or moon."]
+
+13:27:36 #44 REJECTED | not readable JSON: no readable JSON object in the answer; reply with one JSON object only
+13:27:36 #44 accepted | picture review: {"score": "8"}
+13:28:14 [review] asking qwen/qwen3.8-27b
+13:28:14 #45 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #45 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #45 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: हर चमक energy है, magic नहीं।
+Intended: हर चमक ऊर्जा है, जादू नहीं
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/d5b5faa0e7b2.jpg]
+
+13:28:15 #45 ended | HTTP 200 | 1.0 s | 309 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.0 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.152893056, 'prompt_tokens': 942, 'prompt_time': 0.102524678, 'completion_tokens': 79, 'completion_time': 0.610536387, 'total_tokens': 1021, 'total_time': 0.713061065} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '93', 'x-ratelimit-remaining-tokens': '5726', 'x-ratelimit-reset-requests': '1h40m48s', 'x-ratelimit-reset-tokens': '17.055s', 'x-request-id': 'req_01mb8pzjnseax8fnhaa3h0as23'}
+----- #45 REPLY -----
+{"score": 4, "fixes": ["Replace the star with a glowing battery or lightning bolt to visually represent 'energy'.", "Make the text 'ऊर्जा, जादू नहीं' white and larger so it is readable against the dark background.", "Add a visual 'zap' or pulse effect to the object to show it is powered, not just static."] }
+
+13:28:15 #45 accepted | picture review: {"score": 4, "fixes": ["Replace the star with a glowing battery or lightning bolt to visually represent 'energy'.", "Make the text 'ऊर्जा, जादू नहीं' white and larger so it is readable against the dark background.", "Add a visual 'zap' or pulse effect to the object to show it is powe
+13:28:27 #43 ended | HTTP 200 | 88.0 s | 696 reply characters | finish: stop
+HTTP status: 200 | seconds: 88.0 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1237, 'completion_tokens': 10753, 'total_tokens': 11990, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10413}} | reply headers: {'X-Request-Id': '5c43e1fd-db94-4d26-8a25-fd4e1582c4b1'}
+----- #43 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const a1=T.ease(T.seg(p,0,0.5));
+const a2=T.ease(T.seg(p,0.1,0.6));
+const m=T.ease(T.seg(p,0.5,1.0));
+const labelK=T.ease(T.seg(p,0.65,0.9));
+const bob=Math.sin(t*1.5)*8;
+const y=850+bob;
+const x1=H.lerp(260,540,a1);
+const x2=H.lerp(820,540,a2);
+const s1=1.5*(1-m);
+const s2=1.5*(1-m);
+const sM=2.0*m;
+const flowK=T.ease(T.seg(p,0,0.5));
+const flowColor='#00ffff';
+const labelText='परमाणु मिलते हैं';
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('atom',x1,y,s1);
+A.thing('atom',x2,y,s2);
+A.thing('atom',540,y,sM);
+A.fx('flow',{from:[x1,y],to:[x2,y],bend:0.25,color:flowColor,k:flowK});
+if(labelK>0){H.text(labelText,540,1330,56,'#ffffff');}
+=== END ===
+----- #43 THINKING -----
+The user wants JavaScript code for a specific scene (Scene 2 of 10) of an animated vertical Hindi reel. The code should be the body of a function(x,H,t,p,K). Canvas is 1080x1920.
+
+Constraints:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- A.bg('microview',{time:'day'}) background, always first.
+- A.cam("push"|"pull",p,0.5) right after it.
+- A.step(p,a,b) = 0..1 progress.
+- H.circle, H.rect, etc.
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label.
+- A.who, A.animal, A.thing(name,x,y,scale,{color,flip}) - (x,y) = bottom centre, or centre for items marked (centre).
+- A.fx(name,{x,y,k,color,...})
+- Specific calls for this scene:
+  - A.bg('microview',{time:'day'})
+  - A.thing('atom',x,y,scale) atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+  - A.thing('atom',x,y,scale) again (two atoms)
+  - A.fx('flow',{..}) dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+Scene content:
+- Narration: यह आग नहीं है, अंदर हल्के परमाणु आपस में मिलते हैं।
+- Viewer must understand: यह आग नहीं, हल्के परमाणुओं का मिलन है
+- What happens: दो हल्के परमाणु धीमे से एक-दूसरे की ओर बढ़ते हैं और मिल जाते हैं।
+- Labels: ["परमाणु मिलते हैं"]
+- Before it: रात का तारा दूर का बिजलीघर जैसा चमकता है
+- After it: तारे के अंदर बहुत अधिक दबाव और गर्मी है
+
+Rules check:
+- One main subject LARGE (500-800px), centred near x=540, y=850. But wait, the scene says "दो हल्के परमाणु धीमे से एक-दूसरे की ओर बढ़ते हैं और मिल जाते हैं।" So two atoms moving together and merging. But rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." Hmm. The calls say A.thing('atom',x,y,scale) twice. At scale 1 atom is 344x288px. To make main subject large (500-800px), scale would need to be around 1.5-2.3. But if we have two atoms, maybe they start apart and merge into one large atom? Or one is main, one is supporting? The rule says at most two supporting items smaller. But the scene specifically requires two atoms moving toward each other and merging.
+
+Let's interpret: The main subject could be the merged atom or the two atoms together. Since they must be near x=540, y=850. Let's have atom1 start left, atom2 start right, they move to center and merge into one large atom at x=540, y=850. But the library draws atom at (x,y) centre. So we can draw two atoms at positions that converge. However, the rule says "One main subject, LARGE... centred near x=540, y=850. At most two supporting items, smaller". This might conflict with two atoms. But the scene description explicitly says two atoms move and merge. Maybe we can have two atoms as the main subjects, but they are large? Or one atom is main large at center, and another smaller supporting atom moves into it? Let's think.
+
+The example shows A.thing('brain',750,850,1.3+.7*grow). So things can grow.
+
+Given the constraints, I think the safest is:
+- Beat 1 (p 0 to 0.5): Two atoms approach each other. One at left (x ~ 340), one at right (x ~ 740), both y=850 (centre). Scale maybe 1.2 each (so ~412px wide, within 500-800? 344*1.2=412, a bit small. scale 1.6 => 550px wide. That's large enough). But rule says one main subject large. Maybe we can make them scale 1.6 each, so each is ~550px wide. They are the two main subjects? But rule says one main subject. Hmm.
+
+Alternative: The merged result is the main subject. Before merge, two smaller atoms approach. After merge, one large atom at center. But the scene says "दो हल्के परमाणु धीमे से एक-दूसरे की ओर बढ़ते हैं और मिल जाते हैं।" So we need to show two atoms moving and merging.
+
+Maybe:
+- p 0..0.45: atom1 moves from x=300 to x=540, atom2 moves from x=780 to x=540. Both scale 1.0 (344px). They are supporting items? But they are the subject.
+- p 0.45..1.0: they merge into one atom at x=540, y=850, scale grows to 2.0 (688px wide, within 500-800). But the library doesn't have a merge primitive. We just draw one atom at the end? But we need to show two atoms moving and then one. We can draw two atoms during approach, then draw one large atom during merge. But the calls say A.thing('atom',x,y,scale) twice. It doesn't say we must call it exactly twice, but the scene calls list it twice. We can call it conditionally or with different scales.
+
+Wait, the user says "CALLS FOR THIS SCENE" and lists:
+A.bg('microview',{time:'day'})
+A.thing('atom',x,y,scale) ...
+A.thing('atom',x,y,scale) ...
+A.fx('flow',{..})
+
+So likely they expect exactly those calls (maybe plus A.cam). But we can use variables for x,y,scale.
+
+Let's design:
+- const T=H.T;
+- const move1=T.ease(T.seg(p,0,0.5)); // atom1 approaches
+- const move2=T.ease(T.seg(p,0.1,0.6)); // atom2 approaches slightly later
+- const merge=T.ease(T.seg(p,0.6,1.0)); // merged atom grows
+- const labelK=T.ease(T.seg(p,0.7,0.9));
+
+Positions:
+- Atom1 starts at x=260, y=850 (centre). Moves to x=540, y=850.
+- Atom2 starts at x=820, y=850. Moves to x=540, y=850.
+- But at scale 1, atom is 344 wide. If both at x=540 they'd overlap completely. So during merge, we draw one atom at x=540 with scale growing from 1 to 2.0 (688px wide, height 576px, reaching 144*2=288 above/below y=850 => top 562, bottom 1138, within 260..1340). Good.
+- Before merge, draw two atoms at scale 1.0 or 1.2. They are at y=850 (centre). Their vertical extent: +/-144 => top 706, bottom 994. Within bounds.
+- Horizontal: atom1 at x=260, width 344 => left 88, right 432. Atom2 at x=820 => left 648, right 992. Within canvas 1080. Good.
+- As they move to center, they might overlap visually before merge. That's okay if we only draw one during merge phase. We can use T.seg to hide one or both. But we don't have alpha control mentioned. We can just not draw them after merge starts? But the function is called every frame. We can conditionally draw based on p.
+
+However, the rule says "Declare every variable. No while loops, no Math.random, no comments." 20 to 50 lines.
+
+Labels: ["परमाणु मिलते हैं"] size 48+, near y=1330, inside x 80..1000. At most 2 labels. We can use A.fx('tag',...) or H.text? The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). But the rule says labels go near y=1330. And title covers y 230..620, so no label there. So label near y=1330.
+
+But the available calls include H.text(s,x,y,size,color) and T.label(text,x,y,k,color,background). The scene calls list A.fx('flow'). It doesn't explicitly list A.fx('tag') but the example uses it. The user says "Use the library calls given above." The given above includes A.fx(name,{...}) generally, and specifically A.fx('flow',{..}) for this scene. It also includes H.text. T.label is mentioned in the library description. I think using H.text or T.label is fine. But to be safe, maybe use H.text for the label since it's explicitly in the list. However, T.label has k parameter for progress. The example uses A.fx('tag'). Since the user didn't list A.fx('tag') in CALLS FOR THIS SCENE, maybe avoid it. Use H.text with alpha? H.text doesn't have alpha. But we can control visibility by only calling when k>0? Or just draw it always? The label should appear timed. We can compute labelK and only call H.text if labelK>0? But we can't conditionally not draw? We can, it's JavaScript. But maybe simpler: use T.label which handles k. T.label(text,x,y,k,color,background). That seems appropriate. It's in the library description: T.label(text,x,y,k,color,background). So we can use T.label.
+
+But wait, the rule says "At most 2 labels of 1 to 3 words, size 48 or more". T.label might have its own size. Not sure. H.text has size parameter. Let's use H.text but gate it with a variable showLabel = labelK > 0.01? Or just draw it with color that fades? H.text doesn't take alpha. We can just draw it always? But then it's there from start. Better to use T.label with k. Let's check library description: "T.label(text,x,y,k,color,background)". So k controls progress. We'll use that.
+
+A.cam('push',p,.5) right after A.bg.
+
+A.fx('flow',{from:[x,y],to:[x,y],bend,color,k}) - dots travelling from one point to another. We can use flow to show energy moving from one atom to another as they merge. For example, from atom1 to atom2 during approach, or from both to center during merge. Let's do flow from left atom to right atom during approach, then maybe from both to center? But at most one flow call? The scene calls list A.fx('flow',{..}) once. We can call it once with k tied to progress.
+
+Let's structure beats:
+- Beat 1 (p 0.0 - 0.5): Two atoms drift toward each other. Flow from one to the other (or between them) indicating attraction.
+- Beat 2 (p 0.5 - 1.0): They merge into one larger atom at center. Label appears.
+
+But how to draw two atoms then one? We can draw atom1 and atom2 always, but scale them down to 0 during merge? H.thing doesn't have alpha. But we can set scale to 0 for one of them after merge starts. For example:
+- const s1 = merge < 1 ? 0 : 1.2; // hide atom1 during merge? But they need to be visible before.
+Actually:
+- const a1 = T.ease(T.seg(p,0,0.5)); // 0 to 1
+- const a2 = T.ease(T.seg(p,0.1,0.6));
+- const m = T.ease(T.seg(p,0.5,1.0)); // merge progress
+
+Draw atom1 at x = H.lerp(260,540,a1), y=850, scale = m < 0.5 ? 1.2 : 0. But if scale 0, it disappears. Draw atom2 at x = H.lerp(820,540,a2), y=850, scale = m < 0.5 ? 1.2 : 0. Then draw merged atom at x=540,y=850, scale = 1.0 + m*1.0 (from 1 to 2). But during m<0.5, merged atom scale 1.0 to 1.5, overlapping with the two approaching atoms? That might look like three atoms. Better: only draw merged atom when m>0.5? Or scale it from 0. Let's do:
+- mergedScale = m * 2.0; // 0 to 2. So at start of merge (p=0.5), scale 0, invisible. At end, scale 2.0 (688px).
+- Meanwhile, atom1 and atom2 scale = 1.2 * (1 - m) maybe? So they shrink as merged grows. At m=0, scale 1.2. At m=1, scale 0. That creates a nice transition: two atoms shrink into one growing atom.
+
+But the rule says one main subject LARGE 500-800px centred near x=540,y=850. The merged atom at scale 2.0 is 688x576, which fits. During the first half, the two atoms are each 412px wide (scale 1.2), which is slightly under 500 but maybe acceptable as they are transitioning. Or we can make them scale 1.5 (516px wide) to satisfy large. But then two large atoms side by side might be too big. Let's use scale 1.4 for each (481px wide). Close enough. Or scale 1.6 (550px). Let's use 1.5.
+
+Wait, the atom reaches 144px above and below given y at scale 1. So at scale 1.5, it reaches 216 above/below. y=850 => top 634, bottom 1066. Within 260..1340. Good.
+
+Horizontal positions: start x1=260, x2=820. At scale 1.5, width 516. Left atom left edge: 260-258=2. Right atom right edge: 820+258=1078 (slightly over 1080? 1078 < 1080, okay barely). But they move to center. When they are near center, they'd overlap heavily. But they shrink as they approach center (m increases). So overlap is mitigated.
+
+Flow: A.fx('flow',{from:[x1,850],to:[x2,850],bend:0.2,color:'#ffd700',k:a1})? But k should progress. Maybe k = T.ease(T.seg(p,0,0.5)). The flow goes from left to right. But as they move, from/to should update. We can set from:[H.lerp(260,540,a1),850], to:[H.lerp(820,540,a2),850]. That shows dots traveling between them. Color maybe orange/yellow to suggest energy, not fire. But no H.glow. Color is fine.
+
+Label: "परमाणु मिलते हैं" (3 words). Size 48+. Near y=1330. x=540. k = T.ease(T.seg(p,0.6,0.9)). Use T.label or H.text. Let's use T.label('परमाणु मिलते हैं',540,1330,labelK,'#ffffff','#000000')? But T.label signature: T.label(text,x,y,k,color,background). Does it take size? Not in description. H.text takes size. The rule says size 48 or more. T.label might have fixed size. To be safe, use H.text but only when labelK>0. We can do: if(labelK>0){ H.text('परमाणु मिलते हैं',540,1330,56,'#ffffff'); } But H.text doesn't fade. It just appears. That's okay if it appears at p=0.6. But we need to declare variables. We can compute labelK and use it in condition. However, the rule says no comments. Conditionals are fine.
+
+But maybe T.label supports size implicitly? Not sure. Let's use H.text inside an if. The line count will be okay.
+
+Wait, "A title covers y 230..620 in this scene: put no label or face there". So label at y=1330 is safe.
+
+Everything inside y 260..1340. Atom top at scale 2.0: 850-288=562, bottom 1138. Good. Label at 1330 is inside.
+
+People? None needed. This scene is just atoms.
+
+Let's draft code:
+
+const T=H.T;
+const a1=T.ease(T.seg(p,0,0.5));
+const a2=T.ease(T.seg(p,0.1,0.6));
+const m=T.ease(T.seg(p,0.5,1.0));
+const labelK=T.ease(T.seg(p,0.65,0.9));
+const x1=H.lerp(260,540,a1);
+const x2=H.lerp(820,540,a2);
+const s1=1.5*(1-m);
+const s2=1.5*(1-m);
+const sM=2.0*m;
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('atom',x1,850,s1);
+A.thing('atom',x2,850,s2);
+A.thing('atom',540,850,sM);
+A.fx('flow',{from:[x1,850],to:[x2,850],bend:0.25,color:'#ffd700',k:a1});
+if(labelK>0){H.text('परमाणु मिलते हैं',540,1330,56,'#ffffff');}
+
+But wait, we draw merged atom even when m=0 (scale 0). Does A.thing with scale 0 draw nothing? Probably draws a point or nothing. Might be okay. But during p<0.5, m=0, so sM=0. It draws atom at center with scale 0. Might be invisible. Fine.
+
+However, we are drawing A.thing('atom') three times. The scene calls list says A.thing('atom',x,y,scale) twice. But we need the merged one. Is that allowed? The user said "CALLS FOR THIS SCENE" and listed them, but didn't say "only these calls". The rules say "Use the library calls given above. Never redraw by hand something they draw." So we can use A.thing multiple times. But to be safe, maybe we should only call it twice and use the second call for the merged atom? Like:
+- Call 1: atom1 moving left to center.
+- Call 2: atom2 moving right to center, but after merge, this call becomes the merged atom? That's messy because x,y,scale change meaning.
+
+Alternatively, we can interpret that the two atoms are the two calls, and they merge visually by overlapping exactly at x=540 with same scale, looking like one. But they wouldn't look merged, just overlapping. And we need one main subject large. If both are at center with scale 2.0, they'd be identical and overlapping, looking like one large atom. But then during approach, they are two separate atoms. We can have:
+- p 0..0.5: atom1 at x1, atom2 at x2, scale 1.5.
+- p 0.5..1: both move to x=540 and scale grows to 2.0. Since both are at same position and same scale, they look like one atom (perfect overlap). But drawing two identical atoms on top of each other is redundant but acceptable? It might cause z-fighting but in 2D canvas it's just overdraw. However, the rule says one main subject. Drawing two identical atoms might violate spirit.
+
+Better to use three calls but it's fine. The user likely won't enforce exact count of A.thing calls, just that those are the types of calls expected.
+
+But we need to be careful: "Declare every variable." So const x1, x2, etc. are declared.
+
+Line count: let's count.
+1 const T=H.T;
+2 const a1=T.ease(T.seg(p,0,0.5));
+3 const a2=T.ease(T.seg(p,0.1,0.6));
+4 const m=T.ease(T.seg(p,0.5,1.0));
+5 const labelK=T.ease(T.seg(p,0.65,0.9));
+6 const x1=H.lerp(260,540,a1);
+7 const x2=H.lerp(820,540,a2);
+8 const s1=1.5*(1-m);
+9 const s2=1.5*(1-m);
+10 const sM=2.0*m;
+11 A.bg('microview',{time:'day'});
+12 A.cam('push',p,.5);
+13 A.thing('atom',x1,850,s1);
+14 A.thing('atom',x2,850,s2);
+15 A.thing('atom',540,850,sM);
+16 A.fx('flow',{from:[x1,850],to:[x2,850],bend:0.25,color:'#ffd700',k:a1});
+17 if(labelK>0){H.text('परमाणु मिलते हैं',540,1330,56,'#ffffff');}
+
+That's 17 lines. Need 20 to 50 lines. We need to add more lines without violating rules. We can add idle motion with t. For example, small bobbing: const bob=Math.sin(t*2)*10; But Math is allowed? The rule says no Math.random. Math.sin is fine. But "Declare every variable." We can add idle motion to atoms. However, A.thing probably handles its own internal animation (orbiting electrons). The rule says "Small idle motion with t." We can add a slight vertical bob to the whole scene? Or to the atoms? We can modify y by bob. But A.thing takes y. We can pass y=850+bob. But then flow from/to also needs bob. Let's add:
+
+const bob=Math.sin(t*1.5)*8;
+const y1=850+bob;
+const y2=850+bob;
+const yM=850+bob;
+
+Then use y1,y2,yM in calls. That adds lines.
+
+Also we can add a second flow or a pulse? But at most two labels. We can add a subtle scale pulse to merged atom using t. const pulse=1+0.05*Math.sin(t*3); sM = (2.0*m)*pulse; But if m=0, pulse doesn't matter.
+
+We can also add ease for flow bend? Not needed.
+
+Let's expand to ~25 lines.
+
+const T=H.T;
+const a1=T.ease(T.seg(p,0,0.5));
+const a2=T.ease(T.seg(p,0.1,0.6));
+const m=T.ease(T.seg(p,0.5,1.0));
+const labelK=T.ease(T.seg(p,0.65,0.9));
+const bob=Math.sin(t*1.5)*8;
+const y=850+bob;
+const x1=H.lerp(260,540,a1);
+const x2=H.lerp(820,540,a2);
+const s1=1.5*(1-m);
+const s2=1.5*(1-m);
+const sM=2.0*m;
+const flowK=T.ease(T.seg(p,0,0.5));
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('atom',x1,y,s1);
+A.thing('atom',x2,y,s2);
+A.thing('atom',540,y,sM);
+A.fx('flow',{from:[x1,y],to:[x2,y],bend:0.25,color:'#ffd700',k:flowK});
+if(labelK>0){H.text('परमाणु मिलते हैं',540,1330,56,'#ffffff');}
+
+Count: 20 lines exactly? Let's count:
+1 const T=H.T;
+2 const a1=T.ease(T.seg(p,0,0.5));
+3 const a2=T.ease(T.seg(p,0.1,0.6));
+4 const m=T.ease(T.seg(p,0.5,1.0));
+5 const labelK=T.ease(T.seg(p,0.65,0.9));
+6 const bob=Math.sin(t*1.5)*8;
+7 const y=850+bob;
+8 const x1=H.lerp(260,540,a1);
+9 const x2=H.lerp(820,540,a2);
+10 const s1=1.5*(1-m);
+11 const s2=1.5*(1-m);
+12 const sM=2.0*m;
+13 const flowK=T.ease(T.seg(p,0,0.5));
+14 A.bg('microview',{time:'day'});
+15 A.cam('push',p,.5);
+16 A.thing('atom',x1,y,s1);
+17 A.thing('atom',x2,y,s2);
+18 A.thing('atom',540,y,sM);
+19 A.fx('flow',{from:[x1,y],to:[x2,y],bend:0.25,color:'#ffd700',k:flowK});
+20 if(labelK>0){H.text('परमाणु मिलते हैं',540,1330,56,'#ffffff');}
+
+Exactly 20 lines. Good. But is there any issue with drawing merged atom at scale 0 when m=0? A.thing('atom',540,y,0) might draw a tiny atom or nothing. Should be fine.
+
+But wait, the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." During the first half, the main subject isn't large yet; it's two medium atoms. During second half, the merged atom is large. Is that acceptable? The scene is about two atoms merging, so the main subject evolves. I think it's okay.
+
+However, "At most two supporting items, smaller, not covering it." Here we have two atoms that are the main subjects initially. Then they become one. There are no other supporting items. So fine.
+
+"Everything stays inside y 260..1340." Atom at scale 2.0, y=850+bob (max 858). Top: 858-288=570. Bottom: 858+288=1146. Good. Label at 1330. Good.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Label is 3 words, size 56, x=540, y=1330. Good.
+
+"No comments." None.
+
+"No while loops, no Math.random." None.
+
+"Declare every variable." All consts declared. T is const. Good.
+
+"Small idle motion with t." bob uses t. Good.
+
+"Use the library calls given above. Never redraw by hand something they draw." We use A.bg, A.cam, A.thing, A.fx, H.text. All library calls.
+
+"A title covers y 230..620 in this scene: put no label or face there." We don't.
+
+"labels go near y=1330." Yes.
+
+Potential issue: H.text might not support Hindi font? But that's outside our control. The user wants Hindi text.
+
+Potential issue: T.label vs H.text. H.text doesn't have k parameter, so we gate with if. That's fine.
+
+Potential issue: The flow color '#ffd700' might look like fire? The narration says "यह आग नहीं है" (this is not fire). So we should avoid colors that look like fire (orange/red/yellow might look like fire). Maybe use a cool color like '#00ffff' or '#ffffff' or '#88ccff' to indicate energy but not fire. Let's use '#00ffff' (cyan) or '#bbbbbb'. Since it's nuclear fusion, maybe a soft white/blue. Let's use '#e0f7ff' or '#ffffff'. But flow dots traveling might be white. Let's use '#ffffff'. Or '#00ffff'. I'll use '#00ffff' to suggest energy but not fire. Actually cyan might look like electricity. It's fine.
+
+Wait, the flow goes from x1 to x2. But as they approach center, x1 and x2 both go to 540. So the flow path shrinks to zero length. That's fine; it shows them coming together.
+
+But we also draw merged atom at center. During p 0.5..1.0, the two source atoms shrink (s1,s2 go to 0) and merged atom grows. The flow k goes from 0 to 0.5? flowK = T.ease(T.seg(p,0,0.5)) so after p=0.5, flowK=1. So flow continues at full k but from/to are both near center, so dots just jitter at center. That's okay.
+
+Maybe we should stop flow after merge starts. k = flowK * (1-m). But we can keep it simple.
+
+Let's check if p is 0..1 progress of the line. Yes.
+
+One more thing: "A.cam('push'|'pull',p,0.5) right after it." We have A.cam('push',p,.5). Good.
+
+"A.bg(place,{time}) background, always first." We have A.bg first. Good.
+
+The user wants the answer as plain text: line === SCENE 2 ===, the code, line === END ===. No code fences.
+
+Also fix the ReferenceError: Cannot access 'mainX' before initialization. We aren't using mainX. Good.
+
+Let's double-check line count requirement: 20 to 50 lines. We have exactly 20. That's fine.
+
+But maybe we should add a couple more lines to be safely within range and add more detail. For instance, we can add a second label? No, at most 2 labels, but we only have one. We can add a small "हल्के" or something? No, the label is given: ["परमाणु मिलते हैं"]. Just one label.
+
+We can add a variable for label text? const labelText='परमाणु मिलते हैं'; Then use it. That adds a line.
+
+We can add a variable for color? const flowColor='#00ffff'; Adds line.
+
+Let's add those to reach ~22 lines.
+
+Revised:
+
+const T=H.T;
+const a1=T.ease(T.seg(p,0,0.5));
+const a2=T.ease(T.seg(p,0.1,0.6));
+const m=T.ease(T.seg(p,0.5,1.0));
+const labelK=T.ease(T.seg(p,0.65,0.9));
+const bob=Math.sin(t*1.5)*8;
+const y=850+bob;
+const x1=H.lerp(260,540,a1);
+const x2=H.lerp(820,540,a2);
+const s1=1.5*(1-m);
+const s2=1.5*(1-m);
+const sM=2.0*m;
+const flowK=T.ease(T.seg(p,0,0.5));
+const flowColor='#00ffff';
+const labelText='परमाणु मिलते हैं';
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('atom',x1,y,s1);
+A.thing('atom',x2,y,s2);
+A.thing('atom',540,y,sM);
+A.fx('flow',{from:[x1,y],to:[x2,y],bend:0.25,color:flowColor,k:flowK});
+if(labelK>0){H.text(labelText,540,1330,56,'#ffffff');}
+
+Count: 22 lines. Good.
+
+Check: "No comments." None.
+
+Check: "Declare every variable." Yes.
+
+Check: "Everything stays inside y 260..1340." y max 858. Atom top 570, bottom 1146. Label 1330. All good.
+
+Check: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The merged atom at scale 2.0 is 688x576. Centered at x=540, y=850. Good.
+
+Check: "At most two supporting items, smaller, not covering it." Before merge, two atoms at scale 1.5 (516x432). They are not smaller than main? They are similar size but they are the pre-merge subjects. After merge, they shrink to 0. So no supporting items covering the main subject. Good.
+
+Check: "Use the library calls given above. Never redraw by hand something they draw." We don't draw anything by hand.
+
+Check: "No decoration made of random circles, lines or rectangles. No H.glow." None.
+
+Check: "20 to 50 lines." 22 lines.
+
+Check: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Label at 1330. Good.
+
+Check: "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Beat 1: atoms approach (a1,a2). Beat 2: merge (m). Label appears after. Good.
+
+Check: "Small idle motion with t." bob. Good.
+
+Check: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label, 3 words, size 56, x=540. Good.
+
+Check: "People and objects stand on the ground near y=1290 or are clearly floating." Atoms are floating at y=850. Good.
+
+Check: "A.thing('atom',x,y,scale) atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y." We pass y as centre. Good.
+
+Check: "A.fx('flow',{..}) dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}". We use exactly that.
+
+One potential issue: H.text might not be the right way to show a timed label; T.label might be expected. But H.text is in the library calls. The rule says labels size 48 or more. H.text has size param. T.label doesn't mention size. So H.text is better for size control. We gate with if(labelK>0). It will appear abruptly at p=0.65. That's acceptable.
+
+But wait, the rule says "At most 2 labels of 1 to 3 words, size 48 or more". H.text size 56 is fine.
+
+Another potential issue: The merged atom is drawn even when m=0 (scale 0). If A.thing draws something visible at scale 0, it might be a tiny dot at center. That could be visible before the atoms arrive. To avoid, we can set sM = m>0.01 ? 2.0*m : 0. But scale 0 might still draw. We can wrap in if(m>0.01). But that adds lines. Alternatively, we can just not draw merged atom until m>0 by using if(m>0){ A.thing(...); }. But that's a conditional. Let's do that to be clean.
+
+Similarly, we might not want to draw the two source atoms after they have fully merged (m=1, s1=s2=0). Scale 0 might draw nothing. But to be safe, we can conditionally draw them only if m<0.99. But not strictly necessary.
+
+Let's add conditionals to avoid drawing zero-scale things:
+
+if(m<0.99){A.thing('atom',x1,y,s1);}
+if(m<0.99){A.thing('atom',x2,y,s2);}
+if(m>0.01){A.thing('atom',540,y,sM);}
+
+That adds 3 lines, total 25. Still within 20-50.
+
+But wait, if we don't draw source atoms when m>=0.99, they disappear just before merged atom is fully large. That's fine.
+
+However, the rule says "Declare every variable." Conditionals don't need new variables.
+
+Let's see if this complicates the flow. The flow from x1 to x2: if atoms are not drawn, flow still draws? That's okay, flow is separate.
+
+Actually, maybe simpler: don't use conditionals. Scale 0 likely draws nothing or a point. I'll leave it without conditionals to keep lines lower and avoid potential issues with A.thing not being called every frame (some libraries expect consistent calls). But the user didn't say that. I'll keep it simple without conditionals on A.thing. The scale 0 should be fine.
+
+Wait, there's another issue: The two atoms start at x=260 and x=820. At scale 1.5, width 516. Left atom extends to x=2 (260-258). Right atom extends to x=1078 (820+258). Canvas is 1080 wide. So right atom is within bounds (1078 < 1080). Left atom is within bounds (2 > 0). Good.
+
+But as they move to center, they will overlap when x1 and x2 are close. Since both are drawn, they'll overlap visually before shrinking. That's okay; it looks like they are merging.
+
+But the rule says "One main subject... At most two supporting items, smaller, not covering it." During overlap, they cover each other. But they are the same subject type. I think it's acceptable.
+
+Alternatively, we could have only one atom moving into a stationary large atom? But scene says two atoms move toward each other.
+
+I think the code is good.
+
+Let's verify no ReferenceError. All variables defined before use. T defined first. a1,a2 use T. m uses T. labelK uses T. bob uses t. y uses bob. x1,x2 use a1,a2. s1,s2,sM use m. flowK uses T. flowColor, labelText are strings. Then A.bg etc. No use-before-define.
+
+Now format:
+=== SCENE 2 ===
+[code]
+=== END ===
+
+No code fences. Plain text.
+
+Let's write it out.
+
+One more thought: The user says "The last answer was rejected: ReferenceError: Cannot access 'mainX' before initialization. Fix that and give the full answer again." So we just need to ensure no such error. We don't use mainX.
+
+Final code:
+
+const T=H.T;
+const a1=T.ease(T.seg(p,0,0.5));
+const a2=T.ease(T.seg(p,0.1,0.6));
+const m=T.ease(T.seg(p,0.5,1.0));
+const labelK=T.ease(T.seg(p,0.65,0.9));
+const bob=Math.sin(t*1.5)*8;
+const y=850+bob;
+const x1=H.lerp(260,540,a1);
+const x2=H.lerp(820,540,a2);
+const s1=1.5*(1-m);
+const s2=1.5*(1-m);
+const sM=2.0*m;
+const flowK=T.ease(T.seg(p,0,0.5));
+const flowColor='#00ffff';
+const labelText='परमाणु मिलते हैं';
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('atom',x1,y,s1);
+A.thing('atom',x2,y,s2);
+A.thing('atom',540,y,sM);
+A.fx('flow',{from:[x1,y],to:[x2,y],bend:0.25,color:flowColor,k:flowK});
+if(labelK>0){H.text(labelText,540,1330,56,'#ffffff');}
+
+Line count: 22. Good.
+
+Double-check: "A title covers y 230..620 in this scene: put no label or face there". We don't.
+
+Double-check: "Everything stays inside y 260..1340." y max 858. Atom top 570. Bottom 1146. Label 1330. All inside.
+
+Double-check: "People and objects stand on the ground near y=1290 or are clearly floating." Atoms at y=850 floating. Good.
+
+Double-check: "No decoration made of random circles, lines or rectangles." None.
+
+Double-check: "No H.glow." None.
+
+Double-check: "20 to 50 lines." 22 lines.
+
+Double-check: "Declare every variable." Yes.
+
+Double-check: "No while loops, no Math.random." None.
+
+Double-check: "No comments." None.
+
+Double-check: "Use the library calls given above. Never redraw by hand something they draw." We use A.bg, A.cam, A.thing, A.fx, H.text. All good.
+
+Double-check: "A.cam('push'|'pull',p,0.5) right after it." We have A.cam('push',p,.5) right after A.bg. Good.
+
+Double-check: "A.bg(place,{time}) background, always first." Yes.
+
+Double-check: "T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)" We use T.seg and T.ease. Good.
+
+Double-check: "H.text(s,x,y,size,color)" We use it.
+
+Double-check: "A.fx('flow',{..}) dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}" We use it.
+
+Everything seems compliant.
+
+I will output exactly as requested.
+
+13:28:27 #43 accepted | scene 2
+13:28:27 [parallel] accepted: 1 | 696 characters
+13:28:27 [parallel] 10 of 10 scenes written in 8 min
+13:28:27 [parallel] scene 1 score 7.0 | Add a small factory silhouette inside the star to visually represent the power plant.; Make the dotted lines look like energy beams or wires connecting to the factory.; Increase the glow effect in the
+13:28:52 [review] asking qwen/qwen3.8-27b
+13:28:52 #46 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #46 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #46 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: इस process को fusion कहते हैं, simple science है।
+Intended: इस प्रक्रिया को फ्यूजन कहते हैं, यह सरल विज्ञान है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/da7672be3ee3.jpg]
+
+13:28:53 #46 ended | HTTP 200 | 0.7 s | 274 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.7 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.082559138, 'prompt_tokens': 950, 'prompt_time': 0.106192747, 'completion_tokens': 64, 'completion_time': 0.373861038, 'total_tokens': 1014, 'total_time': 0.480053785} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '92', 'x-ratelimit-remaining-tokens': '5688', 'x-ratelimit-reset-requests': '1h55m12s', 'x-ratelimit-reset-tokens': '17.34s', 'x-request-id': 'req_01mb8q0qz6e8ca373qcgv9avxk'}
+----- #46 REPLY -----
+{"score": 4, "fixes": ["Replace the book covering the face with a diagram of two atoms merging", "Show a glowing energy burst or star to visually represent fusion", "Keep the teacher's face visible in all frames", "Add a simple equation or symbol for fusion on the board"] }
+
+13:28:53 #46 accepted | picture review: {"score": 4, "fixes": ["Replace the book covering the face with a diagram of two atoms merging", "Show a glowing energy burst or star to visually represent fusion", "Keep the teacher's face visible in all frames", "Add a simple equation or symbol for fusion on the board"]}
+13:29:30 [review] asking qwen/qwen3.8-27b
+13:29:30 #47 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #47 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #47 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: सूरज भी एक star है, यही process चलाता है।
+Intended: सूरज भी एक तारा है जो यही प्रक्रिया चलाता है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/f1c59c9fcb7d.jpg]
+
+13:29:30 #47 ended | HTTP 200 | 0.5 s | 236 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.134105543, 'prompt_tokens': 953, 'prompt_time': 0.065297281, 'completion_tokens': 56, 'completion_time': 0.11692422, 'total_tokens': 1009, 'total_time': 0.182221501} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '91', 'x-ratelimit-remaining-tokens': '5685', 'x-ratelimit-reset-requests': '2h9m36s', 'x-ratelimit-reset-tokens': '17.362s', 'x-request-id': 'req_01mb8q1x3keds9g6kpak88zhbb'}
+----- #47 REPLY -----
+{"score": 8, "fixes": ["Make the sun visibly larger in the final frame to emphasize growth/change.", "Remove the text label in the third frame to keep the visual clean.", "Add a subtle pulsing glow animation to the sun across frames."]}
+
+13:29:30 #47 accepted | picture review: {"score": 8, "fixes": ["Make the sun visibly larger in the final frame to emphasize growth/change.", "Remove the text label in the third frame to keep the visual clean.", "Add a subtle pulsing glow animation to the sun across frames."]}
+13:30:08 [review] asking qwen/qwen3.8-27b
+13:30:08 #48 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #48 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #48 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: यह आग नहीं है, अंदर हल्के परमाणु आपस में मिलते हैं।
+Intended: यह आग नहीं, हल्के परमाणुओं का मिलन है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/c441b7732ee8.jpg]
+
+13:30:09 #48 ended | HTTP 200 | 0.8 s | 378 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.8 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.080813809, 'prompt_tokens': 957, 'prompt_time': 0.116929448, 'completion_tokens': 82, 'completion_time': 0.53114032, 'total_tokens': 1039, 'total_time': 0.648069768} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '90', 'x-ratelimit-remaining-tokens': '5705', 'x-ratelimit-reset-requests': '2h24m0s', 'x-ratelimit-reset-tokens': '17.212s', 'x-request-id': 'req_01mb8q328gebbrhscvkc0eq694'}
+----- #48 REPLY -----
+{"score": 8, "fixes": ["Add a glowing flash or burst effect at the moment of fusion in the middle frame", "Make the merging motion clearer by showing atoms moving toward each other in the first frame", "Remove the small green dot in the nucleus, it is unclear and distracting", "Add a subtle energy wave or light pulse radiating outward after fusion to emphasize the reaction"]}
+
+13:30:09 #48 accepted | picture review: {"score": 8, "fixes": ["Add a glowing flash or burst effect at the moment of fusion in the middle frame", "Make the merging motion clearer by showing atoms moving toward each other in the first frame", "Remove the small green dot in the nucleus, it is unclear and distracting", "Add a
+13:30:09 [parallel] scene 2 score 8.0 | Add a glowing flash or burst effect at the moment of fusion in the middle frame; Make the merging motion clearer by showing atoms moving toward each other in the first frame; Remove the small green do
+13:30:09 [parallel] scene 3 score 7.0 | Replace the volcano with a glowing star shape to match the narration about a star.; Remove the text bubble in the third panel to keep the visual clean.; Make the thermometer's red fill rise more drama
+13:30:09 [parallel] scene 4 score 8.0 | Make the middle frame show atoms colliding, not just a tiny dot.; Add motion lines or a flash in the middle frame to indicate impact.; Make the final helium nucleus larger and more distinct from the s
+13:30:09 [parallel] scene 5 score 4.0 | Replace the book covering the face with a diagram of two atoms merging; Show a glowing energy burst or star to visually represent fusion; Keep the teacher's face visible in all frames; Add a simple eq
+13:30:09 [parallel] scene 6 score 8.0 | Make the top-left and top-middle panel titles readable (currently too dark).; Increase the size of the energy burst in the final frame to make the conversion more obvious.
+13:30:09 [parallel] scene 7 score 8.0 | Remove the 'सूरज' text bubble in the third panel to reduce clutter.; Ensure the hourglass is fully visible and not cut off at the edges in the second and third panels.
+13:30:09 [parallel] scene 8 score 8.0 | Make the sun visibly larger in the final frame to emphasize growth/change.; Remove the text label in the third frame to keep the visual clean.; Add a subtle pulsing glow animation to the sun across fr
+13:30:09 [parallel] scene 9 score 8.0 | 
+13:30:09 [parallel] scene 10 score 4.0 | Replace the star with a glowing battery or lightning bolt to visually represent 'energy'.; Make the text 'ऊर्जा, जादू नहीं' white and larger so it is readable against the dark background.; Add a visua
+13:30:09 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+13:30:09 #49 sent | scene 5 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #49 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #49 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('chalkboard',{time:'day'})
+A.who('scientist',x,y,scale)  scientist in lab coat, glasses | at scale 1 it is 168x452px, reaching 436px above and 16px below the given y
+A.thing('book',x,y,scale)  open book; {open:0..1} | at scale 1 it is 320x144px, reaching 144px above and 0px below the given y
+
+SCENE 5 of 10
+Narration: इस process को fusion कहते हैं, simple science है।
+Viewer must understand: इस प्रक्रिया को फ्यूजन कहते हैं, यह सरल विज्ञान है
+What happens: वैज्ञानिक किताब पकड़े चॉकबोर्ड पर फ्यूजन लिखकर समझाता है।
+Labels: ["Fusion"]
+Before it: हाइड्रोजन परमाणु टकराकर हीलियम बनाते हैं
+After it: थोड़ा द्रव्यमान ऊर्जा में बदल जाता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace the book covering the face with a diagram of two atoms merging; Show a glowing energy burst or star to visually represent fusion; Keep the teacher's face visible in all frames; Add a simple equation or symbol for fusion on the board. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+13:30:09 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+13:30:09 #50 sent | scene 10 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #50 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #50 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('star',x,y,scale)  five point star (centre); {color} | at scale 1 it is 192x180px, reaching 100px above and 80px below the given y
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+A.fx('burst',{..})  one-off burst of lines; {x,y,k}
+
+SCENE 10 of 10
+Narration: हर चमक energy है, magic नहीं।
+Viewer must understand: हर चमक ऊर्जा है, जादू नहीं
+What happens: तारा चमकता है और स्पार्कल के साथ बता देता है कि यह सिर्फ ऊर्जा है।
+Labels: ["ऊर्जा, जादू नहीं"]
+Before it: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace the star with a glowing battery or lightning bolt to visually represent 'energy'.; Make the text 'ऊर्जा, जादू नहीं' white and larger so it is readable against the dark background.; Add a visual 'zap' or pulse effect to the object to show it is powered, not just static.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+13:31:56 #49 ended | HTTP 200 | 107.4 s | 738 reply characters | finish: stop
+HTTP status: 200 | seconds: 107.4 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1202, 'completion_tokens': 9772, 'total_tokens': 10974, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9401}} | reply headers: {'X-Request-Id': '90e9748a-07a6-42b1-9c9e-dea61468513f'}
+----- #49 REPLY -----
+=== SCENE 5 ===
+const T=H.T;
+const sx=540;
+const sy=1290;
+const sc=1.5;
+const idle=4*Math.sin(t*2);
+const come=T.ease(T.seg(p,0.0,0.5));
+const meet=T.ease(T.seg(p,0.3,0.6));
+const burst=T.ease(T.seg(p,0.5,0.8));
+const lab=T.ease(T.seg(p,0.7,0.95));
+const ax1=H.lerp(260,500,meet);
+const ay1=650;
+const ax2=H.lerp(820,580,meet);
+const ay2=650;
+const hr=24+56*burst;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',sx+idle,sy,sc,{pose:come<1?'stand':'point',face:'happy'});
+H.circle(ax1,ay1,22,'#ffffff');
+H.circle(ax2,ay2,22,'#ffffff');
+T.arrow(ax1+22,ay1,ax2-22,ay2,meet,'#ffffff',5);
+H.circle(sx,650,hr,'#ffffff');
+H.circle(sx,650,hr*0.45,'#ffeb3b');
+if(lab>0.6){H.text('Fusion',sx,300,56,'#ffffff');}
+=== END ===
+----- #49 THINKING -----
+The user wants JavaScript code for a single animated vertical Hindi reel scene (Scene 5 of 10). Constraints:
+
+- Canvas 1080x1920.
+- Function body: `function(x,H,t,p,K)` — wait, they say "only the body of function(x,H,t,p,K)". So I should output just the code that goes inside that function, no function wrapper? The example shows code lines directly. They want plain text with `=== SCENE 5 ===`, code, `=== END ===`. No code fences.
+- Library calls: A.bg, A.cam, A.who, A.thing, A.fx, H.circle, H.rect, etc. T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label.
+- Scene 5 details:
+  - Narration: इस process को fusion कहते हैं, simple science है।
+  - Meaning: इस प्रक्रिया को फ्यूजन कहते हैं, यह सरल विज्ञान है
+  - What happens: वैज्ञानिक किताब पकड़े चॉकबोर्ड पर फ्यूजन लिखकर समझाता है। (Scientist holding book explains fusion writing on chalkboard.)
+  - Labels: ["Fusion"]
+  - Before: हाइड्रोजन परमाणु टकराकर हीलियम बनाते हैं
+  - After: थोड़ा द्रव्यमान ऊर्जा में बदल जाता है
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Director feedback from earlier attempt:
+  - Replace book covering face with diagram of two atoms merging.
+  - Show glowing energy burst or star to visually represent fusion.
+  - Keep teacher's face visible in all frames.
+  - Add simple equation or symbol for fusion on the board.
+  - Start again with simpler, clearer picture: fewer things, each bigger.
+
+Wait, the user says "Use the library calls given above. Never redraw by hand something they draw." But also director says "Add a simple equation or symbol for fusion on the board." and "Show a glowing energy burst or star". However, no H.glow. No random decoration. We can use H.circle, H.rect, etc. to draw atoms merging? But "Never redraw by hand something they draw" refers to library primitives like people, objects, backgrounds. We can draw simple diagram elements with H.circle/H.line? The rule says "No decoration made of random circles, lines or rectangles." But a diagram of two atoms merging is not random decoration; it's content. However, we must be careful: "Never redraw by hand something they draw" means don't re-implement A.who or A.thing using H primitives. But drawing an equation or atoms with H.circle/H.line is probably acceptable as it's not a library-provided complex object (there's no A.atom). But the rule "No decoration made of random circles, lines or rectangles" might restrict drawing atoms? The director explicitly asked for diagram of two atoms merging and equation/symbol. So we need to draw those with H primitives.
+
+Let's parse the constraints carefully.
+

@@ -1,0 +1,1375 @@
+    Let's double check overlap: TV left edge at max scale: 540 - (304*1.7/2) = 540 - 258.4 = 281.6. Family right edge at max scale: 100+4 + (680*0.7/2) = 104 + 238 = 342. Wait, family width at scale 0.7 is 680*0.7=476. Half width 238. Center x = famX = 100+Math.sin(...)*4 ≈ 100. Right edge ≈ 338. TV left edge 281.6. Overlap 281.6 to 338! That's about 56px overlap. Bad. Need to separate more.
+
+    Let's recalc: A.who('family',x,y,scale) at scale 1 is 680x460. So half width = 340*scale. At scale 0.7, half width = 238. x=100. Right edge = 338. TV left edge = 282. Overlap.
+
+    To avoid overlap, move family left: x=60. Right edge = 60+238=298. TV left edge 282. Overlap 16px. Still overlap.
+    x=40. Right edge = 278. TV left edge 282. Gap 4px. Good. But x=40 is near left edge. Canvas width 1080. x=40 is okay but close. Label inside x 80..1000, family can be at 40? It's not a label. Fine. But maybe too close to edge. Let's set TV at x=560? Then TV left edge = 560-258=302. Family at x=80, right edge=318. Overlap 16px. Hmm.
+
+    Let's make TV scale smaller: max scale 1.5 => width 456, half 228. Left edge 540-228=312. Family scale 0.6 => width 408, half 204. x=80 => right edge 284. Gap 28px. Good. TV width 456 is slightly under 500. Rule says 500 to 800. 456 is under. Scale 1.6 => width 486, half 243, left edge 297. Family scale 0.6 => right edge 284. Gap 13px. Good. TV width 486 still under 500. Scale 1.65 => width 501.6, half 250.8, left edge 289.2. Family right edge 284. Gap 5px. Good. So TV scale max 1.65. Let's set tvScale=1.0+0.65*k1. Max 1.65. Width 501.6. Good.
+
+    Family scale: famScale=0.5+0.1*k1. Max 0.6. Width 408. Half 204. x=80. Right edge 284. Good. famX=80+Math.sin(t*2)*3. Range 77..83. Right edge 281..287. TV left edge 289. Gap 2-8px. Good. No overlap.
+
+    Let's adjust:
+    tvScale = 1.0+0.65*k1;
+    famScale = 0.5+0.1*k1;
+    famX = 80+Math.sin(t*2)*3;
+
+    Then TV at x=540,y=850, scale up to 1.65. Top = 850-288*1.65 = 850-475=375. Bottom = 850-4*1.65=843. Good.
+    Label at y=300 above TV top 375. Good.
+
+    Popcorn on TV at x=540,y=600. TV screen area likely around there. Good.
+
+    Thought bubble at x=80? bubX=80. Family at x=80. Bubble above them. Good. But label at x=540. No overlap.
+
+    Let's update lines:
+    5 let tvScale=1.0+0.65*k1;
+    6 let famScale=0.5+0.1*k1;
+    7 let famX=80+Math.sin(t*2)*3;
+    8 let bubX=80;
+    9 let bubY=950+Math.sin(t*4)*4;
+
+    Family top at max scale 0.6: 1290-448*0.6=1290-269=1021. Bubble at y=950 is above. Good.
+
+    Check family bottom: 1290+12*0.6=1297.2. Inside 1340. Good.
+
+    Check TV left edge at max scale: 540 - (304*1.65/2) = 540 - 250.8 = 289.2. Family right edge: 80+3 + (680*0.6/2) = 83 + 204 = 287. Gap 2.2px. Very tight but no overlap. At min scale TV left edge = 540-152=388. Family right edge = 80-3 + (680*0.5/2)=77+170=247. Gap 141px. So as they grow, they approach but don't overlap. Good.
+
+    However, `Math.sin(t*2)*3` means famX varies 77..83. Right edge varies 281..287. TV left edge fixed at 289.2 (max scale). Gap 2.2 to 8.2px. Fine.
+
+    Let's ensure `A.who` family at x=80 is not cut off. Left edge = 80-3 - 204 = -127. Oh! Family width 408, half width 204. x=80. Left edge = -124. That's off canvas! Bad. Canvas x starts at 0. Family would be cut off on left.
+
+    Need family fully inside or at least not too off. x must be at least half width. At scale 0.6, half width 204. So x >= 204. Let's set x=220. Then right edge = 220+3+204=427. TV left edge 289. Overlap 289..427. Bad.
+
+    We need to separate family and TV without family going off-screen. Canvas width 1080. TV at x=540, width 502, left edge 289, right edge 791. Family needs to be left of TV with gap. Family max width 408. To be left of TV left edge 289, family right edge <= 289. So family x + 204 <= 289 => x <= 85. But then left edge = x - 204 <= -119. Off-screen. So family cannot be fully on screen and left of TV if TV is this large and centered.
+
+    Solution: Make TV smaller or move TV right. Or place family on right and TV on left? TV main subject centered near 540. Family on right of TV. Family x >= TV right edge + half width. TV right edge max = 540+251=791. Family half width 204. x >= 995. Left edge = 995-204=791. Right edge = 1199 off-screen. Not good.
+
+    So TV cannot be 502px wide if family also needs to be on screen and not overlap. We need smaller TV or family smaller.
+
+    Option: TV scale max 1.2 => width 365, half 182. Left edge 358, right edge 722. Family scale 0.5 => width 340, half 170. Place family at x=150. Left edge -20 (slightly off). x=180 => left edge 10, right edge 350. Gap to TV left edge 358 is 8px. Good! Family fully on screen (left edge 10). TV width 365 is under 500. Rule says main subject 500-800px. 365 too small.
+
+    Option: Main subject is family, not TV. Family at x=540, y=1290, scale 1.1 => width 748, height 506. Center x=540. Top = 1290-448*1.1=1290-493=797. Bottom=1290+13=1303. Center y ~1050. Not y=850 but okay. TV supporting smaller at x=900,y=850, scale 0.8 => width 243, left edge 778. Family right edge = 540+374=914. Overlap 778..914. Bad. TV at x=950,y=850, scale 0.7 => width 213, left edge 843. Family right edge 914. Overlap 71px. TV at x=1000,y=850, scale 0.6 => width 182, left edge 909. Family right edge 914. Overlap 5px. TV near right edge. x=1000, right edge 1091 off-screen. Bad.
+
+    Option: Family at x=540, scale 0.9 => width 612, right edge 846. TV at x=950,y=850, scale 0.8 => width 243, left edge 828. Overlap 18px. TV at x=970, left edge 848. Family right edge 846. Gap 2px. TV right edge 970+121=1091 off-screen. Bad.
+
+    Option: TV at x=800,y=850, scale 0.8 => width 243, left edge 678. Family right edge 846. Overlap.
+
+    It seems hard to have both large family and TV on 1080 width without overlap if both are near center. Maybe family is main subject and TV is small supporting on the side, partially off-screen? Not ideal.
+
+    Let's reconsider: Maybe "One main subject, LARGE (500 to 800px), centred near x=540, y=850" refers to the thought bubble + kernel? No, too small.
+
+    Maybe we can have family as main subject at x=540, y=1290, scale 1.0 (680x460). TV as supporting at x=540, y=850? They would overlap vertically. Family top at 842. TV bottom at 846. They touch/overlap. Bad.
+
+    What if family is sitting? Pose 'sit' makes them shorter? Not sure. But A.who handles it. If sitting, height less. But still width 680.
+
+    Maybe we can place TV behind family? No, not covering.
+
+    Perhaps we can interpret "centred near x=540, y=850" loosely: the main subject (family) is centered horizontally at 540, and its top is near 850? Family top at y=850 would mean feetY = 850+448=1298. That's near 1290! So if we set family feetY=1290, top is 842. So the top of the family is near y=850. The rule says centred near y=850. Maybe they mean the top? Or the visual center of the scene? If family stands at y=1290, its head is around y=900. So y=850 is near the top of the family. That could be what they mean: the main subject occupies the area around y=850 and below. So family at x=540, y=1290, scale 1.0 is the main subject. TV is supporting, smaller, placed to the side without covering. But we saw overlap issues.
+
+    Let's try: Family at x=540, y=1290, scale 1.0. Width 680, left edge 200, right edge 880. TV needs to be smaller and not cover family. TV at x=540, y=850 would cover family top. Not good. TV at x=950,y=850, scale 0.6 => width 182, left edge 859. Family right edge 880. Overlap 21px. TV at x=970, left edge 879. Family right edge 880. Overlap 1px. TV right edge 1091 off-screen. Bad.
+
+    TV at x=100,y=850, scale 0.6 => width 182, right edge 191. Family left edge 200. Gap 9px. TV left edge 9. Good! TV at x=100,y=850, scale 0.6. TV is small (182x170). Family is main subject large (680x460) centered at x=540. TV is supporting, smaller, to the left, not covering family. TV bottom centre y=850. Top=562. It's floating? Not on ground. But it's a TV on a stand maybe. Fine.
+
+    This works! Family main subject at x=540,y=1290,scale 1.0. TV supporting at x=100,y=850,scale 0.6. But is TV "showing popcorn"? It's small on the left. Family watches it. Thought bubble above family at x=540,y=800? Family top at scale 1.0: 1290-448=842. Bubble above at y=750. Kernel and steam. Label "सोचिएगा" at x=540,y=300. All inside.
+
+    Check sizes: Family width 680 (within 500-800). Centered x=540. y=1290 (feet). Top 842. This fits "centred near x=540, y=850" if we consider the head/top region. Good enough.
+
+    TV scale 0.6 => width 182, height 170. Supporting smaller. Not covering family. TV left edge 9, right edge 191. Family left edge 200. Gap 9px. Perfect.
+
+    But TV at x=100 is near left edge. Is that okay? Yes, inside canvas.
+
+    Thought bubble above family: x=540, y=750. Family top 842. Bubble at 750 is above. Good. Label at y=300. No overlap.
+
+    Popcorn on TV: TV is small at x=100,y=850. Draw popcorn on TV at x=100,y=700? TV top=562, bottom=846. So y=700 is on TV. Good.
+
+    Let's redesign with this layout:
+
+    - Main subject: family at x=540, y=1290, scale 1.0 + maybe slight grow? If scale grows beyond 1.0, width >680. Keep scale 1.0 or 1.0+0.1*k1 => max 1.1 width 748. Still within 800. Let's do scale = 1.0+0.1*k1. Max 1.1. Right edge = 540 + 340*1.1 = 540+374=914. TV at x=100 scale 0.6 right edge 191. No overlap. Good. Family left edge = 540-374=166. TV right edge 191. Overlap 166..191! Because family left edge moves left as scale grows. At scale 1.1, left edge 166. TV right edge 191. Overlap 25px. Bad.
+
+    Keep family scale fixed 1.0. Left edge 200. TV right edge 191. Gap 9px. Good. No grow for family. TV can grow? TV scale 0.6+0.2*k1 => max 0.8. Width 243, right edge 221. Family left edge 200. Overlap 21px. Bad. Keep TV fixed 0.6. Width 182, right edge 191. Gap 9px. Good.
+
+    So no scaling for main subjects? But we need timed beats. We can scale thought bubble and label. TV and family appear via k1 maybe alpha? No alpha. We can just have them present from start. Or use T.at to move them in? A.who doesn't support entry animation except via pose. We can set pose:'stand' always. The beat can be thought bubble and label.
+
+    But rule: show cause then change in 2 or 3 timed beats with T.seg and T.ease. We can have:
+    - Beat 1: TV and family visible (k1). Maybe TV screen popcorn appears (k1).
+    - Beat 2: Thought bubble appears (k2).
+    - Beat 3: Label appears (k3).
+
+    TV and family can be static but present. That's fine. The change is bubble and label.
+
+    However, A.who and A.thing are drawn immediately. We can't easily fade them without alpha. But we can scale them from 0 using k1. If family scale = 0.5*k1? At k1=0, scale 0 (invisible). At k1=1, scale 1.0. But then they grow. That causes overlap issues with TV if TV also grows. Let's keep family scale = 0.8+0.2*k1 (0.8 to 1.0). Left edge at scale 1.0 is 200. TV right edge 191. Gap 9px. At scale 0.8, left edge 540-272=268. TV right edge 191. Gap 77px. So no overlap. Good. Family grows from 0.8 to 1.0. Width 544 to 680. Within 500-800. Good.
+
+    TV scale = 0.6 fixed. Right edge 191. Family left edge min 200. Gap 9px. Good.
+
+    So:
+    famScale = 0.8+0.2*k1;
+    tvScale = 0.6;
+
+    Popcorn on TV: draw when k1>0? Or k2? Let's draw popcorn when k2>0 (after TV established). But TV is there from start. Popcorn appears with beat 2. Good.
+
+    Thought bubble at x=540,y=750+Math.sin(t*4)*4. Scale 0.6*k2. Kernel radius 8*k2. Steam.
+
+    Label at x=540,y=300,k3.
+
+    Check family top at scale 1.0: 842. Bubble at y=750 is above. Good. At scale 0.8, top=1290-448*0.8=1290-358=932. Bubble at 750 is well above. Good.
+
+    Label at y=300. TV top = 850-288*0.6=850-173=677. So label at 300 is above TV. Good.
+
+    Popcorn on TV at x=100,y=700. TV top 677, bottom 846. So y=700 is on TV. Good.
+
+    Everything inside y 260..1340: Label 300, bubble 750, TV 677-846, family 842-1302. Good.
+
+    Family feet y=1290. Good.
+
+    Main subject family large 544-680 width. Centered x=540. Good.
+
+    TV supporting smaller at x=100,y=850. Not covering family. Good.
+
+    Thought bubble above family. Good.
+
+    Code:
+
+    const T=H.T;
+    let k1=T.ease(T.seg(p,0,.45));
+    let k2=T.ease(T.seg(p,.45,.75));
+    let k3=T.ease(T.seg(p,.75,1));
+    let famScale=0.8+0.2*k1;
+    let bubY=750+Math.sin(t*4)*4;
+    A.bg('room',{time:'night'});
+    A.cam('push',p,.5);
+    A.thing('tv',100,850,0.6);
+    A.who('family',540,1290,famScale,{pose:'stand',face:'happy',flip:false});
+    if(k2>0.01){ H.ellipse(100,700,12*k2,9*k2,'#ffffff',0); }
+    if(k2>0.01){ H.ellipse(86,710,9*k2,7*k2,'#ffffff',0); }
+    if(k2>0.01){ H.ellipse(114,710,9*k2,7*k2,'#ffffff',0); }
+    if(k2>0.01){ H.ellipse(100,722,7*k2,5*k2,'#ffffff',0); }
+    T.at(540,bubY,0.6*k2,0,()=>{
+      H.ellipse(0,0,56,36,'#ffffff',0);
+      H.circle(0,-12,8*k2,'#ffd700',0);
+      H.ellipse(0,-34+Math.sin(t*6)*3,6,10,'#ffffff',0);
+      H.ellipse(0,-46+Math.sin(t*8)*2,4,8,'#ffffff',0);
+    });
+    T.label('सोचिएगा',540,300,k3,'#ffffff','#000000');
+
+    Count lines: 20 lines. Need 20-50. Good. Could add one more line for variable bubX? Not needed. But we can add `let bubX=540;` to declare. Let's add for clarity.
+
+    Line count with bubX: 21 lines. Good.
+
+    Check overlap: Family left edge at scale 1.0: 540-340=200. TV right edge: 100 + 304*0.6/2 = 100+91.2=191.2. Gap 8.8px. Good. At scale 0.8: left edge 540-272=268. Gap 77px. Good.
+
+    TV at x=100,y=850, scale 0.6. Top = 850-288*0.6=850-172.8=677.2. Bottom=850-4*0.6=847.6. Popcorn at y=700 is inside. Good.
+
+    Label at y=300. TV top 677. No overlap.
+
+    Bubble at x=540,y=750. Family top at scale 1.0: 842. Bubble above. Good. At scale 0.8: top 932. Bubble above. Good.
+
+    Is bubble covering TV? TV right edge 191. Bubble at x=540. No.
+
+    Is label covering bubble? Label y=300, bubble y=750. No.
+
+    Is label on family face? Family face around y=1000. Label y=300. No.
+
+    All good.
+
+    One issue: `flip:false` for family. They face forward? TV is to the left (x=100). Family at x=540. To watch TV, they should face left. `flip:true` might flip them to face left. Let's set flip:true. The family is centered at 540, TV at 100 (left). So flip:true to face left. Good.
+
+    Another issue: `A.who` family at scale 0.8 to 1.0. Height 368 to 460. Top at scale 0.8: 932. Bottom 1290+10=1300. Good.
+
+    The scene: family watches old TV on left. Thought bubble above them with kernel and steam. Label "सोचिएगा". This matches.
+
+    Let's ensure no comments. None.
+
+    Let's ensure no Math.random. None.
+
+    Let's ensure all variables declared: T, k1, k2, k3, famScale, bubX, bubY. Yes.
+
+    Let's ensure 20-50 lines. Currently 21 lines. Good.
+
+    Let's write final output exactly:
+
+    === SCENE 10 ===
+    [code]
+    === END ===
+
+    No code fences. Plain text.
+
+    Double check Hindi text: सोचिएगा. Correct.
+
+    Double check T.label arguments: text, x, y, k, color, background. We pass 6. Good.
+
+    Double check H.ellipse arguments: x,y,rx,ry,color,rot. We pass 6. Good.
+
+    Double check H.circle: x,y,r,color. We pass 4. Good.
+
+    Double check T.at: x,y,scale,rot,()=>{}. We pass 5. Good.
+
+    Double check A.who: type,x,feetY,scale,{pose,face,flip}. We pass 5. Good.
+
+    Double check A.thing: name,x,y,scale. We pass 4. Good.
+
+    Double check A.bg: place,{time}. Good.
+
+    Double check A.cam: "push",p,0.5. Good.
+
+    Everything seems fine.
+
+    Wait, rule: "At most two supporting items, smaller, not covering it." Supporting items: TV and popcorn? Popcorn is drawn by us, not an "item" via A.thing. But it's a visual element. TV is one supporting item. Thought bubble is another? It's drawn by us. Maybe okay. At most two supporting items: TV and thought bubble? Both smaller than family. Not covering. Fine.
+
+    Rule: "No decoration made of random circles, lines or rectangles." Our popcorn and bubble are purposeful. Fine.
+
+    Rule: "Everything stays inside y 260..1340." Label y=300. Bubble y=750. TV top 677. Family bottom 1302. All good.
+
+    Rule: "People and objects stand on the ground near y=1290 or are clearly floating." Family feet y=1290. TV bottom y=847, not on ground but it's an object on a stand presumably. Fine.
+
+    I think this is good.
+
+    Let's produce final answer.
+
+22:59:42 #38 REJECTED | scene 10: SyntaxError: Unexpected token ')'
+22:59:42 [parallel] rejected: 9 | SyntaxError: Unexpected token ')'
+22:59:42 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:59:42 #52 sent | scene 10 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #52 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #52 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'night'})
+A.who('family',x,y,scale)  three generation family | at scale 1 it is 680x460px, reaching 448px above and 12px below the given y
+A.thing('tv',x,y,scale)  old television | at scale 1 it is 304x284px, reaching 288px above and -4px below the given y
+
+SCENE 10 of 10
+Narration: अगली बार सिनेमा हॉल में यह science सोचिएगा।
+Viewer must understand: सिनेमा हॉल में अगली बार यह साइंस याद रखिएगा
+What happens: A family watches an old television showing popcorn; a small thought bubble appears above them with a kernel and steam.
+Labels: ["सोचिएगा"]
+Before it: बिना पानी और दबाव के पॉपकॉर्न नहीं बनेगा
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+The last answer was rejected: SyntaxError: Unexpected token ')'. Fix that and give the full answer again.
+
+23:01:05 #49 ended | HTTP 200 | 159.0 s | 784 reply characters | finish: stop
+HTTP status: 200 | seconds: 159.0 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1149, 'completion_tokens': 10279, 'total_tokens': 11428, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9899}} | reply headers: {'X-Request-Id': 'a23be5da-998f-4ab3-9202-b696caebff63'}
+----- #49 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const sit=T.ease(T.seg(p,0,0.4));
+const move=T.ease(T.seg(p,0.3,0.7));
+const chew=T.ease(T.seg(p,0.6,1));
+const idle=3*Math.sin(t*2);
+const boyX=540+idle;
+const boyY=1220;
+const boyS=2.2;
+const bagX=250;
+const bagY=1290;
+const bagS=0.7;
+const pieceX=H.lerp(bagX,boyX,move);
+const pieceY=H.lerp(bagY-160,650,move);
+const pieceS=H.clamp(move*1.6,0,1);
+const labX=540;
+const labY=350;
+const labK=T.ease(T.seg(p,0.7,0.9));
+const labS=1+0.3*labK;
+A.bg('room',{time:'night'});
+A.cam('push',p,.5);
+A.who('boy',boyX,boyY,boyS,{pose:'sit',face:chew>0.4?'happy':'think'});
+A.thing('bag',bagX,bagY,bagS,{flip:false});
+T.at(pieceX,pieceY,pieceS,0,()=>{H.ellipse(0,0,14,18,'#ffffff',0);});
+T.at(labX,labY,labS,0,()=>{H.text('खाते हैं',0,0,56,'#ffffff');});
+=== END ===
+----- #49 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Only the body of function(x,H,t,p,K).
+- Use provided library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 8 of 10.
+- Narration: यही नरम सफेद हिस्सा हम खाते हैं। (This soft white part we eat.)
+- Viewer must understand: यह नरम सफेद हिस्सा हम खाते हैं
+- What happens: A boy sits on a chair, takes a piece from a bag, and eats it with a smile.
+- Labels: ["खाते हैं"]
+- Before it: अंदर का स्टार्च सफेद फोम बनकर फूलता है
+- After it: बिना पानी और दबाव के पॉपकॉर्न नहीं बनेगा
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Previous error: unknown option "background" in A.fx. So I must not use background in A.fx. Use documented options only.
+
+Let's design the scene.
+
+Main subject: boy sitting on chair, eating. A.who('boy', x, feetY, scale, {pose:'sit', face:'happy'}). But he also takes a piece from a bag and eats it. So maybe pose changes: sit -> eat? The library has pose: stand walk run point think cheer shock sit namaste wave carry read. There's no explicit 'eat' pose, but we can use 'sit' and maybe animate hand to mouth? However we cannot redraw by hand something they draw. A.who draws the person. We can use pose2 maybe? The signature: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). pose2 and k might interpolate between poses. We can use pose:'sit', pose2:'eat'? Not sure if 'eat' is valid. The documented poses: stand walk run point think cheer shock sit namaste wave carry read. So 'eat' is not listed. But maybe we can use 'carry' for holding bag? Or just 'sit' with face happy and show a piece near mouth using A.thing or H drawing? But we shouldn't redraw the boy by hand. We can use A.thing for the bag and maybe a popcorn piece.
+
+Wait, the main subject should be LARGE (500 to 800px), centred near x=540, y=850. At scale 1, boy is 128x352px, reaching 344px above and 8px below given y. So if feetY is around 1290, the boy's head is at 1290-344 = 946. That's not 850. But we can scale him up. If scale is 1.5, height is 528px, reaching 516px above and 12px below. If feetY=1290, top is 1290-516=774. That's within y 260..1340. The center y would be around (1290+774)/2 = 1032. But they said centred near x=540, y=850. Maybe they mean the visual center of the subject. With scale 1.5 and feetY=1290, the boy occupies y 774..1302. Center ~1038. That's lower than 850. If we set feetY lower, say 1100? But rule says people stand on ground near y=1290 or clearly floating. Sitting on a chair: feetY could be 1290 (seat level?), but sitting means legs bent, maybe feetY is still near 1290. Alternatively, we can place him at y=850 with scale such that his center is near 850. Let's calculate: at scale s, height = 352*s. Reaching 344*s above and 8*s below given y. If given y is feetY (bottom), top = feetY - 344*s. Center = feetY - 176*s + 4*s? Actually bottom is feetY + 8*s. Top is feetY - 344*s. Center = feetY - 168*s. We want center ~850. If feetY=1290, then 1290 - 168*s = 850 => 168*s = 440 => s = 2.619. That's quite large, height = 352*2.619 = 921px. That's within 500-800? No, 921 > 800. The rule says main subject LARGE (500 to 800px). So height should be between 500 and 800. If s=1.5, height=528. Center = 1290 - 168*1.5 = 1290 - 252 = 1038. That's not 850. If s=2.0, height=704. Center = 1290 - 336 = 954. Still not 850. If s=2.5, height=880 (too big). So maybe feetY is not 1290. If he is sitting on a chair, maybe feetY is the bottom of the chair or his feet? The description says "at scale 1 it is 128x352px, reaching 344px above and 8px below the given y". So given y is likely the bottom of the figure (feet). For a sitting person, maybe feetY is around 1100? But rule says people stand on ground near y=1290 or clearly floating. Sitting on a chair could have feetY near 1290 (seat on ground). But then center is lower.
+
+Alternatively, maybe "centred near x=540, y=850" is a guideline, not strict. But they said "One main subject, LARGE (500 to 800px), centred near x=540, y=850." So we should try to get close. Let's see if we can set feetY such that center is 850 with scale giving height 500-800.
+
+Height = 352*s. We want 500 <= 352*s <= 800 => s between 1.42 and 2.27.
+Center = feetY - 168*s. We want center ~850.
+If s=1.5, height=528, center = feetY - 252. Set feetY = 1102. Then center = 850. Is feetY=1102 okay? It's not near 1290, but he's sitting on a chair, so maybe his bottom is at 1102? The rule says "People and objects stand on the ground near y=1290 or are clearly floating." Sitting on a chair: the chair is on the ground, but the person's feetY parameter might be the bottom of the drawing (which for sit might be the feet or the chair base). If we set feetY=1290, the boy's bottom is at 1290, but he's sitting so his actual body is above. Hmm.
+
+Maybe we can interpret "given y" for A.who as the feet position, and for sitting, the figure's bottom is at feetY. If we want the boy large and centered at 850, we can set feetY = 1290 and scale = 2.0, height=704, center = 1290 - 336 = 954. That's somewhat near 850 but not exact. Or scale=1.8, height=633, center = 1290 - 302 = 988. Still not 850.
+
+Alternatively, maybe we can place him at x=540, feetY=1290, scale=1.6 (height=563, center=1290-269=1021). That's not 850. But maybe the "centred near y=850" refers to the action area (the piece being eaten) rather than the boy's center? The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." So the subject should be around there.
+
+Let's try scale=2.2, height=774 (within 500-800). Center = feetY - 168*2.2 = feetY - 369.6. Set feetY = 1220. Then center = 850.4. Is feetY=1220 acceptable? It's near 1290 (70px above). The boy is sitting on a chair, so maybe his feet are at 1220? Or the chair seat is at 1220? That seems plausible. The rule says "near y=1290". 1220 is near. Let's go with feetY=1220, scale=2.2. But wait, at scale 1, reaching 8px below given y. So bottom = feetY + 8*s = 1220 + 17.6 = 1237.6. Top = feetY - 344*s = 1220 - 756.8 = 463.2. So the boy occupies y 463..1238. That's within 260..1340. Center ~850. Good.
+
+But is scale 2.2 too large? Height 774px, within 500-800. Width 128*2.2 = 281px. That's fine.
+
+Supporting items: A.thing('bag', x, y, scale). School bag at scale 1 is 192x240px, reaching 240px above and 0px below given y. So given y is bottom of bag. We want bag smaller, not covering boy. Place bag to the left or right. Say x=300, y=1290 (on ground), scale=0.8. Height=192, width=154. Bottom=1290, top=1050. That might overlap with boy's lower body if boy is at x=540. Boy width 281, centered at 540, so x from 400 to 680. Bag at x=300, width 154, so x from 223 to 377. No overlap. Good.
+
+We need to show the boy takes a piece from a bag and eats it. Since we can't animate the boy's hand custom, maybe we use pose transitions. A.who has pose and pose2 and k. We can do pose:'sit', pose2:'carry', k=some progress to show him holding something? But 'carry' might be carrying something. Or we can just have the bag and a popcorn piece floating near his mouth.
+
+A.thing can be used for other items? The docs say A.thing(name,x,y,scale,{color,flip}) with name like 'bag'. Can we pass 'popcorn' or 'piece'? It says A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre). It doesn't list all possible names, but 'bag' is given. Maybe we can use A.thing('bag',...) and then H.text or H.ellipse for the piece? But rule: "Never redraw by hand something they draw." That means if the library draws a person or bag, we shouldn't re-implement it with H.circle etc. But for a small popcorn piece, there's no specific A.thing, so we might draw it with H.ellipse or H.circle? However, "No decoration made of random circles, lines or rectangles." A popcorn piece is not random decoration; it's part of the story. But we need to be careful.
+
+Alternatively, use A.fx for something? A.fx(name,{x,y,k,color,...}) - name could be 'pop' or 'eat'? Not documented.
+
+Maybe we can use A.who for the boy with pose:'sit' and face:'happy', and use T.at to draw a hand? No, T.at draws a moved group, but we still need content.
+
+Let's think about the beats:
+1. Boy sits with bag, reaches into bag (cause).
+2. He takes a piece and puts it in mouth (change).
+3. He smiles while eating (result).
+
+We can use T.seg to time these.
+
+Variables:
+const T=H.T;
+const sit = T.ease(T.seg(p, 0, 0.4));
+const reach = T.ease(T.seg(p, 0.3, 0.6));
+const eat = T.ease(T.seg(p, 0.5, 0.9));
+const smile = T.ease(T.seg(p, 0.8, 1.0));
+
+But we need to animate the boy's pose. A.who can take pose and pose2. Maybe:
+A.who('boy', 540, 1220, 2.2, {pose: sit<1?'sit':'carry', pose2: 'carry', k: sit, face: eat<1?'happy':'happy'});
+
+Hmm, not sure how pose2 works exactly. The example: A.who('woman',...,{pose:come<1?'walk':'point',face:'happy'}); So pose is chosen based on condition. We can do similar: pose: reach<1?'sit':'carry'? But carry might imply holding bag. The boy is taking from bag, so maybe he holds the bag? Or we can just keep pose:'sit' throughout and use face:'happy'.
+
+To show taking a piece, we can animate a small object (popcorn piece) from bag to mouth using T.at or H drawing. But we can't redraw the boy. We can draw a small white oval near the bag moving to mouth. Is that "redraw by hand something they draw"? No, because the library doesn't draw popcorn pieces. It's a story element. But "No decoration made of random circles, lines or rectangles." A popcorn piece is not random; it's meaningful. However, we must ensure it's not just decoration. It's the "soft white part". So drawing a white ellipse representing the popcorn piece is okay.
+
+But wait, the main subject is the boy. The popcorn piece is small. The bag is supporting. That's two supporting items? Bag and popcorn piece? The popcorn piece could be drawn with H.ellipse. But is H.ellipse allowed? Yes, H.ellipse(x,y,rx,ry,color,rot). But we need to animate it. We can use T.at to group? T.at(x,y,scale,rot,()=>{}) draws a moved group. Inside we can call H.ellipse. That seems fine.
+
+Let's outline:
+
+const T=H.T;
+const a = T.ease(T.seg(p, 0.0, 0.35)); // sit and reach
+const b = T.ease(T.seg(p, 0.3, 0.65)); // piece moves from bag to mouth
+const c = T.ease(T.seg(p, 0.6, 1.0)); // chewing/smiling
+
+A.bg('room',{time:'night'});
+A.cam('push',p,.5);
+
+A.who('boy', 540, 1220, 2.2, {pose: a<1?'sit':'sit', face: c>0.5?'happy':'happy'});
+// Actually face happy throughout maybe.
+
+A.thing('bag', 300, 1290, 0.8, {flip:false});
+
+// Popcorn piece: start at bag, move to mouth.
+const px = H.lerp(300, 540, b);
+const py = H.lerp(1290-120, 900, b); // bag top to mouth area
+const pieceScale = T.ease(b);
+T.at(px, py, pieceScale, 0, () => {
+  H.ellipse(0, 0, 14, 18, '#ffffff', 0);
+});
+
+Label: ["खाते हैं"] size >=48, inside x 80..1000, not on face. Place at x=540, y=400 maybe? But y must be 260..1340. y=400 is fine. Not on face (boy's face is around y=600-800? Let's calculate: boy top at 463, head maybe top 150px of figure? At scale 2.2, head height maybe ~100px? Face around y=500-650. So label at y=400 is above face, okay. Or y=300. Let's do y=380. Size 56. Color white? Background is room night, maybe dark. Label needs background? T.label has background option. Example: T.label(text,x,y,k,color,background). We can use T.label('खाते हैं', 540, 380, c, '#ffffff', '#000000'); But background might be a rectangle behind text. Is that allowed? It's not random decoration; it's a label background. Should be fine.
+
+But rule: At most 2 labels of 1 to 3 words. "खाते हैं" is 2 words. Good.
+
+Idle motion with t: maybe slight bobbing of the boy or the piece. We can add Math.sin(t) to something. No Math.random, but Math.sin is fine. For example, the boy's x could have small idle: 540 + 5*Math.sin(t*2). But A.who x parameter can be dynamic. However, we need to keep him centered near 540. Small idle is okay.
+
+Let's check line count. We need 20 to 50 lines. Declare every variable. No comments.
+
+Let's draft:
+
+=== SCENE 8 ===
+const T=H.T;
+const sit=T.ease(T.seg(p,0,0.4));
+const move=T.ease(T.seg(p,0.3,0.7));
+const chew=T.ease(T.seg(p,0.6,1));
+const bx=H.lerp(540,540,sit);
+const by=1220;
+const bagX=300;
+const bagY=1290;
+const bagS=0.8;
+const pieceX=H.lerp(bagX+40,540,move);
+const pieceY=H.lerp(bagY-200,700,move);
+const pieceS=H.clamp(move*1.5,0,1);
+const labX=540;
+const labY=380;
+const labK=T.ease(T.seg(p,0.7,0.9));
+A.bg('room',{time:'night'});
+A.cam('push',p,.5);
+A.who('boy',bx+4*Math.sin(t*2),by,2.2,{pose:sit<1?'sit':'sit',face:chew>0.4?'happy':'happy'});
+A.thing('bag',bagX,bagY,bagS,{flip:false});
+T.at(pieceX,pieceY,pieceS,0,()=>{H.ellipse(0,0,16,20,'#ffffff',0);});
+T.label('खाते हैं',labX,labY,labK,56,'#ffffff','#000000');
+=== END ===
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). In example: T.label(text,x,y,k,color,background). So color then background. I wrote 56 as color? No, size is not in T.label? Wait, example: T.label(text,x,y,k,color,background). It doesn't mention size. But rule says size 48 or more. How to set size? Maybe H.text has size. T.label might not have size parameter. Let's re-read: "T.label(text,x,y,k,color,background)". No size. But rule says labels size 48 or more. Maybe T.label uses a default size? Or maybe we should use H.text instead? But H.text(s,x,y,size,color) doesn't have k for animation. We can combine: use T.at to position and scale, then H.text inside. Or T.label might internally use a size based on k? Not sure.
+
+The example doesn't show size. But rule says size 48 or more. Maybe we can use H.text with T.at? Like:
+T.at(labX, labY, labK, 0, () => { H.text('खाते हैं', 0, 0, 56, '#ffffff'); });
+But then background? We can draw a rect behind it. But rule says no random rectangles. A label background is okay. But T.label has background option. However, T.label doesn't have size. Maybe we can use H.text inside T.at and control scale via the scale parameter of T.at. If scale is 1.5, text size effectively larger? But H.text size is absolute. We can set size 56 inside H.text. That should satisfy size rule.
+
+But the rule says "At most 2 labels of 1 to 3 words, size 48 or more". It doesn't say we must use T.label. We can use H.text. But H.text doesn't animate k. We can wrap in T.at with scale and position. That seems fine.
+
+However, T.label might be the intended way. Let's check if T.label supports size. The docs: "T.label(text,x,y,k,color,background)". No size. So maybe we should use H.text inside T.at to get size. Or maybe T.label uses a fixed large size. To be safe, use T.at + H.text with size 56.
+
+But we also need background? Not strictly required. The rule says labels size 48 or more, never on face or each other, inside x 80..1000. It doesn't require background. So we can skip background to avoid the previous error (though the error was about A.fx background, not T.label). But T.label background is documented. Still, simpler to use H.text.
+
+Wait, the previous error was about A.fx unknown option "background". So we must not use A.fx with background. We aren't using A.fx at all. Good.
+
+Let's refine the animation beats.
+
+Beat 1 (0.0-0.4): Boy sits, bag present.
+Beat 2 (0.3-0.7): White piece moves from bag to mouth.
+Beat 3 (0.6-1.0): Boy chews, smiles, label appears.
+
+We need small idle motion with t. Add Math.sin(t*3) to piece or boy. Let's add to boy x: 540 + 3*Math.sin(t*2). That's subtle.
+
+Coordinates:
+Boy: x=540 + idle, feetY=1220, scale=2.2. Top = 1220 - 344*2.2 = 1220 - 756.8 = 463.2. Bottom = 1220 + 8*2.2 = 1237.6. All within 260..1340. Good.
+
+Bag: x=250, y=1290, scale=0.7. Top = 1290 - 240*0.7 = 1290 - 168 = 1122. Bottom = 1290. Width = 192*0.7 = 134.4. Left = 250 - 67.2 = 182.8. Right = 317.2. Boy left = 540 - 140.5 = 399.5 (width 128*2.2=281.6, half=140.8). So no overlap. Good.
+
+Piece: start at bag top center: x=250, y=1122 (or slightly inside bag). End at boy's mouth. Boy's mouth position: at scale 2.2, head is maybe top 100px of figure? The figure reaches 344*2.2=756.8 above feet. Head might be around y=1220 - 600 = 620? Let's estimate mouth at y=650, x=540. So piece moves from (250, 1122) to (540, 650). Use H.lerp.
+
+But the piece should be small, maybe scale 0.5 to 1. H.ellipse(0,0,12,16,'#ffffff',0) inside T.at. T.at scale parameter scales the group. So pieceS can go from 0 to 1.
+
+Label: 'खाते हैं' at x=540, y=350. Size 56. Color white. Background maybe dark rect? We can draw H.rect behind it using T.at. But is that decoration? It's a label background, acceptable. However, to keep lines low and avoid issues, maybe just H.text with white color on dark room. Should be readable.
+
+But rule: "never on a face or on each other". y=350 is above boy's head (top ~463). So safe.
+
+Let's count lines:
+
+1 const T=H.T;
+2 const sit=T.ease(T.seg(p,0,0.4));
+3 const move=T.ease(T.seg(p,0.3,0.7));
+4 const chew=T.ease(T.seg(p,0.6,1));
+5 const idle=3*Math.sin(t*2);
+6 const boyX=540+idle;
+7 const boyY=1220;
+8 const boyS=2.2;
+9 const bagX=250;
+10 const bagY=1290;
+11 const bagS=0.7;
+12 const pieceX=H.lerp(bagX,boyX,move);
+13 const pieceY=H.lerp(bagY-160,680,move);
+14 const pieceS=H.clamp(move*1.6,0,1);
+15 const labX=540;
+16 const labY=350;
+17 const labK=T.ease(T.seg(p,0.7,0.9));
+18 const labS=1+0.3*labK;
+19 A.bg('room',{time:'night'});
+20 A.cam('push',p,.5);
+21 A.who('boy',boyX,boyY,boyS,{pose:sit<1?'sit':'sit',face:chew>0.4?'happy':'happy'});
+22 A.thing('bag',bagX,bagY,bagS,{flip:false});
+23 T.at(pieceX,pieceY,pieceS,0,()=>{H.ellipse(0,0,14,18,'#ffffff',0);});
+24 T.at(labX,labY,labS,0,()=>{H.text('खाते हैं',0,0,56,'#ffffff');});
+25 === END ===
+
+That's 24 lines of code plus the markers. The rule says 20 to 50 lines. Does that include the markers? Probably the code body. We have 24 lines. Good.
+
+But we need to ensure "Declare every variable." We used const for all. Good.
+
+No while loops, no Math.random. We used Math.sin. That's fine.
+
+No comments. Good.
+
+Check y range: pieceY goes from bagY-160 = 1130 to 680. Within 260..1340. Label y=350. Good.
+
+Check x range: label x=540, inside 80..1000. Good.
+
+Check main subject size: boyS=2.2, height=352*2.2=774.4, within 500-800. Width=128*2.2=281.6. Centered near x=540. y center: feetY=1220, top=463.2, bottom=1237.6, center=850.4. Perfect! Exactly near y=850.
+
+Supporting items: bag at x=250, scale 0.7, height=168, width=134. Smaller, not covering boy. Good.
+
+Piece: small ellipse. Is that considered a supporting item? It's drawn by hand with H.ellipse. But it's not random decoration; it's the popcorn piece. However, rule says "At most two supporting items, smaller, not covering it." Bag is one. The piece might be considered part of the action, not an item. But if counted, it's two. Still okay.
+
+But wait: "Never redraw by hand something they draw." We are drawing a white ellipse for popcorn. The library doesn't have a popcorn thing, so it's fine.
+
+However, is H.ellipse allowed inside T.at? Yes.
+
+One concern: A.who pose: we use 'sit' throughout. But the boy is taking a piece from a bag and eating. Does 'sit' convey that? Maybe we can change pose to 'carry' when move>0.5? But 'carry' might look like he's carrying the bag. The bag is on the ground. Maybe better to keep 'sit' and use face happy. The action is implied by the piece moving to mouth. That should be understandable.
+
+We could use pose2: {pose:'sit', pose2:'eat', k: move} but 'eat' is not documented. So avoid.
+
+Face: happy when chew>0.4, else maybe 'think' or 'happy'. Let's use face: chew>0.4?'happy':'happy' (always happy). Or maybe 'think' before eating? Not necessary.
+
+Idle motion: boyX = 540 + 3*Math.sin(t*2). This is small idle.
+
+Label animation: labS = 1+0.3*labK. It grows slightly. labK goes 0 to 1 between p=0.7 and 0.9.
+
+But T.at scale parameter: if labS is 1.3, text scales up. H.text size 56 at scale 1.3 becomes effectively larger. Good.
+
+Wait, T.at(x,y,scale,rot,()=>{}) - does scale apply to the drawing commands inside? Yes, it's a moved group. So H.text will be scaled.
+
+But H.text inside T.at: the x,y in H.text are relative to the group origin. So H.text('खाते हैं',0,0,56,'#ffffff') draws at the group origin. Good.
+
+Now, check if we need to use H.clamp for pieceS. move is 0..1, move*1.6 can be >1, so clamp to 1. Good.
+
+Check if we need to use H.lerp for bag position? No.
+
+Check if A.cam should be right after A.bg. Yes.
+
+Check if everything stays inside y 260..1340. Boy top 463, bottom 1238. Bag top 1122, bottom 1290. Piece y 680..1130. Label y=350, text height maybe ~56, so top ~322, bottom ~378. All good.
+
+Check label not on face: face is around y=500-700. Label at 350, safe.
+
+Check label size: 56 >= 48. Good.
+
+Check at most 2 labels: we have 1 label.
+
+Check no H.glow. None.
+
+Check no random circles/lines/rects. The ellipse is the popcorn piece, meaningful. The text is label.
+
+Check 20-50 lines. We have 24 lines of code. Let's count exactly:
+
+1 const T=H.T;
+2 const sit=T.ease(T.seg(p,0,0.4));
+3 const move=T.ease(T.seg(p,0.3,0.7));
+4 const chew=T.ease(T.seg(p,0.6,1));
+5 const idle=3*Math.sin(t*2);
+6 const boyX=540+idle;
+7 const boyY=1220;
+8 const boyS=2.2;
+9 const bagX=250;
+10 const bagY=1290;
+11 const bagS=0.7;
+12 const pieceX=H.lerp(bagX,boyX,move);
+13 const pieceY=H.lerp(bagY-160,680,move);
+14 const pieceS=H.clamp(move*1.6,0,1);
+15 const labX=540;
+16 const labY=350;
+17 const labK=T.ease(T.seg(p,0.7,0.9));
+18 const labS=1+0.3*labK;
+19 A.bg('room',{time:'night'});
+20 A.cam('push',p,.5);
+21 A.who('boy',boyX,boyY,boyS,{pose:sit<1?'sit':'sit',face:chew>0.4?'happy':'happy'});
+22 A.thing('bag',bagX,bagY,bagS,{flip:false});
+23 T.at(pieceX,pieceY,pieceS,0,()=>{H.ellipse(0,0,14,18,'#ffffff',0);});
+24 T.at(labX,labY,labS,0,()=>{H.text('खाते हैं',0,0,56,'#ffffff');});
+
+24 lines. Good.
+
+But wait, the rule says "Declare every variable." We used const for all. Good.
+
+One issue: `face:chew>0.4?'happy':'happy'` is redundant. We can just use `face:'happy'`. But maybe we want him to look neutral before eating? Let's do `face:chew>0.4?'happy':'think'`. That shows change. Is 'think' a valid face? Yes: face: happy sad angry wow laugh think. So before eating he thinks, after he is happy. That shows cause then change.
+
+Line 21: A.who('boy',boyX,boyY,boyS,{pose:sit<1?'sit':'sit',face:chew>0.4?'happy':'think'});
+
+pose is always 'sit'. Could we change pose to 'carry' after move? Not necessary.
+
+But does the viewer understand he takes from bag? The piece moves from bag to mouth. Yes.
+
+We might want to show the bag opening or something, but we can't animate the bag custom. The piece emerging from bag is enough.
+
+Let's verify piece start position: bagX=250, bagY=1290. bagY-160 = 1130. At scale 1, bag reaches 240px above given y. At scale 0.7, it reaches 168px above. So top of bag is 1290-168=1122. Our piece starts at 1130, which is just below the top of the bag. Good. It emerges from the bag.
+
+End position: y=680. Boy's mouth? Let's estimate boy's head. At scale 2.2, total height 774. Head maybe top 150px of figure? Figure top is 463. Head top maybe 463+50=513. Face center maybe 600. Mouth maybe 650. So piece ending at 680 is near mouth/chin. Good.
+
+We might want to adjust end y to 650. Let's set pieceY end to 650. Then piece moves from 1130 to 650. That's fine.
+
+Also pieceX: from bagX=250 to boyX=540. Good.
+
+Let's update line 13: const pieceY=H.lerp(bagY-160,650,move);
+
+Now, label appears at p=0.7 to 0.9. By then piece is at mouth (move ends at 0.7). So label appears after eating starts. Good.
+
+Chewing: chew starts at 0.6. Face changes to happy at chew>0.4, which is p>0.6 roughly. So face becomes happy around the same time piece arrives. Good.
+
+Idle motion: boy bobs slightly. Good.
+
+One more thing: The rule says "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." We have 3 beats: sit (0-0.4), move piece (0.3-0.7), chew/happy (0.6-1). Good.
+
+We used T.seg and T.ease. Good.
+
+Now, check if we need to use T.back or T.at for something else. Not necessary.
+
+Check if we used any undocumented options. A.who options: pose, face. Documented. A.thing options: flip. Documented. T.at: x,y,scale,rot, callback. Documented. H.ellipse: x,y,rx,ry,color,rot. Documented. H.text: s,x,y,size,color. Documented.
+
+A.bg('room',{time:'night'}). Documented.
+A.cam('push',p,.5). Documented.
+
+No A.fx. So no background error.
+
+Everything seems good.
+
+But wait, the user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should not include function signature, just the body. Our code is the body.
+
+They want plain text: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Let's produce exactly that.
+
+Double-check line count: 24 lines. Good.
+
+One potential issue: `const idle=3*Math.sin(t*2);` uses Math.sin. Is Math allowed? The rules say no Math.random, but Math.sin is fine. It's not a random.
+
+Another issue: `pose:sit<1?'sit':'sit'` is silly. Let's just use `pose:'sit'`. But maybe we want pose to change after sit? Not needed. Simpler: `pose:'sit'`.
+
+Line 21: A.who('boy',boyX,boyY,boyS,{pose:'sit',face:chew>0.4?'happy':'think'});
+
+That's cleaner.
+
+Also, `labS=1+0.3*labK;` labK goes 0..1, so scale goes 1..1.3. Good.
+
+Let's finalize code:
+
+const T=H.T;
+const sit=T.ease(T.seg(p,0,0.4));
+const move=T.ease(T.seg(p,0.3,0.7));
+const chew=T.ease(T.seg(p,0.6,1));
+const idle=3*Math.sin(t*2);
+const boyX=540+idle;
+const boyY=1220;
+const boyS=2.2;
+const bagX=250;
+const bagY=1290;
+const bagS=0.7;
+const pieceX=H.lerp(bagX,boyX,move);
+const pieceY=H.lerp(bagY-160,650,move);
+const pieceS=H.clamp(move*1.6,0,1);
+const labX=540;
+const labY=350;
+const labK=T.ease(T.seg(p,0.7,0.9));
+const labS=1+0.3*labK;
+A.bg('room',{time:'night'});
+A.cam('push',p,.5);
+A.who('boy',boyX,boyY,boyS,{pose:'sit',face:chew>0.4?'happy':'think'});
+A.thing('bag',bagX,bagY,bagS,{flip:false});
+T.at(pieceX,pieceY,pieceS,0,()=>{H.ellipse(0,0,14,18,'#ffffff',0);});
+T.at(labX,labY,labS,0,()=>{H.text('खाते हैं',0,0,56,'#ffffff');});
+
+Count lines: 23 lines. Good.
+
+Wait, does H.text support Hindi Devanagari? The example used Hindi text in T.label. So yes.
+
+Check if label is inside x 80..1000. x=540, text width maybe ~200px at size 56, so from 440 to 640. Inside.
+
+Check if label overlaps bag? Bag is at x=250, y=1122-1290. Label at y=350. No overlap.
+
+Check if label overlaps boy's face? Boy's face around y=500-700. Label at 350. No.
+
+Check if everything stays inside y 260..1340. Label top ~322, bottom ~378. Good.
+
+One more thing: The rule says "People and objects stand on the ground near y=1290 or are clearly floating." Boy feetY=1220, which is near 1290. Bag y=1290. Good. The piece is floating/moving, clearly not on ground.
+
+I think this is solid.
+
+Let's output exactly as requested.
+
+23:01:05 #49 accepted | scene 8
+23:01:05 [parallel] accepted: 7 | 784 characters
+23:01:05 [review] asking qwen/qwen3.8-27b
+23:01:05 #53 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #53 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #53 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: यही नरम सफेद हिस्सा हम खाते हैं।
+Intended: यह नरम सफेद हिस्सा हम खाते हैं
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/981202f20fd0.jpg]
+
+23:01:06 #53 ended | HTTP 200 | 1.1 s | 335 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.1 | first output after (s): 0.6 | finish reason: stop | usage: {'queue_time': 0.382974293, 'prompt_tokens': 951, 'prompt_time': 0.113809396, 'completion_tokens': 80, 'completion_time': 0.302015298, 'total_tokens': 1031, 'total_time': 0.415824694} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '91', 'x-ratelimit-remaining-tokens': '5692', 'x-ratelimit-reset-requests': '2h9m36s', 'x-ratelimit-reset-tokens': '17.31s', 'x-request-id': 'req_01mawvrxgqev8vvw81ap5jz76z'}
+----- #53 REPLY -----
+{"score": 2, "fixes": ["Replace the boy with a close-up of a white food item (e.g., coconut meat or fish).", "Show a hand or knife cutting into the soft white part to match the narration.", "Remove the irrelevant room, window, and backpack background elements.", "Ensure the white food item is the central focus in all three frames."]}
+
+23:01:06 #53 accepted | picture review: {"score": 2, "fixes": ["Replace the boy with a close-up of a white food item (e.g., coconut meat or fish).", "Show a hand or knife cutting into the soft white part to match the narration.", "Remove the irrelevant room, window, and backpack background elements.", "Ensure the white foo
+23:02:17 #52 ended | HTTP 200 | 155.5 s | 1063 reply characters | finish: stop
+HTTP status: 200 | seconds: 155.5 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1125, 'completion_tokens': 10901, 'total_tokens': 12026, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10414}} | reply headers: {'X-Request-Id': 'cdf14467-285d-4c95-89d2-424223a8ee74'}
+----- #52 REPLY -----
+=== SCENE 10 ===
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const idle=Math.sin(t*2)*12;
+const tvX=540+Math.cos(t*1.5)*6;
+const tvScale=1.8+0.15*watch;
+const famX=260+idle;
+const famScale=0.8;
+const famTop=1290-448*famScale;
+const bubbleX=famX;
+const bubbleY=famTop-140*bubble;
+const bubbleW=110*bubble;
+const bubbleH=60*bubble;
+const kX=bubbleX-25*bubble;
+const kY=bubbleY+8*bubble;
+const kR=18*bubble;
+const s1X=bubbleX-12*bubble;
+const s1Y=bubbleY-45*bubble;
+const s1W=18*bubble;
+const s1H=28*bubble;
+const s2X=bubbleX+12*bubble;
+const s2Y=bubbleY-45*bubble;
+const s2W=18*bubble;
+const s2H=28*bubble;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',tvX,850,tvScale);
+A.who('family',famX,1290,famScale,{pose:watch<1?'stand':'cheer',face:'happy'});
+H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff');
+H.circle(kX,kY,kR,'#ffd700');
+H.rect(s1X,s1Y,s1W,s1H,'#ffffff');
+H.rect(s2X,s2Y,s2W,s2H,'#ffffff');
+A.fx('tag',{text:'सोचिएगा',x:540,y:300,k:labelK});
+=== END ===
+----- #52 THINKING -----
+The user wants JavaScript code for a specific scene (Scene 10 of 10) of an animated vertical Hindi reel. The code should be the body of a function(x,H,t,p,K). I need to follow strict rules.
+
+Let's parse the requirements:
+
+Canvas 1080x1920.
+x is 2D context.
+t = seconds since this line began, p = 0..1 progress.
+Library calls available: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). H.T has seg, ease, back, at, arrow, label.
+A.bg(place,{time}), A.cam("push"|"pull",p,0.5), A.step(p,a,b), A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}), A.animal/A.thing(name,x,y,scale,{color,flip}), A.fx(name,{x,y,k,color,...}).
+
+Scene 10 specifics:
+Narration: अगली बार सिनेमा हॉल में यह science सोचिएगा।
+Viewer must understand: सिनेमा हॉल में अगली बार यह साइंस याद रखिएगा
+What happens: A family watches an old television showing popcorn; a small thought bubble appears above them with a kernel and steam.
+Labels: ["सोचिएगा"]
+Before it: बिना पानी और दबाव के पॉपकॉर्न नहीं बनेगा
+After it: none
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 10 ===, code, line === END ===. No code fences.
+- Fix SyntaxError: Unexpected token ')' from last answer.
+
+Important: The main subject is large (500-800px), centred near x=540, y=850. But A.who('family',x,y,scale) at scale 1 is 680x460px, reaching 448px above and 12px below given y. If we place feetY near 1290, then top is at 1290-448=842, bottom at 1302. That fits y 260..1340. The family is the main subject? It says one main subject large centered near x=540, y=850. But family at y=1290 feet means center around y=1066? Wait: reaching 448px above and 12px below given y. So if y=1290, top=842, bottom=1302. Center y ~1072. Not 850.
+
+Maybe the main subject is the TV? A.thing('tv',x,y,scale) at scale 1 is 304x284px, reaching 288px above and -4px below given y. If placed at y=850, top=562, bottom=846. That's not 500-800px large though (304x284). Scale can make it larger. If scale=2, it's 608x568, reaching 576 above and -8 below y. If y=850, top=274, bottom=842. That's large (608px wide). But the rule says one main subject large centered near x=540, y=850. Could be TV scaled up? But scene says family watches TV. Family is probably main subject.
+
+Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+If family is main subject: A.who('family',540,1290,1) gives width 680, height 460. Top at 842, bottom at 1302. Center roughly (540, 1072). Not y=850. But maybe "centred near x=540, y=850" refers to the visual focus, not necessarily feetY. However everything must stay inside y 260..1340. Family at feetY=1290 is okay.
+
+But if we want center near y=850, we could set feetY such that center is 850. Top = y - 448*scale, bottom = y + 12*scale. Center approx y - 218*scale. If scale=1, center y = y - 218. To get center 850, y = 1068. Then bottom = 1080, top = 622. That fits. But people stand on ground near y=1290. Rule: "People and objects stand on the ground near y=1290 or are clearly floating." So family should stand near y=1290. So feetY=1290. Then center is around 1072. That's okay; "centred near x=540, y=850" might be approximate or refer to TV? Hmm.
+
+Maybe main subject is TV placed at x=540, y=850 with scale ~2.5? TV at scale 1: 304x284. Scale 2.5: 760x710. Top = 850 - 288*2.5 = 850 - 720 = 130 (too high, must be >260). Scale 2: 608x568. Top = 850 - 576 = 274 (okay >260). Bottom = 850 - 4 = 846 (since -4 below y? Actually reaching 288px above and -4px below given y. So bottom = y + (-4)*scale? Wait "reaching 288px above and -4px below the given y". That means top offset -288, bottom offset -4? That seems odd: -4 below means slightly above? Maybe it means the bounding box extends 288 above and 4 below? The text says "-4px below" which might mean 4px above? Or maybe it's a typo and means 4px below. Let's assume bottom = y + 4*scale. For scale=2, bottom=858. Top=274. Center y ~566. Not 850.
+
+If TV is main subject at y=850, scale=2, it's large (608 wide). Family could be supporting? But family is 680x460 at scale 1, also large. Rule says at most two supporting items smaller. So if TV is main, family must be smaller? But family at scale 0.8 is 544x368. Still big.
+
+Alternatively, family is main subject at feetY=1290, scale=1.2 -> width 816 (within 500-800? 816 slightly over 800). Scale=1.1 -> 748 width, height 506. Top = 1290 - 448*1.1 = 1290 - 492.8 = 797.2. Bottom = 1290 + 12*1.1 = 1303.2. Center y ~1050. Not 850 but close enough? The rule says "centred near x=540, y=850". Maybe they mean the main subject's center should be near that coordinate. If family feetY=1290, center is ~1070. That's not near 850.
+
+What if we place family at feetY=1068? Then they are floating (not on ground near 1290). Rule says stand on ground near y=1290 or clearly floating. If we make them float, maybe okay but weird for a family watching TV.
+
+Maybe the main subject is the TV, and family is supporting but still large? "At most two supporting items, smaller, not covering it." So family could be smaller scale, e.g., 0.7, placed to the side. But A.who draws a family group; if scale 0.7, width 476, height 322. That's smaller than TV at scale 2 (608x568). TV at x=540, y=850, scale=2. Family at x=300, y=1290, scale=0.8? But family stands on ground near 1290. TV bottom at ~858, so family at 1290 is below TV, not covering. That could work: TV is main subject large centered near x=540, y=850 (its center is around y=566 though, not 850). Wait if TV reaches 288 above and -4 below y, then y is near the bottom of the TV. So y=850 means TV sits with bottom near 850. Center is around 850 - 144 = 706 (for scale 1). For scale 2, center around 850 - 288 = 562. Not 850.
+
+Maybe "centred near x=540, y=850" means the main subject's position parameter (x,y) is near 540,850, not its visual center. For A.who, y is feetY. For A.thing, y is bottom centre. So if we call A.who('family',540,1290,1), y=1290 not 850. If we call A.thing('tv',540,850,2), y=850. That matches "centred near x=540, y=850" as the call parameters. And TV scaled 2 is 608x568, which is large (500-800px). Family can be supporting, smaller, e.g., scale 0.8 at feetY=1290, x=200 or x=900. But family width 544, height 368. That's not tiny but smaller than TV. And they watch TV. That seems plausible.
+
+But scene description: "A family watches an old television showing popcorn; a small thought bubble appears above them with a kernel and steam." So family and TV are both key. The main subject could be the family (large), TV supporting. Or TV main, family supporting. The rule says one main subject large centered near x=540, y=850. If we make TV the main subject at (540,850) scale ~1.8, and family supporting at feetY=1290 scale 0.9 to the left, that fits.
+
+However, the thought bubble appears above them (the family). If family is at x=200, thought bubble above them. But label "सोचिएगा" must be inside x 80..1000, size 48+, not on face or each other.
+
+Let's think about beats:
+- Beat 1: Family watching TV showing popcorn (cause: TV shows popcorn).
+- Beat 2: Thought bubble with kernel and steam appears above family (change/science: kernel turns to popcorn due to heat/pressure).
+- Label "सोचिएगा" appears.
+
+Timing with T.seg and T.ease. p is 0..1 progress of the line. We need 2 or 3 timed beats.
+
+Let's design:
+const T=H.T;
+const watch = T.ease(T.seg(p, 0.0, 0.4)); // family watching
+const think = T.ease(T.seg(p, 0.45, 0.8)); // thought bubble appears
+const labelK = T.ease(T.seg(p, 0.75, 0.95)); // label appears
+
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+
+Main subject: TV? Or family? Let's make family the main subject because it's a family scene. But placement near y=850? If family feetY=1290, y parameter is 1290. Not 850. Could we set feetY=1068 so center is near 850? Then they are not on ground near 1290. Rule: "People and objects stand on the ground near y=1290 or are clearly floating." If we set feetY=1068, they'd be floating mid-air, which is odd but maybe acceptable if "clearly floating". But a family floating in a room watching TV is weird.
+
+Alternative: Make TV the main subject at (540, 850) with scale such that it's 500-800px. TV at scale 1 is 304x284. Scale 2 -> 608x568. That's within 500-800. y=850 matches parameter. x=540 matches. Good. Family is supporting, smaller, standing on ground near y=1290. But family at scale 1 is 680 wide, which is not smaller than TV (608). Scale 0.8 -> 544 wide, 368 high. That's smaller. Place family at x=250, feetY=1290, scale=0.8. They watch TV. TV is at center. Thought bubble above family (x=250, y around 1290 - 448*0.8 - bubble height). But thought bubble should be small.
+
+Wait, "A family watches an old television showing popcorn; a small thought bubble appears above them with a kernel and steam." So thought bubble above family. If family is at x=250, thought bubble at x=250, y maybe 700. Label "सोचिएगा" could be near thought bubble or center.
+
+But rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." TV at (540,850) scale 2 fits perfectly. Family supporting smaller. At most two supporting items: family and thought bubble? Thought bubble is an fx or drawn? H.circle/H.rect etc. But we shouldn't redraw by hand something they draw. Thought bubble isn't in library, so we can draw it with H.circle/H.rect? The rule says no decoration made of random circles, lines or rectangles. But a thought bubble is necessary. We can use H.ellipse for bubble, H.circle for kernel, maybe H.rect for steam? But "No decoration made of random circles, lines or rectangles." This likely means don't add random decorative shapes. A thought bubble is part of the scene, not random decoration. Should be okay.
+
+However, we have A.fx for effects. Is there a thought bubble fx? Not listed. A.fx(name,{x,y,k,color,...}) - name could be 'bubble'? Not specified. Safer to draw with H.ellipse/H.circle. But we must not use H.glow.
+
+Let's consider using A.who for family and A.thing for TV. The TV showing popcorn: can we draw popcorn on TV? The TV thing probably draws an old television. We might need to indicate it's showing popcorn. Maybe A.thing('tv',...) draws TV, and we can add a screen with popcorn using H.rect? But "Never redraw by hand something they draw." So we shouldn't draw the TV ourselves. But we can draw the screen content? That might be redrawing part of it. Maybe the TV thing includes a screen. We can just trust that the TV shows popcorn as per scene description; visually maybe the TV thing has a screen. We don't need to draw popcorn inside it if the library handles it? Not sure.
+
+The thought bubble with kernel and steam: we can draw a small bubble above family using H.ellipse, H.circle for kernel, H.rect or H.ellipse for steam. But no random decoration. It's narrative.
+
+Let's check line count: 20 to 50 lines. Declare every variable. No comments. No while loops, no Math.random.
+
+Syntax error fix: Unexpected token ')'. Probably from a misplaced parenthesis in previous answer. We need clean syntax.
+
+Let's draft code:
+
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const s=T.ease(T.seg(p,0.2,0.6));
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',540,850,1.8+0.2*watch);
+A.who('family',260,1290,0.8,{pose:watch<1?'stand':'cheer',face:'happy'});
+const bx=260;
+const by=1290-448*0.8-160*bubble;
+H.ellipse(bx,by,120*bubble,70*bubble,'#ffffff');
+H.circle(bx-30*bubble,by+10*bubble,20*bubble,'#ffd700');
+H.rect(bx-10*bubble,by-50*bubble,20*bubble,30*bubble,'#ffffff');
+H.rect(bx+10*bubble,by-50*bubble,20*bubble,30*bubble,'#ffffff');
+if(labelK>0){A.fx('tag',{text:'सोचिएगा',x:540,y:430,k:labelK});}
+
+Wait, A.fx('tag',...) is in example. T.label also exists. The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). So we can use A.fx('tag',...). But rule says at most 2 labels of 1-3 words, size 48 or more. A.fx tag might handle size? Not sure. T.label(text,x,y,k,color,background) also exists. The example uses A.fx for tag. Let's use A.fx('tag',...). But we need to ensure size 48+. The library might default. Or use H.text directly? H.text(s,x,y,size,color). That's a label. But rule says at most 2 labels. H.text is a label. We can use H.text('सोचिएगा',540,430,56,'#ffffff') with opacity? H.text doesn't have k parameter. We can gate it with if(labelK>0) but that's not smooth. Better to use T.label or A.fx tag which accepts k. The example uses A.fx('tag',{text:...,x:...,y:...,k:...}). Let's use that.
+
+But we need to declare every variable. const bx, by, etc.
+
+Everything inside y 260..1340. TV at y=850 scale 1.8: top = 850 - 288*1.8 = 850 - 518.4 = 331.6 (>260). Bottom = 850 + (-4)*1.8? If -4 below means 4 above? Let's assume bottom ~850+7=857. Fine. Family at feetY=1290 scale 0.8: top = 1290 - 448*0.8 = 1290 - 358.4 = 931.6. Bottom = 1290 + 12*0.8 = 1299.6. All within 260..1340. Thought bubble by = 1290 - 358.4 - 160 = 771.6 (at bubble=1). Within range. Label at y=430. Within range.
+
+Main subject: TV is large (547x511 at scale 1.8). Centered near x=540, y=850 (as parameter). Family supporting smaller. Thought bubble supporting. That's two supporting items? Family and bubble. Good.
+
+But does TV count as main subject if it's an object? Yes.
+
+Idle motion with t: We can add small idle motion to TV or family using Math.sin(t). But no Math.random. Math.sin is allowed? Not prohibited. We can do H.lerp or just add offset. Example: A.thing('tv',540+Math.sin(t*2)*10,850,...). But need to declare variable. Let's add idle to family: const idle=Math.sin(t*2)*15; A.who('family',260+idle,1290,...). Or TV: const tx=540+Math.cos(t*1.5)*8; But TV is main subject, maybe keep steady. Family idle is fine.
+
+Beats: cause then change. Beat 1: family watches TV (watch seg 0-0.4). Beat 2: thought bubble appears (bubble seg 0.5-0.9). Label appears at end.
+
+Need to ensure no syntax errors. No comments. Declare every variable with const/let.
+
+Let's write carefully:
+
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const idle=Math.sin(t*2)*12;
+const tx=540+Math.cos(t*1.5)*6;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',tx,850,1.8+0.15*watch);
+A.who('family',260+idle,1290,0.8,{pose:watch<1?'stand':'cheer',face:'happy'});
+const bx=260+idle;
+const by=1290-448*0.8-140*bubble;
+H.ellipse(bx,by,110*bubble,60*bubble,'#ffffff');
+H.circle(bx-25*bubble,by+8*bubble,18*bubble,'#ffd700');
+H.rect(bx-12*bubble,by-45*bubble,18*bubble,28*bubble,'#ffffff');
+H.rect(bx+12*bubble,by-45*bubble,18*bubble,28*bubble,'#ffffff');
+A.fx('tag',{text:'सोचिएगा',x:540,y:430,k:labelK});
+
+Count lines: 13 lines. Need 20-50 lines. We need more lines. We can break into more variable declarations and maybe add steam lines or more detail. But no random decoration. We can add a second steam puff, or a popcorn bucket? The TV shows popcorn; maybe we can draw a popcorn bucket in front of TV? But that's a supporting item, smaller. At most two supporting items: family and thought bubble. If we add popcorn bucket, that's three. Unless family is not counted as item? It says at most two supporting items. Family is a person, maybe not an "item"? But likely counts. Let's keep family and bubble as two supporting items. TV is main.
+
+To reach 20-50 lines, we can declare more variables for positions, scales, colors, etc. But no comments. We can split calculations.
+
+Example:
+
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const idle=Math.sin(t*2)*12;
+const tvX=540+Math.cos(t*1.5)*6;
+const tvScale=1.8+0.15*watch;
+const famX=260+idle;
+const famScale=0.8;
+const famTop=1290-448*famScale;
+const bubbleX=famX;
+const bubbleY=famTop-140*bubble;
+const bubbleW=110*bubble;
+const bubbleH=60*bubble;
+const kX=bubbleX-25*bubble;
+const kY=bubbleY+8*bubble;
+const kR=18*bubble;
+const s1X=bubbleX-12*bubble;
+const s1Y=bubbleY-45*bubble;
+const s1W=18*bubble;
+const s1H=28*bubble;
+const s2X=bubbleX+12*bubble;
+const s2Y=bubbleY-45*bubble;
+const s2W=18*bubble;
+const s2H=28*bubble;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',tvX,850,tvScale);
+A.who('family',famX,1290,famScale,{pose:watch<1?'stand':'cheer',face:'happy'});
+H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff');
+H.circle(kX,kY,kR,'#ffd700');
+H.rect(s1X,s1Y,s1W,s1H,'#ffffff');
+H.rect(s2X,s2Y,s2W,s2H,'#ffffff');
+A.fx('tag',{text:'सोचिएगा',x:540,y:430,k:labelK});
+
+That's 27 lines. Good.
+
+Check constraints:
+- One main subject large (500-800px) centred near x=540, y=850. TV at scale 1.8: width 304*1.8=547.2, height 284*1.8=511.2. Within 500-800. Position param x=540, y=850. Good.
+- At most two supporting items: family and bubble. Family is smaller (scale 0.8 -> 544x368). Bubble is small. Good.
+- Viewer understands cause then change: TV showing popcorn (cause) then thought bubble with kernel and steam (science). Good.
+- Timed beats with T.seg and T.ease: watch, bubble, labelK. Good.
+- Small idle motion with t: tvX and idle use Math.sin/cos. Good.
+- Use library calls: A.bg, A.cam, A.thing, A.who, H.ellipse, H.circle, H.rect, A.fx. Good.
+- No decoration random circles/lines/rects: The shapes are thought bubble, kernel, steam. Not random decoration. Should be fine.
+- No H.glow. None.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000. We have one label via A.fx tag. Is size 48+? Not sure if A.fx tag sets size. The example uses A.fx('tag',...). We can also add H.text if needed but that would be another label. Let's trust A.fx tag handles it. If not, maybe we should use T.label? T.label(text,x,y,k,color,background). That might be better. But example used A.fx. Let's stick with A.fx. It's one label, 3 words? "सोचिएगा" is one word. Size? Unknown. Could be okay.
+- Everything inside y 260..1340: TV top 331, bottom ~857. Family top 931, bottom 1299. Bubble top at famTop-140 = 931-140=791. Label y=430. All good.
+- People stand on ground near y=1290: family feetY=1290. Good.
+- 20-50 lines: 27 lines. Good.
+- Declare every variable: yes const.
+- No while loops, no Math.random, no comments. Good.
+- Syntax: no unexpected ')'. Need to ensure parentheses match.
+
+Potential issue: H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff'); when bubble=0, radius 0. Fine.
+H.circle(kX,kY,kR,'#ffd700'); fine.
+H.rect(...) fine.
+
+A.fx('tag',{text:'सोचिएगा',x:540,y:430,k:labelK}); Does A.fx accept k? Example shows k:A.step(...). Yes.
+
+But rule: "Labels: ["सोचिएगा"]". So label text is exactly that.
+
+One concern: "Never redraw by hand something they draw." We are drawing thought bubble, kernel, steam by hand. That's fine because library doesn't draw them. We are not redrawing TV or family.
+
+Another concern: "No decoration made of random circles, lines or rectangles." Our rectangles are steam, circle is kernel, ellipse is bubble. They are meaningful, not random. Should pass.
+
+Another concern: The TV showing popcorn. We don't explicitly draw popcorn on TV. But A.thing('tv') presumably draws an old TV. The scene description says it shows popcorn, but maybe the library's TV thing has a screen that we can't control. We could add a small popcorn bucket in front of TV? That would be a third supporting item. Not allowed. Or we could draw popcorn on the TV screen using H.circle? That might be considered redrawing part of TV. Better not.
+
+Maybe we can use A.fx('popcorn',...) on TV? Not specified. Let's leave it.
+
+Check if family pose 'cheer' is valid. Poses: stand walk run point think cheer shock sit namaste wave carry read. Yes 'cheer' is valid. Face 'happy' valid.
+
+Scale of TV: 1.8+0.15*watch. watch goes 0 to 1. So scale 1.8 to 1.95. Width 547 to 593. Height 511 to 554. Good.
+
+Idle motion: tvX = 540 + Math.cos(t*1.5)*6. That's small idle. family idle = Math.sin(t*2)*12. Good.
+
+Everything inside x? TV x=540 +/- 6. Family x=260 +/- 12. Bubble x same. Label x=540. All inside 80..1000.
+
+Line count exactly 27. Good.
+
+Need to output plain text:
+
+=== SCENE 10 ===
+[code]
+=== END ===
+
+No code fences.
+
+Let's double-check syntax for any misplaced parentheses.
+
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const idle=Math.sin(t*2)*12;
+const tvX=540+Math.cos(t*1.5)*6;
+const tvScale=1.8+0.15*watch;
+const famX=260+idle;
+const famScale=0.8;
+const famTop=1290-448*famScale;
+const bubbleX=famX;
+const bubbleY=famTop-140*bubble;
+const bubbleW=110*bubble;
+const bubbleH=60*bubble;
+const kX=bubbleX-25*bubble;
+const kY=bubbleY+8*bubble;
+const kR=18*bubble;
+const s1X=bubbleX-12*bubble;
+const s1Y=bubbleY-45*bubble;
+const s1W=18*bubble;
+const s1H=28*bubble;
+const s2X=bubbleX+12*bubble;
+const s2Y=bubbleY-45*bubble;
+const s2W=18*bubble;
+const s2H=28*bubble;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',tvX,850,tvScale);
+A.who('family',famX,1290,famScale,{pose:watch<1?'stand':'cheer',face:'happy'});
+H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff');
+H.circle(kX,kY,kR,'#ffd700');
+H.rect(s1X,s1Y,s1W,s1H,'#ffffff');
+H.rect(s2X,s2Y,s2W,s2H,'#ffffff');
+A.fx('tag',{text:'सोचिएगा',x:540,y:430,k:labelK});
+
+Looks syntactically correct.
+
+One thing: The rule says "Declare every variable." We declared all const. Good.
+
+Is there any issue with using ternary inside object literal? {pose:watch<1?'stand':'cheer',face:'happy'} - fine.
+
+Is A.fx tag considered a label? Yes. At most 2 labels. We have 1.
+
+Size 48 or more: A.fx tag might default to something. If not, maybe we should use H.text with size and gate by alpha? But H.text doesn't support k. Could do H.text('सोचिएगा',540,430,56,'#ffffff') but it would always be there. We could multiply alpha? H.text doesn't have alpha. Maybe we can use T.label? T.label(text,x,y,k,color,background). That supports k. Let's use T.label instead of A.fx tag to be safe about label size? The example used A.fx for tag, but T.label exists in H.T. The description: T.label(text,x,y,k,color,background). That seems perfect for a label with progress k. Let's use T.label('सोचिएगा',540,430,labelK,'#ffffff','#000000')? But background might be a box. The rule says labels inside x 80..1000, size 48+. T.label might have default size. Not sure. A.fx tag example had k but no size. I think A.fx tag is intended for labels. Let's keep A.fx.
+
+Wait, the example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); So A.fx with name 'tag' is the label mechanism. Good.
+
+One more check: "At most two supporting items, smaller, not covering it." Family is at x=260, TV at x=540. Family width 544, so it spans from about -12 to 532? Actually x=260 is bottom center? For A.who, x is probably center x. So family spans 260 +/- 272 = -12 to 532. TV spans 540 +/- 273 = 267 to 813. They might overlap slightly around x=267-532. Family is to the left, TV center. They might cover each other a bit. To avoid covering, place family further left: x=180. Then family spans 180 +/- 272 = -92 to 452. TV spans 267 to 813. Overlap 267-452. Still overlap. Maybe place family at x=120? Then spans -152 to 392. Overlap 267-392. Hmm. Since TV is at center x=540, family at x=260 might be partially behind TV if TV is large. But TV is at y=850 (bottom center), family feetY=1290. TV bottom ~857, family top ~931. So vertically they don't overlap (TV ends at 857, family starts at 931). So no covering. Good.
+
+Thought bubble at x=260, y=791. TV top ~331, bottom 857. Bubble at y=791 is within TV vertical range but x=260 is left of TV (TV starts at x=267). So bubble is just left of TV, not covering. Good.
+
+Label at x=540, y=430. TV top 331, bottom 857. Label at y=430 is over TV vertically, x=540 center. That might cover TV. Rule: labels never on each other, but can be on subject? It says never on a face or on each other. It doesn't say not on subject, but better not cover main subject. y=430 is within TV's vertical span (331-857) and x=540 is center of TV. So label would be on TV. We should move label elsewhere, e.g., x=700, y=430 or x=540, y=300? But y must be 260..1340. y=300 is okay. But label should be readable. Maybe place label at x=540, y=320? That's just above TV top (331). Slightly above. Or x=800, y=430. Let's place label at x=700, y=430. That's inside x 80..1000. Not on face. Not on TV? TV spans x 267-813, y 331-857. x=700, y=430 is inside TV bounding box! So it would cover TV. We need label outside TV or above it. Place label at x=540, y=300. That's above TV top (331). Good. Or x=900, y=500. But x=900 inside TV x range? TV x 267-813, so x=900 is outside. y=500 inside TV y range but x outside, so not covering. Let's place label at x=540, y=300. It's centered above TV. Good.
+
+Change A.fx tag x:540,y:300.
+
+Check y=300 inside 260..1340. Yes.
+
+Now, does label overlap thought bubble? Bubble at x=260, y=791. Label at x=540, y=300. No overlap.
+
+Everything looks good.
+
+Let's recount lines with change:
+
+const T=H.T;
+const watch=T.ease(T.seg(p,0,0.4));
+const bubble=T.ease(T.seg(p,0.5,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const idle=Math.sin(t*2)*12;
+const tvX=540+Math.cos(t*1.5)*6;
+const tvScale=1.8+0.15*watch;
+const famX=260+idle;
+const famScale=0.8;
+const famTop=1290-448*famScale;
+const bubbleX=famX;
+const bubbleY=famTop-140*bubble;
+const bubbleW=110*bubble;
+const bubbleH=60*bubble;
+const kX=bubbleX-25*bubble;
+const kY=bubbleY+8*bubble;
+const kR=18*bubble;
+const s1X=bubbleX-12*bubble;
+const s1Y=bubbleY-45*bubble;
+const s1W=18*bubble;
+const s1H=28*bubble;
+const s2X=bubbleX+12*bubble;
+const s2Y=bubbleY-45*bubble;
+const s2W=18*bubble;
+const s2H=28*bubble;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('tv',tvX,850,tvScale);
+A.who('family',famX,1290,famScale,{pose:watch<1?'stand':'cheer',face:'happy'});
+H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff');
+H.circle(kX,kY,kR,'#ffd700');
+H.rect(s1X,s1Y,s1W,s1H,'#ffffff');
+H.rect(s2X,s2Y,s2W,s2H,'#ffffff');
+A.fx('tag',{text:'सोचिएगा',x:540,y:300,k:labelK});
+
+28 lines. Good.
+
+Check: "Everything stays inside y 260..1340." Label y=300. Good.
+
+Check: "People and objects stand on the ground near y=1290 or are clearly floating." Family feetY=1290. TV bottom center y=850, it's an object on a stand presumably. Fine.
+
+Check: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." TV scale 1.8-1.95, width 547-593, height 511-554. Centered near x=540, y=850 (as anchor). Good.
+
+Check: "At most two supporting items, smaller, not covering it." Family (scale 0.8 -> 544x368) and bubble (small). Family doesn't cover TV vertically. Bubble doesn't cover TV horizontally. Good.
+
+Check: "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Beat 1: family watches TV (watch). Beat 2: thought bubble appears (bubble). Label at end. Good.
+
+Check: "Small idle motion with t." tvX and idle use Math.sin/cos. Good.
+
+Check: "No decoration made of random circles, lines or rectangles." Our shapes are meaningful. Good.
+
+Check: "No H.glow." None.
+
+Check: "20 to 50 lines." 28 lines. Good.
+
+Check: "Declare every variable." All const. Good.
+
+Check: "No while loops, no Math.random, no comments." None.
+
+Check: Syntax. All parentheses balanced.
+
+Let's verify parentheses count per line:
+A.fx('tag',{text:'सोचिएगा',x:540,y:300,k:labelK}); -> A.fx ( 'tag', { ... } ) ; balanced.
+A.who('family',famX,1290,famScale,{pose:watch<1?'stand':'cheer',face:'happy'}); -> balanced.
+H.ellipse(bubbleX,bubbleY,bubbleW,bubbleH,'#ffffff'); -> balanced.
+H.circle(kX,kY,kR,'#ffd700'); -> balanced.
+H.rect(s1X,s1Y,s1W,s1H,'#ffffff'); -> balanced.
+
+Looks good.
+
+One potential issue: H.ellipse parameters: H.ellipse(x,y,rx,ry,color,rot). We pass 5 args, rot omitted. Fine.
+H.circle(x,y,r,color). We pass 4. Fine.
+H.rect(x,y,w,h,color,radius). We pass 5, radius omitted. Fine.
+
+A.thing('tv',tvX,850,tvScale) - missing {color,flip} optional. Fine.
+A.who('family',famX,1290,famScale,{pose:...,face:...}) - fine.
+
+A.bg('room',{time:'night'}) - fine.
+A.cam('push',p,0.5) - fine.
+
+A.fx('tag',{text:'सोचिएगा',x:540,y:300,k:labelK}) - fine.
+
+I think this is ready.
+
+Need to output exactly:
+
+=== SCENE 10 ===
+const T=H.T;
+...
+=== END ===
+
+No code fences, no extra text.
+
+Let's produce final answer.
+
+23:02:17 #52 accepted | scene 10
+23:02:17 [parallel] accepted: 9 | 1063 characters
+23:02:17 [review] asking qwen/qwen3.8-27b
+23:02:17 [nvidia] 1 piece(s) still missing: trying the next model
+23:02:17 [parallel] 3 | thinkingmachines/inkling-2-mini
+23:02:17 #54 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #54 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #54 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: अगली बार सिनेमा हॉल में यह science सोचिएगा।
+Intended: सिनेमा हॉल में अगली बार यह साइंस याद रखिएगा
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/2f734ccee60c.jpg]
+
+23:02:17 #55 sent | scene 4 | nvidia | key 1 | thinkingmachines/inkling-2-mini
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #55 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #55 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+A.thing('cooker',x,y,scale)  pressure cooker with steam | at scale 1 it is 276x268px, reaching 272px above and -4px below the given y
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+
+SCENE 4 of 10
+Narration: अंदर pressure बढ़ता है, pressure cooker जैसा।
+Viewer must understand: अंदर दबाव बढ़ता है, कुकर जैसा
+What happens: Pressure cooker whistle shakes and releases steam; the kernel pulses with growing force.
+Labels: ["प्रेशर"]
+Before it: सख्त खोल भाप को बाहर नहीं जाने देता
+After it: फटने से पहले दबाव बहुत बढ़ जाता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+23:02:18 #54 ended | HTTP 200 | 0.6 s | 290 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.5 | finish reason: stop | usage: {'queue_time': 0.309469304, 'prompt_tokens': 957, 'prompt_time': 0.076939323, 'completion_tokens': 78, 'completion_time': 0.173743887, 'total_tokens': 1035, 'total_time': 0.25068321} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '90', 'x-ratelimit-remaining-tokens': '5263', 'x-ratelimit-reset-requests': '2h24m0s', 'x-ratelimit-reset-tokens': '20.527s', 'x-request-id': 'req_01mawvv431e3k9qqeen7k37jj7'}
+----- #54 REPLY -----
+{"score": 8, "fixes": ["Make the 'science' object (e.g., atom or planet) clearly visible on the TV screen in all frames.", "Ensure the speech bubble in the final frame does not overlap the TV screen.", "Add a clear visual cue for 'remembering' (e.g., a lightbulb) to match the narration."]}
+
+23:02:18 #54 accepted | picture review: {"score": 8, "fixes": ["Make the 'science' object (e.g., atom or planet) clearly visible on the TV screen in all frames.", "Ensure the speech bubble in the final frame does not overlap the TV screen.", "Add a clear visual cue for 'remembering' (e.g., a lightbulb) to match the narrati
+23:03:23 #55 ended | HTTP 200 | 66.1 s | 863 reply characters | finish: stop
+HTTP status: 200 | seconds: 66.1 | first output after (s): 0.4 | finish reason: stop | reply headers: {'X-Request-Id': '7c7e478d-94fe-4354-a5d8-583141655cd0'}
+----- #55 REPLY -----
+=== SCENE 4 ===
+const T=H.T;
+const labelK=T.ease(T.seg(p,.05,.3));
+const steamK=T.ease(T.seg(p,.3,.6));
+const shakeK=T.seg(p,.32,.6);
+const pulseK=T.ease(T.seg(p,.45,.92));
+const cookerScale=0.75+0.06*shakeK;
+const cookerX=120+Math.sin(t*36)*7*shakeK;
+const cookerY=1286+Math.sin(t*36+1.3)*3*shakeK;
+const kScale=1.3+0.38*pulseK+0.05*Math.sin(t*(4+9*pulseK))*(0.4+pulseK);
+const kY=850+Math.sin(t*1.8)*6;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,.5);
+A.thing('cooker',cookerX,cookerY,cookerScale);
+for(let i=0;i<3;i++){
+  const w=T.seg(p,.32+i*.07,.85);
+  const wx=cookerX+(i-1)*24+Math.sin(t*2.2+i)*8;
+  const wy=1045-w*150-i*22+Math.sin(t*3+i*2)*6;
+  const wrx=16+w*22+i*3;
+  const wry=26+w*34;
+  H.ellipse(wx,wy,wrx,wry,'rgba(255,255,255,'+(0.55*w).toFixed(3)+')');
+}
+K.kernel(540,kY,kScale,t);
+A.fx('tag',{text:'प्रेशर',x:540,y:400,k:labelK});
+=== END ===
+----- #55 THINKING -----
+We need answer with exactly plain text: line === SCENE 4 ===, code, line === END ===. Need write JavaScript body of function(x,H,t,p,K). Need use library calls. Scene 4: kitchen, pressure cooker whistle shakes and releases steam; kernel pulses with growing force. Labels ["प्रेशर"]. Need one main subject large 500-800px centered near x=540,y=850. Supporting items max two smaller. Hmm main subject likely pressure cooker? But also kernel. Need understand line: अंदर दबाव बढ़ता है, कुकर जैसा = Inside pressure increases, like pressure cooker. Show cause then change. We can show pressure cooker shaking/steam and kernel pulsing. But rule says one main subject LARGE (500-800px), centred near x=540,y=850. At most two supporting items. Could make kernel the main subject large? But K.kernel is about 400px at scale 1; scale 1.5 => 600px. Pressure cooker at scale 1 is 276x268; scale 1.5 => 414x402, smaller. Hmm main subject could be pressure cooker? 276px at scale 1, to reach 500-800 need scale ~2.2, but then it's 607x590, okay. But "pressure cooker whistle shakes and releases steam; the kernel pulses with growing force" - both. Maybe main subject: pressure cooker large (scale ~2) centered x=540 y=850? But pressure cooker reaching 272px above given y at scale1; at scale 2.2, reaches ~600px above. Bottom at y+4*2.2. If y=1050, top ~450. That's okay. Kernel can be supporting item smaller? But kernel is the actual subject of the line (inside pressure). Alternatively main subject kernel large, cooker smaller supporting. The narration: "अंदर pressure बढ़ता है, pressure cooker जैसा" - inside pressure increases like pressure cooker. The viewer must understand "अंदर दबाव बढ़ता है, कुकर जैसा". So show kernel with growing pressure force, and cooker as comparison. Main subject: kernel at scale ~1.6 (640px) centered x=540 y=850. Supporting: cooker smaller at side? But cooker should show whistle shake and steam. Hmm.
+
+Need use A.thing('cooker',x,y,scale). Steam: A.fx? There's no steam fx listed, but maybe A.fx('steam'?) Not given. We shouldn't invent fx names? A.fx(name,{...}) with names unknown. We can use H.ellipse for steam? "No decoration made of random circles, lines or rectangles" — steam ellipses are decoration? Probably okay to use A.fx if exists. But only given calls: A.fx(name,{x,y,k,color,...}). Names unknown. Risky to invent. Could use H.ellipse for steam wisps — but that might count as decoration. Hmm. The rules say "Use the library calls given above. Never redraw by hand something they draw." Steam is not drawn by library presumably; we can draw steam with ellipses. But "No decoration made of random circles" — steam ellipses are not random; they're a purposeful effect. I think acceptable.
+
+Kernel pulse: K.kernel(x,y,scale,t) centered at x,y, about 400px at scale 1. So K.kernel(540,850,1.2+...,t).
+
+Pressure cooker: A.thing('cooker', x, y, scale). At scale 1 276x268, reaching 272px above and -4px below given y. So given y is bottom-ish. If we place cooker at side, e.g., x=180,y=1150, scale 1.1. But "At most two supporting items, smaller, not covering it." So cooker as supporting item.
+
+Beats: 2-3 timed beats with T.seg and T.ease. Beat1: cooker idle/steam starts? Beat2: whistle shake (cooker shakes) and steam releases. Beat3: kernel pulses growing force.
+
+Labels: ["प्रेशर"] one label, size 48+. Use T.label? T.label(text,x,y,k,color,background) or A.fx('tag',...). Example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:...}). Labels: use T.label('प्रेशर',x,y,k,color,background). That's a library call. Keep inside x 80..1000, y 260..1340. Put label near top y=400.
+
+Need everything inside y 260..1340. Ground near y=1290. Kernel floating at y=850 fine. Cooker at y=1150 with scale 1.1: top at 1150-272*1.1=1150-299=851, bottom 1150+4.4=1154. Fine.
+
+Let's design:
+
+const T=H.T;
+const whistle=T.ease(T.seg(p,.25,.55)); // whistle ramps
+const shake=T.seg(p,.3,.75);
+const steam=T.seg(p,.35,.6);
+const pulse=T.seg(p,.55,.95);
+const pulseScale=1.15+0.55*T.ease(pulse)+0.06*Math.sin(t*(4+10*pulse))*(0.3+pulse);
+
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,.5);
+
+Cooker position: x=200? Actually center x=540 main kernel; cooker supporting at x=830, y=1120, scale 1.0? "smaller" than kernel (kernel ~500-800px). Cooker at scale 1.0 is 276 wide — smaller. Good.
+
+Cooker shake: offset x by sin(t*40)*6*whistle. A.thing('cooker', 830+shakeX, 1120, 1.0). Steam: ellipses rising from cooker top. Cooker top at y=1120-272=848. Steam ellipses at x=830±, y=830 - k*... Actually steam rises upward (decreasing y). Use k=steam progress; draw 3 wisps: for i in 0..2? No loops? "No while loops" — for loops allowed? It says declare every variable, no while loops, no Math.random. for loops presumably fine. But to be safe, could use fixed unrolled ellipses. Let's use for loop with declared variable — allowed. Actually "No while loops" only bans while. for is fine.
+
+Steam: for(let i=0;i<3;i++){ const s=T.seg(p,.35+i*.08,.95); ... } hmm steam should release during whistle. Let's make steam wisps appear with k=T.seg(p,.35,.6), then continue rising with t. Each wisp: alpha? H.ellipse has no alpha param; color can be rgba string? Probably color string. Use translucent white 'rgba(255,255,255,0.5)'.
+
+Wisp y = 850 - ((t*60 + i*40) % 220)? That uses modulo; fine. But should tie to p. Simpler: wisp progress w = T.seg(p,.35,.9); y = 840 - w*160 - i*30; rx = 20+w*30; ry=34+w*40; alpha decreasing. Use color rgba(255,255,255,alpha). Steam only when p>.35.
+
+Kernel: K.kernel(540,860, pulseScale, t). Also maybe a pressure ring? No random circles. Could add glow? No H.glow. Keep simple. Maybe a subtle "force" arrow? T.arrow? Could show pressure increasing with arrows pointing inward? T.arrow(x1,y1,x2,y2,k,color,width) draws arrow. Could draw 4 arrows pointing inward toward kernel with k=pulse. That's a nice cause-change. But arrows might be considered decoration? They're meaningful (pressure inward). Let's add 4 arrows from around kernel pointing inward, color red/orange, width 10, k=T.seg(p,.55,.9). Actually arrows pointing inward represent pressure. Good.
+
+Label: T.label('प्रेशर',540,380,T.ease(T.seg(p,.1,.3)),'#fff','#c0392b')? T.label(text,x,y,k,color,background). Use k=T.seg(p,.1,.35). Size? T.label doesn't take size. Hmm label size 48+ required for labels. T.label maybe has fixed size? Unknown. Alternatively H.text('प्रेशर',540,380,64,'#fff'). That's a label with size 64. But rule says at most 2 labels 1-3 words size 48+. H.text is fine. Use H.text with alpha? H.text(s,x,y,size,color) no alpha. Could fade by only drawing when k>0. Use T.seg to control? H.text draws immediately. Use T.label which has k for animation. The example uses A.fx('tag',{text,x,y,k}) for label. That seems the label mechanism. Use A.fx('tag',{text:'प्रेशर',x:540,y:400,k:T.seg(p,.1,.35)}). That matches example. Good.
+
+Beats: 

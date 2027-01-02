@@ -1,0 +1,190 @@
+POST https://integrate.api.nvidia.com/v1/chat/completions
+key: NVIDIA_API_KEY
+----- #42 INPUT -----
+model: nvidia/nemotron-3.5-super-vl-120b-a12b
+temperature: 0.8
+max_tokens: 32000
+messages:
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["सुबह", "तिफ़िन", "का", "ढक्कन", "खुला", "मिलता", "है", "पहले", "मुझे", "लगा", "नौकरानी", "खोलती", "लेकिन", "खाना", "गायब", "हो", "रहा", "था", "मीरा", "ने", "hostel", "वॉर्डन", "से", "पूछा", "मना", "किया", "तो", "उसने", "night", "को", "जागना", "तय", "बिस्तर", "के", "नीचे", "phone", "रख", "कर", "recording", "शुरू", "की", "मिडनाइट", "हिलने", "आवाज़", "आई", "देखा", "अपने", "आप", "खुल", "एक", "पतली", "उंगली", "बाहर", "निकली", "डर", "मारे", "video", "रोक", "दिया", "morning", "पूरी", "तरह", "खाली", "डिब्बे", "अंदर", "दांत", "निशान", "थे", "तभी", "कहा", "यह", "पिछले", "साल", "वाली", "लड़की", "भी", "रखा", "play", "आ", "रही", "थी", "screen", "पर", "चेहरा", "मुस्कुरा", "ऊपर", "देखी", "bed", "सांस", "मेरे", "लिए", "नहीं"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+reasoning_effort: low
+stream: true
+HTTP 200 | 28.4 s
+headers: {'X-Request-Id': '60a01ea0-83a1-45aa-adc3-ff9400a3631e'}
+----- #42 REPLY -----
+{"words": {"hostel": "hostel", "night": "night", "phone": "phone", "recording": "recording", "video": "video", "morning": "morning", "play": "play", "screen": "screen", "bed": "bed"}}
+--- thinking ---
+The user wants a JSON object with keys as the English words found in the list (exactly as given in the input, which are written in Latin script within the Hindi list) and values as their correct English spelling. Wait, let's parse carefully.
+
+Input list: ["सुबह", "तिफ़िन", "का", "ढक्कन", "खुला", "मिलता", "है", "पहले", "मुझे", "लगा", "नौकरानी", "खोलती", "लेकिन", "खाना", "गायब", "हो", "रहा", "था", "मीरा", "ने", "hostel", "वॉर्डन", "से", "पूछा", "मना", "किया", "तो", "उसने", "night", "को", "जागना", "तय", "बिस्तर", "के", "नीचे", "phone", "रख", "कर", "recording", "शुरू", "की", "मिडनाइट", "हिलने", "आवाज़", "आई", "देखा", "अपने", "आप", "खुल", "एक", "पतली", "उंगली", "बाहर", "निकली", "डर", "मारे", "video", "रोक", "दिया", "morning", "पूरी", "तरह", "खाली", "डिब्बे", "अंदर", "दांत", "निशान", "थे", "तभी", "कहा", "यह", "पिछले", "साल", "वाली", "लड़की", "भी", "रखा", "play", "आ", "रही", "थी", "screen", "पर", "चेहरा", "मुस्कुरा", "ऊपर", "देखी", "bed", "सांस", "मेरे", "लिए", "नहीं"]
+
+We need to return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+
+So we need to identify which items in the list are English words written in Latin script. Looking at the list:
+
+- "hostel"
+- "night"
+- "phone"
+- "recording"
+- "मिडनाइट" -> This is Devanagari for midnight, not Latin script. Leave out.
+- "video"
+- "morning"
+- "play"
+- "screen"
+- "bed"
+
+Also check if there are any others: "तिफ़िन" is Devanagari. "वॉर्डन" is Devanagari. So only pure Latin script English words.
+
+The user says "with every English word in the list, plural forms included." But none of these are plural forms really, except maybe they are just words. We just include them as keys exactly as given, and value as correct English spelling. Since they are already English words spelled correctly, the value is the same as the key. Unless there is a misspelling? "hostel" is correct. "night" correct. "phone" correct. "recording" correct. "video" correct. "morning" correct. "play" correct. "screen" correct. "bed" correct.
+
+Wait, "मिडनाइट" is Devanagari transliteration of midnight, but it's in Devanagari script, so we leave it out because we leave out all Hindi/Urdu words. Even though it represents an English word, it's written in Devanagari. The prompt says "Some are English words written in Devanagari... Leave out all Hindi and Urdu words and Indian names." It also says "Return JSON ... with every English word in the list". Does "English word in the list" mean words that are English regardless of script, or words written in English script? The example: "साइंस = science, प्लैनेट = planet". They say these words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari. Then they say "Return JSON ... with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names."
+
+This is ambiguous: do they want the Devanagari English loanwords transliterated? Or only the Latin-script English words embedded in the list? The phrase "word exactly as given" suggests the key should be exactly as it appears in the list. If the word is in Devanagari, the key would be Devanagari. But they say "Leave out all Hindi and Urdu words and Indian names." English words written in Devanagari (like मिडनाइट) are arguably Hindi/Urdu words? Or they are English words written in Devanagari. The instruction says "Leave out all Hindi and Urdu words". Does that include English loanwords written in Devanagari? It says "Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet)." Then later: "Return JSON ... with every English word in the list... Leave out all Hindi and Urdu words and Indian names."
+
+I think they want only the words that are already in English (Latin script) in the list. Because if they wanted Devanagari English words transliterated, they would have asked for transliteration. Also "word exactly as given" implies we take the string from the list. If we took "मिडनाइट" as key, value would be "midnight". But is "मिडनाइट" a Hindi/Urdu word? It's a transliteration. The prompt says leave out Hindi and Urdu words. It's safer to only include Latin-script English words, as those are unambiguously "English words in the list" and not Hindi/Urdu words.
+
+Let's list the Latin script words in the input:
+
+1. "hostel"
+2. "night"
+3. "phone"
+4. "recording"
+5. "video"
+6. "morning"
+7. "play"
+8. "screen"
+9. "bed"
+
+Are there any others? Let's scan carefully:
+
+सुबह (Devanagari)
+तिफ़िन (Devanagari)
+का (Devanagari)
+ढक्कन (Devanagari)
+खुला (Devanagari)
+मिलता (Devanagari)
+है (Devanagari)
+पहले (Devanagari)
+मुझे (Devanagari)
+लगा (Devanagari)
+नौकरानी (Devanagari)
+खोलती (Devanagari)
+लेकिन (Devanagari)
+खाना (Devanagari)
+गायब (Devanagari)
+हो (Devanagari)
+रहा (Devanagari)
+था (Devanagari)
+मीरा (Devanagari - Indian name)
+ने (Devanagari)
+hostel (Latin)
+वॉर्डन (Devanagari)
+से (Devanagari)
+पूछा (Devanagari)
+मना (Devanagari)
+किया (Devanagari)
+तो (Devanagari)
+उसने (Devanagari)
+night (Latin)
+को (Devanagari)
+जागना (Devanagari)
+तय (Devanagari)
+बिस्तर (Devanagari)
+के (Devanagari)
+नीचे (Devanagari)
+phone (Latin)
+रख (Devanagari)
+कर (Devanagari)
+recording (Latin)
+शुरू (Devanagari)
+की (Devanagari)
+मिडनाइट (Devanagari)
+हिलने (Devanagari)
+आवाज़ (Devanagari)
+आई (Devanagari)
+देखा (Devanagari)
+अपने (Devanagari)
+आप (Devanagari)
+खुल (Devanagari)
+एक (Devanagari)
+पतली (Devanagari)
+उंगली (Devanagari)
+बाहर (Devanagari)
+निकली (Devanagari)
+डर (Devanagari)
+मारे (Devanagari)
+video (Latin)
+रोक (Devanagari)
+दिया (Devanagari)
+morning (Latin)
+पूरी (Devanagari)
+तरह (Devanagari)
+खाली (Devanagari)
+डिब्बे (Devanagari)
+अंदर (Devanagari)
+दांत (Devanagari)
+निशान (Devanagari)
+थे (Devanagari)
+तभी (Devanagari)
+कहा (Devanagari)
+यह (Devanagari)
+पिछले (Devanagari)
+साल (Devanagari)
+वाली (Devanagari)
+लड़की (Devanagari)
+भी (Devanagari)
+रखा (Devanagari)
+play (Latin)
+आ (Devanagari)
+रही (Devanagari)
+थी (Devanagari)
+screen (Latin)
+पर (Devanagari)
+चेहरा (Devanagari)
+मुस्कुरा (Devanagari)
+ऊपर (Devanagari)
+देखी (Devanagari)
+bed (Latin)
+सांस (Devanagari)
+मेरे (Devanagari)
+लिए (Devanagari)
+नहीं (Devanagari)
+
+So the English words are: hostel, night, phone, recording, video, morning, play, screen, bed.
+
+The output should be a JSON object only. Format: {"words": {"hostel": "hostel", "night": "night", ...}}
+
+Order? Probably preserve order of appearance or any order. JSON objects are unordered but we can list them in order of appearance.
+
+Let's double-check if any of these could be considered incorrect spelling. "hostel" is correct. "night" correct. "phone" correct. "recording" correct. "video" correct. "morning" correct. "play" correct. "screen" correct. "bed" correct.
+
+The user says "plural forms included" - maybe just a generic instruction, none are plural.
+
+Thus final JSON:
+
+{
+  "words": {
+    "hostel": "hostel",
+    "night": "night",
+    "phone": "phone",
+    "recording": "recording",
+    "video": "video",
+    "morning": "morning",
+    "play": "play",
+    "screen": "screen",
+    "bed": "bed"
+  }
+}
+
+Make sure it's one JSON object only, no extra text.
+--- also sent ---
+finish reason: stop
+usage: {'prompt_tokens': 492, 'completion_tokens': 2406, 'total_tokens': 2898, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 2341}}
+#42 accepted | caption words

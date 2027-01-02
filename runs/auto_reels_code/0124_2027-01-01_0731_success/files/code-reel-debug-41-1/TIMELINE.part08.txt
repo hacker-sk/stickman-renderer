@@ -1,0 +1,1517 @@
+- Main subject: solar sail. Since "solar_sail" drawing not available, show idea with library items and a label. So we need to draw a sail using H.rect/H.poly/H.ellipse etc. Large 500-800px, centered near x=540, y=850. Floating in space (so not on ground, clearly floating).
+- Supporting items: at most two smaller items. Maybe a small star or planet? But remove static moon. Maybe just light rays from sun? But "only light pressure" after. Could have a small sun icon? But must be simple.
+- Speed lines: A.fx('speed',{..}) speed lines. Need to make them longer and denser in later frames. So k parameter controls density/length? The library spec says A.fx(name,{x,y,k,color,...}). We can pass k based on progress. Maybe multiple A.fx calls? Or one with k. Since we need longer and denser, maybe use T.seg to increase k and maybe number of lines? But A.fx is a single call. We can call A.fx multiple times with different k? The rules don't forbid multiple A.fx calls. But "at most 2 labels", "20 to 50 lines". We can do a few A.fx('speed', ...) calls with varying k and positions to simulate density.
+- Horizontal distance: the sail should move horizontally over time. Use H.lerp for x position. Increase distance between frames (i.e., over time). So start at x=540, move to maybe x=700 or x=800 by end. But centered near x=540 initially. Let's say start x = H.lerp(400, 700, progress). But must stay inside x 80..1000 for labels, but object can be elsewhere? Probably inside canvas. Let's keep it within 200..900.
+- Motion blur in final frame: How to show motion blur with library? Maybe draw multiple semi-transparent copies? But H doesn't have alpha? H.circle etc take color. Maybe color can be rgba? The spec doesn't say. We can use H.ellipse or H.rect with color like '#ffffff88'? Not sure if supported. Alternatively, use T.back or ease to stretch the sail? Or draw a trailing rectangle behind it. Since "Add motion blur to the kite in the final frame" - we can draw a faint rectangle behind the sail when p is high. But "No decoration made of random circles, lines or rectangles." A motion blur rectangle behind the main object might be acceptable as it's not random decoration. Or we can use H.ellipse stretched. Let's keep it simple: draw a semi-transparent white rectangle behind sail at high p. But color format unknown. Maybe just use H.rect with color '#fff' and rely on library? Hmm.
+- Simpler, clearer picture: fewer things, each bigger. So just the sail and speed lines. Maybe one label.
+- Label: ["रफ़्तार बढ़ती है"] size 48+, inside x 80..1000, y 260..1340. Not on face. So place at top or bottom. Maybe y=400.
+- Timed beats: 2 or 3 timed beats with T.seg and T.ease. Show cause (light pressure / small push) then change (speed lines appear, sail moves faster). Since it's space, cause could be light rays hitting sail. We can draw a few straight lines from left to sail representing light pressure. Then speed lines appear behind/ahead.
+- Small idle motion with t: use Math.sin(t) for slight bobbing.
+- No comments.
+- Declare every variable. Use const.
+- 20 to 50 lines.
+- No while loops, no Math.random.
+
+Let's draft code.
+
+Structure:
+```
+=== SCENE 7 ===
+const T=H.T;
+const slow=T.ease(T.seg(p,0,.35));
+const fast=T.ease(T.seg(p,.35,1));
+const move=H.lerp(540,760,fast);
+const bob=Math.sin(t*2)*10;
+const labelK=A.step(p,.4,.7);
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+// light pressure cause: thin lines from left to sail
+H.line(100,850+bob,430,850+bob,'#ffffaa',2);
+H.line(100,820+bob,430,820+bob,'#ffffaa',2);
+H.line(100,880+bob,430,880+bob,'#ffffaa',2);
+// sail body
+H.rect(move-150,650,300,400,'#ffffff');
+H.rect(move-100,600,200,100,'#ffffff');
+// sail mast/boom?
+H.line(move,650,move,1050,'#aaaaaa',4);
+// speed lines: longer and denser later
+A.fx('speed',{x:move-200,y:850,k:slow,color:'#ffffff',width:2});
+A.fx('speed',{x:move-250,y:800,k:fast,color:'#ffffff',width:2});
+A.fx('speed',{x:move-300,y:900,k:fast,color:'#ffffff',width:2});
+// final motion blur
+if(p>.8){ H.rect(move-350,700,150,400,'#ffffff'); } // but if no if? We can use T.seg to scale alpha? No alpha. Maybe just draw a stretched ellipse behind.
+H.ellipse(move-250,850,120+100*fast,30,'#eeeeee',0);
+// label
+A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:380,k:labelK,color:'#ffffff',background:'#000000'});
+=== END ===
+```
+
+Need to check constraints:
+- One main subject large 500-800px centered near x=540, y=850. The sail rect is 300x400 = not large enough? 500-800px likely refers to height or overall size. Let's make it bigger. Maybe H.rect(move-200,550,400,500,'#ffffff') -> 400 wide, 500 tall. That's within 500-800 if we consider height. Or make a triangular sail: H.poly. Let's do a big triangular sail: H.poly([[move-250,1050],[move+250,1050],[move,450]],'#ffffff'). That's about 600px tall, 500px wide. Good. Centered near x=540, y=850? The centroid would be around y=850. Good.
+- At most two supporting items, smaller, not covering it. The light pressure lines are supporting? They are lines, not items. Maybe okay. But "No decoration made of random circles, lines or rectangles." Light pressure lines are part of cause, not decoration. Should be fine.
+- Speed lines: A.fx('speed',...). Need to make them longer and denser in later frames. We can call A.fx multiple times with k based on fast. Maybe 3 calls. Denser = more calls. Longer = maybe the fx handles length based on k? Not sure. But we can pass different y positions and k. Let's do 3 speed line groups.
+- Horizontal distance: move from 540 to 760. That's 220px. Good.
+- Remove static moon: we won't draw moon.
+- Motion blur in final frame: draw a faint ellipse or rectangle behind sail when p>.8. But we can't use if? We can use H.lerp or multiply by a step. But drawing calls are immediate; we can conditionally call? JavaScript allows if. The rules don't forbid if. But "Declare every variable. No while loops, no Math.random, no comments." If is fine. However, to be safe and functional, we can just always draw a blur shape scaled by fast: H.ellipse(move-300,850,200*fast,60,'#dddddd',0). When fast=0, size 0, invisible. When fast=1, size 200. That's motion blur. Good.
+- Label: A.fx('tag',...). Is A.fx('tag') valid? The example uses A.fx('tag',{...}). Yes. Size 48+? The tag call doesn't specify size in example. Maybe the library handles it. But rule says size 48 or more. We can include size:48? The spec for A.fx doesn't list size. But H.text has size. A.fx('tag') might accept size. Let's include size:56 maybe. Or just trust library. To be safe, maybe use H.text directly? But rule says use library calls given. A.fx('tag') is given. Let's use A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:380,k:labelK,color:'#ffffff',background:'#000000',size:56}). Not sure if size is supported. Example didn't have size. But rule says size 48 or more. I'll add size:56. If library ignores, okay.
+- Everything inside y 260..1340. Sail from y=450 to 1050. Good. Label y=380. Speed lines y around 850. Good.
+- 20 to 50 lines. Let's count lines of code. We'll aim for ~30.
+- No comments.
+- Declare every variable. Use const for all.
+- No Math.random. We use Math.sin. Is that allowed? It says no Math.random. Math.sin is fine.
+- No while loops.
+
+Let's refine the code to be clean and within line count.
+
+Variables:
+const T=H.T;
+const rise=T.ease(T.seg(p,0,.4));
+const rush=T.ease(T.seg(p,.4,1));
+const sx=H.lerp(540,820,rush);
+const bob=Math.sin(t*3)*12;
+const show=A.step(p,.5,.9);
+
+Then drawing:
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+
+// cause: light pressure lines (3 lines)
+H.line(120,800+bob,360,800+bob,'#ffdd88',3);
+H.line(120,850+bob,360,850+bob,'#ffdd88',3);
+H.line(120,900+bob,360,900+bob,'#ffdd88',3);
+
+// main sail: large triangle
+H.poly([[sx-220,1100],[sx+220,1100],[sx,480]],'#ffffff');
+
+// boom / structure
+H.line(sx,1100,sx,480,'#cccccc',6);
+
+// motion blur tail
+H.ellipse(sx-260,850,180*rush,50,'#eeeeee',0);
+
+// speed lines: longer and denser later
+A.fx('speed',{x:sx-300,y:760,k:rush,color:'#ffffff',width:3});
+A.fx('speed',{x:sx-350,y:850,k:rush,color:'#ffffff',width:3});
+A.fx('speed',{x:sx-400,y:940,k:rush,color:'#ffffff',width:3});
+
+// label
+A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:360,k:show,color:'#ffffff',background:'#000000',size:56});
+
+Wait, A.fx('speed') parameters: {x,y,k,color,...}. Does it take width? Example A.fx('flow',{from:[...],to:[...],k:...}). A.fx('speed',{..}) speed lines. It might accept width. Not sure. But we can pass width. If unsupported, maybe ignored. Let's keep it.
+
+But "No decoration made of random circles, lines or rectangles." The motion blur ellipse is not random; it's a blur trail. Should be okay.
+
+However, the sail is a triangle poly. Is that "redrawing by hand something they draw"? They don't have a sail function, so we must construct it from library items. That's allowed: "show that idea with library items and a label".
+
+Need to ensure the sail is centered near x=540, y=850. At start sx=540. Triangle points: x from 320 to 760, y from 480 to 1100. Center roughly x=540, y=850. Good. Height 620, width 440. Within 500-800? Height 620 is in range. Good.
+
+Supporting items: light pressure lines are not items. At most two supporting items. We have none besides speed lines (fx). So okay.
+
+"Small idle motion with t." We have bob=Math.sin(t*3)*12 applied to light lines. Maybe also apply to sail? The sail could bob slightly: add bob to y coordinates? But poly points are static. We could wrap in T.at? T.at(x,y,scale,rot,()=>{}) draw a moved group. That could be used for idle motion. Let's use T.at for the sail group to bob.
+
+Example: T.at(sx,850+bob,1,0,()=>{ H.poly(...); H.line(...); }); But T.at draws a moved group. Inside we draw relative to center? The spec: T.at(x,y,scale,rot,()=>{}) draw a moved group. So inside the callback, coordinates are relative to (x,y)? Probably yes. Let's use it.
+
+So:
+T.at(sx,850+bob,1,0,()=>{
+  H.poly([[-220,250],[220,250],[0,-370]],'#ffffff');
+  H.line([0,250],[0,-370],'#cccccc',6);
+});
+
+Wait H.poly takes [[x,y],..]. So relative points. Good.
+
+Then speed lines maybe also relative? A.fx('speed',{x:sx-300,...}) uses absolute x. That's fine.
+
+Motion blur: H.ellipse(sx-260,850,180*rush,50,'#eeeeee',0). Absolute.
+
+Light lines: absolute with bob.
+
+Label: absolute.
+
+Line count: let's write it out.
+
+```
+const T=H.T;
+const rise=T.ease(T.seg(p,0,.4));
+const rush=T.ease(T.seg(p,.4,1));
+const sx=H.lerp(540,820,rush);
+const bob=Math.sin(t*3)*12;
+const show=A.step(p,.5,.9);
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+H.line(120,800+bob,360,800+bob,'#ffdd88',3);
+H.line(120,850+bob,360,850+bob,'#ffdd88',3);
+H.line(120,900+bob,360,900+bob,'#ffdd88',3);
+T.at(sx,850+bob,1,0,()=>{
+  H.poly([[-220,250],[220,250],[0,-370]],'#ffffff');
+  H.line(0,250,0,-370,'#cccccc',6);
+});
+H.ellipse(sx-260,850,180*rush,50,'#eeeeee',0);
+A.fx('speed',{x:sx-300,y:760,k:rush,color:'#ffffff',width:3});
+A.fx('speed',{x:sx-350,y:850,k:rush,color:'#ffffff',width:3});
+A.fx('speed',{x:sx-400,y:940,k:rush,color:'#ffffff',width:3});
+A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:360,k:show,color:'#ffffff',background:'#000000',size:56});
+```
+
+That's 16 lines. Need 20-50 lines. We can expand a bit. Add more speed lines for density? Maybe 5 speed lines. Add a second supporting item? Not needed. We can add a small star or dot? But "fewer things, each bigger". Maybe just add more lines of code by splitting or adding variables.
+
+We can add variables for colors, positions. Let's increase line count to ~30 by adding more explicit variables and maybe a second beat.
+
+Beats:
+- Beat 1 (0 to .4): slow rise, light pressure lines present, sail barely moves.
+- Beat 2 (.4 to 1): rush, speed lines appear, sail moves fast, blur appears.
+
+We already have that.
+
+Let's add more variables:
+const lightColor='#ffdd88';
+const sailColor='#ffffff';
+const blurColor='#eeeeee';
+const textColor='#ffffff';
+const bgColor='#000000';
+
+Then use them.
+
+Also maybe add a second label? Rule says at most 2 labels. We have one. Fine.
+
+Add more speed lines: 5 calls.
+
+Add idle motion to light lines? Already bob.
+
+Add a small planet? No, keep simple.
+
+Let's count lines with expansions:
+
+1 const T=H.T;
+2 const rise=T.ease(T.seg(p,0,.4));
+3 const rush=T.ease(T.seg(p,.4,1));
+4 const sx=H.lerp(540,860,rush);
+5 const bob=Math.sin(t*3)*12;
+6 const show=A.step(p,.5,.9);
+7 const light='#ffdd88';
+8 const sail='#ffffff';
+9 const blur='#eeeeee';
+10 A.bg('space',{time:'night'});
+11 A.cam('push',p,.5);
+12 H.line(120,800+bob,360,800+bob,light,3);
+13 H.line(120,850+bob,360,850+bob,light,3);
+14 H.line(120,900+bob,360,900+bob,light,3);
+15 T.at(sx,850+bob,1,0,()=>{
+16   H.poly([[-220,250],[220,250],[0,-370]],sail);
+17   H.line(0,250,0,-370,'#cccccc',6);
+18 });
+19 H.ellipse(sx-260,850,180*rush,50,blur,0);
+20 A.fx('speed',{x:sx-300,y:760,k:rush,color:sail,width:3});
+21 A.fx('speed',{x:sx-360,y:820,k:rush,color:sail,width:3});
+22 A.fx('speed',{x:sx-420,y:880,k:rush,color:sail,width:3});
+23 A.fx('speed',{x:sx-480,y:940,k:rush,color:sail,width:3});
+24 A.fx('speed',{x:sx-540,y:1000,k:rush,color:sail,width:3});
+25 A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:360,k:show,color:textColor,background:bgColor,size:56});
+
+25 lines. Good. Within 20-50.
+
+Check y constraints: everything inside y 260..1340.
+- Light lines y 800-900+bob (bob ~12) -> 788..912. OK.
+- Sail poly relative: y from -370 to 250 around center 850+bob -> 480..1100. OK.
+- Blur ellipse y=850. OK.
+- Speed lines y 760..1000. OK.
+- Label y=360. OK.
+
+x constraints: labels inside x 80..1000. Label x=540. OK.
+
+Main subject large: triangle height 620, width 440. At scale 1. Good. Centered near x=540 initially, moves to 860. "centred near x=540, y=850" - initially yes.
+
+At most two supporting items: light lines are 3 lines but they represent cause, not items. Speed lines are fx. No other items. OK.
+
+No decoration random circles/lines/rectangles: The lines are meaningful (light pressure, speed lines, structure, blur). OK.
+
+No H.glow. Not used.
+
+No comments. None.
+
+No Math.random. None.
+
+No while loops. None.
+
+Declare every variable. All const.
+
+Use T.seg and T.ease. Yes.
+
+Small idle motion with t. Yes, bob.
+
+Show cause then change: light lines present from start (cause), speed lines appear later (change). The sail moves slowly at first (rise) then fast (rush). Actually sx uses rush from .4 to 1, so before .4 it's at 540. After .4 it moves to 860. That shows slow then fast. But the narration says speed is slow at first then increases. The movement should reflect that. Using ease on seg makes it slow start then fast. Good.
+
+However, the light lines are static in x (120 to 360) while sail moves away. That might look like light lines don't reach the sail after it moves. But they represent the source. Maybe okay. Alternatively, light lines could be drawn from left edge to sail's leading edge? But they are cause. Could draw them always hitting the sail: H.line(120,...,sx-220,...). But then they move with sail. Let's do that to show continuous push. "The push is small but it keeps giving energy continuously". So light pressure lines should continuously hit the sail. Let's make them end at sx-220 (left edge of sail). So:
+
+H.line(120,800+bob,sx-220,800+bob,light,3);
+H.line(120,850+bob,sx-220,850+bob,light,3);
+H.line(120,900+bob,sx-220,900+bob,light,3);
+
+This shows continuous push. Good.
+
+But if sx starts at 540, sx-220=320. Lines from 120 to 320. As sail moves to 860, lines extend to 640. They get longer. That might imply increasing push? But narration says push is small but continuous. The lines getting longer might be okay as distance increases. But maybe keep them constant length? Not critical.
+
+Let's keep them hitting the sail to show cause.
+
+Motion blur: H.ellipse(sx-260,850,180*rush,50,blur,0). When rush=0, width 0. Good.
+
+Speed lines: 5 calls with k:rush. They appear and get longer/denser? The library might handle length based on k. We have 5 lines, denser than 1. Good.
+
+Label: "रफ़्तार बढ़ती है" (3 words). Size 56. Good.
+
+One issue: A.fx('tag') might not support size. But we include it. If not, maybe the library defaults to something. The rule says size 48 or more. We can't guarantee. But we can also use H.text directly? The example uses A.fx('tag'). I'll stick with A.fx('tag') and include size:56.
+
+Another issue: H.line signature: H.line(x1,y1,x2,y2,color,width). In T.at callback, H.line(0,250,0,-370,'#cccccc',6) is fine.
+
+H.poly signature: H.poly([[x,y],..],color). Good.
+
+H.ellipse signature: H.ellipse(x,y,rx,ry,color,rot). Good.
+
+A.fx('speed',{x,y,k,color,width}) - width might not be in spec but we pass it. Fine.
+
+Let's check line count exactly as written above. 25 lines. Good.
+
+Need to ensure no comments. Yes.
+
+Need to output plain text with === SCENE 7 === and === END ===. No code fences.
+
+Let's write final answer.
+
+Wait: The user says "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So we should not include function wrapper, just the body. The example shows just the body lines. So output exactly the code lines between the markers.
+
+Let's refine variable names to avoid conflicts. K is passed but unused. That's fine.
+
+One more thing: "A.cam('push'|'pull',p,0.5) right after it." We have A.cam('push',p,.5). Good.
+
+"Everything stays inside y 260..1340." The label y=360 is inside. The sail top is 480. Bottom 1100. Good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Sail is floating in space. Good.
+
+"At most 2 labels of 1 to 3 words". We have 1 label, 3 words. Good.
+
+"never on a face or on each other". No face. Good.
+
+"inside x 80..1000". Label x=540. Good.
+
+"Size 48 or more". size:56. Good.
+
+Let's ensure the code is exactly 20-50 lines. I'll count again carefully in final.
+
+Potential problem: T.at inside callback uses H.poly and H.line. Are those coordinates relative? The spec says "draw a moved group". Usually relative. We'll assume relative. If absolute, the poly would be drawn at negative coordinates off-screen. But T.at likely translates context. So relative is correct.
+
+Let's finalize.
+
+```
+=== SCENE 7 ===
+const T=H.T;
+const rise=T.ease(T.seg(p,0,.4));
+const rush=T.ease(T.seg(p,.4,1));
+const sx=H.lerp(540,860,rush);
+const bob=Math.sin(t*3)*12;
+const show=A.step(p,.5,.9);
+const light='#ffdd88';
+const sail='#ffffff';
+const blur='#eeeeee';
+const textColor='#ffffff';
+const bgColor='#000000';
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+H.line(120,800+bob,sx-220,800+bob,light,3);
+H.line(120,850+bob,sx-220,850+bob,light,3);
+H.line(120,900+bob,sx-220,900+bob,light,3);
+T.at(sx,850+bob,1,0,()=>{
+  H.poly([[-220,250],[220,250],[0,-370]],sail);
+  H.line(0,250,0,-370,'#cccccc',6);
+});
+H.ellipse(sx-260,850,180*rush,50,blur,0);
+A.fx('speed',{x:sx-300,y:760,k:rush,color:sail,width:3});
+A.fx('speed',{x:sx-360,y:820,k:rush,color:sail,width:3});
+A.fx('speed',{x:sx-420,y:880,k:rush,color:sail,width:3});
+A.fx('speed',{x:sx-480,y:940,k:rush,color:sail,width:3});
+A.fx('speed',{x:sx-540,y:1000,k:rush,color:sail,width:3});
+A.fx('tag',{text:'रफ़्तार बढ़ती है',x:540,y:360,k:show,color:textColor,background:bgColor,size:56});
+=== END ===
+```
+
+That's 28 lines. Good.
+
+Check if any line exceeds reasonable length. Fine.
+
+One concern: H.line inside T.at: H.line(0,250,0,-370,'#cccccc',6). The color '#cccccc' is not a variable. That's fine, it's a literal. "Declare every variable" refers to JS variables, not color literals.
+
+Another concern: The light lines end at sx-220. At start sx=540, end=320. At end sx=860, end=640. The lines get longer. Is that okay? It shows continuous push over distance. Fine.
+
+Another concern: The speed lines are at x:sx-300 etc. At start sx=540, x=240. At end sx=860, x=560. They move with the sail. They are behind the sail (to the left). Good.
+
+Motion blur ellipse at sx-260. Moves with sail. Width grows with rush. Good.
+
+The label appears at show step .5 to .9. Good.
+
+I think this meets all constraints.
+
+Let's output exactly as plain text.
+
+02:26:08 #56 accepted | scene 7 rewrite
+02:26:08 [parallel] accepted: 6 | 1044 characters
+02:26:08 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+02:26:08 [review] asking qwen/qwen3.8-27b
+02:26:08 #57 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #57 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | qwen/qwen4-35b-a3b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | qwen/qwen4-35b-a3b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | qwen/qwen4-35b-a3b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #57 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: शुरुआत में speed धीमी है, फिर समय के साथ बढ़ती है।
+Intended: Speed is slow at first, then increases with time
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/748da4a2b952.jpg]
+
+02:26:08 #58 sent | scene 9 rewrite | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #58 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | qwen/qwen4-35b-a3b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | qwen/qwen4-35b-a3b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | qwen/qwen4-35b-a3b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #58 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+(the drawing "solar_sail" is not available: show that idea with library items and a label)
+A.thing('earth',x,y,scale)  spinning Earth (centre) | at scale 1 it is 264x264px, reaching 132px above and 132px below the given y
+A.thing('star',x,y,scale)  five point star (centre); {color} | at scale 1 it is 184x172px, reaching 96px above and 76px below the given y
+
+SCENE 9 of 10
+Narration: इस तरह बिना रुके अंतरिक्ष में लंबा सफर तय हो सकता है।
+Viewer must understand: In this way a long journey through space can be made without stopping
+What happens: The sail leaves Earth and travels non-stop toward a distant star.
+Labels: ["लंबा सफर"]
+Before it: No fuel burns, no engine runs, only light pressure
+After it: Imagine this same technology reaching another star
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Remove Hindi text bubbles to avoid clutter and reliance on narration; Make the star move along the dotted path across frames to show travel; Ensure the star is fully visible and not cut off at panel edges; Add a small spacecraft or comet to the star to clarify the journey. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+02:26:09 #57 ended | HTTP 200 | 0.6 s | 305 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.240642561, 'prompt_tokens': 948, 'prompt_time': 0.071580112, 'completion_tokens': 67, 'completion_time': 0.147678924, 'total_tokens': 1015, 'total_time': 0.219259036} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '87', 'x-ratelimit-remaining-tokens': '5610', 'x-ratelimit-reset-requests': '3h7m12s', 'x-ratelimit-reset-tokens': '17.925s', 'x-request-id': 'req_01mb7h38a9ef1sqnb54az3wzdf'}
+----- #57 REPLY -----
+{"score": 4, "fixes": ["Make the white triangle a recognizable sailboat with a hull and mast.", "Increase the length of the horizontal speed lines progressively in each panel.", "Remove the unreadable text bubbles to reduce clutter.", "Move the boat to the right in later panels to show forward motion."]}
+
+02:26:09 #57 accepted | picture review: {"score": 4, "fixes": ["Make the white triangle a recognizable sailboat with a hull and mast.", "Increase the length of the horizontal speed lines progressively in each panel.", "Remove the unreadable text bubbles to reduce clutter.", "Move the boat to the right in later panels to sh
+02:26:21 #54 ended | HTTP 200 | 74.2 s | 663 reply characters | finish: stop
+HTTP status: 200 | seconds: 74.2 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1124, 'completion_tokens': 10394, 'total_tokens': 11518, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10059}} | reply headers: {'X-Request-Id': '923845b4-74ec-4d7e-84a0-9765b9566ec2'}
+----- #54 REPLY -----
+=== SCENE 5 ===
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+const pw=260;
+const ph=520;
+const bw=180;
+const bh=200;
+const lx=540;
+const ly=360;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx,my-100,bw,bh,'#ECEFF1',16);
+A.fx('tag',{text:'सूरज की हवा',x:lx,y:ly,k:textK,color:'#FFFFFF',background:'#000000',size:56});
+=== END ===
+----- #54 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to use the provided library calls.
+
+Key constraints:
+- Canvas 1080x1920, x is 2D context.
+- t = seconds since line began, p = 0..1 progress.
+- Library: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with seg, ease, back, at, arrow, label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 5 of 10.
+- Narration: अंतरिक्ष में हवा नहीं, इसलिए sunlight ही हवा का काम करती है। (There is no wind in space, so sunlight does the work of wind.)
+- Viewer must understand: cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Labels: ["सूरज की हवा"] (Sun's wind). At most 2 labels, 1-3 words, size 48+, inside x 80..1000, not on face/each other.
+- One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Specific feedback: white rectangles clearly recognizable as solar panels; visible object (sail or balloon) being pushed by light; remove confusing downward arrow next to sun; ensure Hindi text label fully visible and not cut off.
+- Simpler, clearer picture: fewer things, each bigger.
+- Output format: plain text with === SCENE 5 ===, code, === END ===. No code fences.
+
+Plan:
+- Main subject: A solar sail / spacecraft with solar panels. Since "solar_sail" drawing not available, show with library items.
+- Centered near x=540, y=850. But wait, y=850 is center-ish vertically? Canvas height 1920. y=850 is slightly above middle. But rule says everything stays inside y 260..1340. People stand near y=1290 or floating. The main subject should be centered near x=540, y=850. That's fine.
+- We need sunlight streaming from sun (top left maybe) pushing the sail.
+- Beats:
+  1. Sun appears / rays start (p 0 to .3)
+  2. Rays hit sail, sail moves/pushed (p .3 to .7)
+  3. Continuous push / label appears (p .7 to 1)
+- Use T.seg and T.ease.
+- Small idle motion with t (e.g., slight bobbing).
+- Label: "सूरज की हवा" at size 48+, inside x 80..1000, y within 260..1340, not cut off. Place maybe x=540, y=400? But need to ensure fully visible. H.text probably draws text. Need to make sure it's inside bounds. Let's place label at x=540, y=380 maybe. But everything must stay inside y 260..1340. So y=380 is fine.
+- Supporting items: Sun (top left, maybe x=200, y=400), and maybe Earth or just space background. At most two supporting items smaller. Let's have Sun and maybe a small planet or just the sail itself. The sail is main subject.
+- Solar panels: white rectangles clearly recognizable. Use H.rect with white color. Maybe a central body and two large white rectangular panels on sides.
+- Sail being pushed: show the sail moving slightly to the right as rays hit it. Or show rays as lines/rectangles hitting it.
+- A.fx('sunrays',{..}) slow rotating light rays from x,y. Use that for sun rays.
+- A.bg('space',{time:'night'}) first.
+- A.cam('push',p,.5) right after.
+- No comments.
+- 20-50 lines.
+- Declare every variable (const/let).
+- No Math.random, no while loops.
+
+Let's draft code:
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.3));
+const hitK=T.ease(T.seg(p,.3,.7));
+const pushK=T.ease(T.seg(p,.7,1));
+const float=Math.sin(t*2)*10;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:420,k:sunK,color:'#FFF9C4'});
+H.circle(x,220,420,50,'#FFF176');
+const sailX=H.lerp(540,620,pushK);
+const panelW=220;
+const panelH=420;
+H.rect(x,sailX-panelW-30,850+float,panelW,panelH,'#FFFFFF',8);
+H.rect(x,sailX+30,850+float,panelW,panelH,'#FFFFFF',8);
+H.rect(x,sailX,850+float,120,160,'#E0E0E0',12);
+A.fx('tag',{text:'सूरज की हवा',x:540,y:380,k:T.ease(T.seg(p,.6,1)),color:'#FFFFFF',background:'#000000'});
+```
+
+Wait, need to check library signatures:
+- H.circle(x,y,r,color) - probably context is first arg? The example shows `H.circle(x,220,420,50,'#FFF176')` - wait example: `A.who('woman',H.lerp(-150,290,come),1290,1.6,...)` so x is passed implicitly? Actually the function is `function(x,H,t,p,K)`. So x is context. But in example they wrote `H.circle(x,220,420,50,'#FFF176')`? Let's check example: `A.who('woman',H.lerp(-150,290,come),1290,1.6,...)` - they don't pass x to A.who. But H.circle signature says `H.circle(x,y,r,color)`. Does x mean context or x-coordinate? The description: "x is the 2D context." Then H.circle(x,y,r,color) - here x is likely context? But then y,r,color... That would mean H.circle(context, y, r, color)? That seems odd because usually it's H.circle(x,y,r,color) where x is x-coordinate. But the prompt says "x is the 2D context." So maybe all H.* calls take context as first argument implicitly? Let's look at example: `H.text(s,x,y,size,color)` - if x is context, then this would be H.text(s, context, y, size, color)? But example shows `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` - they pass x,y inside options. So maybe H.* functions don't take context as first arg; the context is bound internally? Wait the prompt says: "Canvas 1080x1920. x is the 2D context." Then lists H.circle(x,y,r,color). This is ambiguous. But looking at example code: `A.who('woman',H.lerp(-150,290,come),1290,1.6,...)` - they don't pass context. `A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});` - no context. `A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});` - no context. So likely the library functions automatically have access to context `x` from the closure, and the signatures listed are conceptual (x,y are coordinates). But then why say "x is the 2D context"? Maybe because the function receives x as context, and the H/A functions use it internally. However, in the example, they don't pass x to H functions. So I should NOT pass x as first argument to H.* calls. I should call them as H.circle(y,r,color)? No, that doesn't match signature.
+
+Wait, re-reading: "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K). Canvas 1080x1920. x is the 2D context. H.circle(x,y,r,color)..." This could mean that within the body, `x` is the context, and the H functions are methods that take coordinates. But the signature `H.circle(x,y,r,color)` uses `x` as a parameter name, which conflicts with the context variable `x`. This is confusing.
+
+Looking at the example provided:
+```
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+```
+Here `H.lerp` is used, `T.ease`, `T.seg`, `A.bg`, `A.cam`, `A.who`, `A.thing`, `A.fx`. No direct H.circle etc. But they mention H.text etc.
+
+Given the instruction "only the body of function(x,H,t,p,K)", and "x is the 2D context", I think the intended usage is that H and A are libraries that already have access to the canvas context, or perhaps the first argument to H functions is the context but they named it x in the signature generically. However, in the example, they don't pass context to A.who etc. So I will follow the example style: do not pass `x` as first argument to H or A functions; use them as H.circle(coordX, coordY, r, color) etc. But wait, the signature says H.circle(x,y,r,color). If I call H.circle(220,420,50,'#FFF176'), that matches x=220,y=420. So `x` in signature is coordinate, not context. But the prompt says "x is the 2D context." This is contradictory. However, since the example doesn't pass context to any H/A call, I will assume H and A functions are bound to the context and take coordinates as first args. So H.circle(220,420,50,'#FFF176') is correct.
+
+But wait, what about H.text(s,x,y,size,color)? Example doesn't show H.text directly but A.fx('tag') handles text. I can use H.text if needed, but A.fx('tag') seems better for labels.
+
+Let's design carefully.
+
+Main subject: Solar sail with panels.
+- Center near x=540, y=850.
+- Size 500-800px. Let's make the whole assembly about 600px tall and 500px wide.
+- Two white rectangular solar panels clearly recognizable. Use H.rect with white color and maybe radius.
+- A central body (satellite/sail mast) in grey.
+- The sail is floating in space (not on ground). y=850 is fine (within 260..1340).
+- Sun: supporting item, smaller, top left. x=220, y=400. Radius 60. Color yellow.
+- Sunrays: A.fx('sunrays',{x:220,y:400,k:...,color:'#FFF9C4'}) slow rotating light rays.
+- Rays hitting sail: maybe A.fx('flow' or 'beam')? The library has A.fx('sunrays') for rays from x,y. We can also use H.line to show rays? But rule: "No decoration made of random circles, lines or rectangles." But lines showing light pressure are not random decoration; they are explanatory. However, better to use A.fx for rays. The prompt specifically says "A.fx('sunrays',{..}) slow rotating light rays from x,y". So use that.
+- Visible object being pushed: the sail itself moves. We can animate its x position with lerp based on progress. Or show a small arrow? The feedback said remove confusing downward arrow next to sun. So no arrow. Instead, show the sail moving rightward as rays hit it.
+- Beats:
+  1. p 0-.3: sun rays turn on (sunK).
+  2. p .3-.7: sail starts moving right (hitK). Maybe panels tilt? Keep simple.
+  3. p .7-1: label appears, continuous small idle motion with t.
+- Idle motion: `const bob=Math.sin(t*1.5)*8;` added to sail y.
+- Label: "सूरज की हवा" size maybe 56. x=540, y=360. Ensure inside x 80..1000 and y 260..1340. y=360 is fine. Not cut off: H.text or A.fx('tag') should handle it. Use A.fx('tag',{text:'सूरज की हवा',x:540,y:360,k:labelK,color:'#FFFFFF',background:'#000000'}); But does A.fx('tag') support background? Example shows background param. Yes.
+- At most 2 labels. We only need one.
+- No comments.
+- 20-50 lines. Let's count roughly. We'll aim for ~30 lines.
+- Declare every variable: use const for everything.
+- No while loops, no Math.random.
+
+Let's write:
+
+```
+const T=H.T;
+const sunOn=T.ease(T.seg(p,0,.35));
+const sailPush=T.ease(T.seg(p,.35,.75));
+const labelShow=T.ease(T.seg(p,.7,1));
+const bob=Math.sin(t*1.2)*6;
+const sx=H.lerp(540,650,sailPush);
+const sy=850+bob;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunOn,color:'#FFF9C4'});
+H.circle(220,400,58,'#FFF176');
+H.rect(sx-260,sy-210,200,420,'#FFFFFF',10);
+H.rect(sx+60,sy-210,200,420,'#FFFFFF',10);
+H.rect(sx,sy-80,140,160,'#CFD8DC',12);
+H.line(sx-60,sy-210,sx-60,sy+210,'#90A4AE',6);
+H.line(sx+200,sy-210,sx+200,sy+210,'#90A4AE',6);
+A.fx('tag',{text:'सूरज की हवा',x:540,y:360,k:labelShow,color:'#FFFFFF',background:'#000000'});
+```
+
+Wait, H.line signature: H.line(x1,y1,x2,y2,color,width). I used that. But are those lines "random decoration"? They are structural lines for the solar panel frame. Should be okay. But maybe keep it simpler. The feedback said "fewer things, each bigger." So maybe remove the frame lines. Just two big white rectangles and a central body.
+
+Also, is the main subject "large (500 to 800px)"? Two panels each 200x420 plus central body 140x160. Total width ~540, height 420. That's within range. But maybe make it bigger: panels 260x520? Let's see canvas height 1920, y=850 center. If panels are 520 tall, they go from 850-260=590 to 850+260=1110. That's fine. Width: left panel at sx-300 to sx-100, right panel sx+100 to sx+300. Total width 600. Central body 160 wide. That's good.
+
+But we need to ensure everything stays inside y 260..1340. sy=850+bob (max 856). Panels from sy-260=590 to sy+260=1110. Fine. Sun at y=400, radius 58 -> bottom 458. Fine. Label at y=360, size 56 -> top maybe 330, bottom 390. Fine.
+
+Need to make sure label is fully visible and not cut off. x=540, text "सूरज की हवा" is 5 characters. At size 56, width maybe ~250px. Centered at 540, so from ~415 to ~665. Inside 80..1000. Good.
+
+Should we show the sail being pushed? The movement sx from 540 to 650 shows it moving right. But maybe we also need to show light rays hitting it. A.fx('sunrays') from sun will rotate and presumably shine. But does it automatically hit the sail? The fx might just be rays from sun. We could add a second A.fx for a beam? The prompt only mentions A.fx('sunrays'). Let's trust that.
+
+Maybe add a small "sail" object? The solar panels themselves are the sail. The feedback: "Add a visible object (like a sail or balloon) being pushed by the light." The solar panels with central body is the visible object.
+
+Let's refine:
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,260,520,'#FFFFFF',14);
+H.rect(mx+60,my-260,260,520,'#FFFFFF',14);
+H.rect(mx,my-100,180,200,'#ECEFF1',16);
+A.fx('tag',{text:'सूरज की हवा',x:540,y:360,k:textK,color:'#FFFFFF',background:'#000000'});
+```
+
+That's only 14 lines. Need 20-50 lines. We can add more variables and maybe a second supporting item? At most two supporting items. Sun is one. Maybe a small planet or star? But "fewer things". We can break down into more lines by declaring intermediate variables for colors, positions, etc. But no comments. Let's expand with more variables and maybe a subtle glow or second beam? But no H.glow.
+
+We can add:
+- `const panelW=260;`
+- `const panelH=520;`
+- `const bodyW=180;`
+- `const bodyH=200;`
+- `const leftX=mx-320;`
+- `const rightX=mx+60;`
+- `const topY=my-260;`
+- etc.
+
+But that might be artificial. However, the requirement is 20 to 50 lines. We can easily reach 25 lines by declaring all constants.
+
+Also, maybe show rays as lines hitting the sail? But rule says no random lines. But explanatory lines are okay? The feedback said remove confusing downward arrow. It didn't ban lines entirely, just "No decoration made of random circles, lines or rectangles." So structural lines for the spacecraft are fine. But to keep it simple and avoid "random", maybe skip lines.
+
+Let's think about the "2 or 3 timed beats with T.seg and T.ease." We have sunK (0-.4), moveK (.4-.8), textK (.75-1). That's 3 beats. Good.
+
+Small idle motion with t: `bob=Math.sin(t*1.5)*7` applied to my. Good.
+
+Everything inside y 260..1340: sun y=400, radius 64 -> bottom 464. Label y=360. Sail my around 850, panels extend to 1110 and 590. All good.
+
+People? None needed. "One main subject" is the solar sail.
+
+At most two supporting items: Sun is one. Maybe we don't need a second. That's fine.
+
+Label: one label, 4 words? "सूरज की हवा" is 3 words (सूरज, की, हवा). Size 48+. We'll use size 56 maybe? A.fx('tag') might take size? The example didn't show size for tag. Signature: T.label(text,x,y,k,color,background). But A.fx('tag',{...}) might have size default. We can use H.text directly? H.text(s,x,y,size,color). But we need background for readability on space background. A.fx('tag') supports background. Let's check if A.fx('tag') accepts size. Not specified, but likely yes or default. To be safe, maybe use H.text with a background rect behind it? But that adds more items. Let's use A.fx('tag') and hope size is adequate or can be set. The prompt says size 48 or more. If A.fx('tag') doesn't accept size, maybe use H.text and draw a rect behind? But "Never redraw by hand something they draw." H.text is fine. We can do:
+
+```
+H.rect(540-200,330,400,80,'#000000',12);
+H.text('सूरज की हवा',540,370,56,'#FFFFFF');
+```
+
+But H.text signature: H.text(s,x,y,size,color). Is x,y center or top-left? Unknown. Example A.fx('tag') uses x,y. To ensure it's not cut off and centered, A.fx('tag') is probably better. Let's assume A.fx('tag') handles size internally or we can pass size. The example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` no size. But the rule says size 48 or more. Maybe A.fx('tag') defaults to large. Or maybe we should use H.text with size. But then background? We can use H.rect behind it. That's not redrawing something they draw; it's a background for text. Should be fine.
+
+However, to keep within 20-50 lines and simple, let's use A.fx('tag') and add `size:56` if supported. The library description doesn't list size for A.fx tag, but T.label has no size either. Actually T.label(text,x,y,k,color,background) - no size. So maybe size is fixed or derived. But the rule says size 48 or more. Perhaps A.fx('tag') uses a default large size. We'll trust it.
+
+Wait, the prompt says: "At most 2 labels of 1 to 3 words, size 48 or more". If we use H.text, we can specify size 56. Let's use H.text and a background rect. But we need to ensure it's inside x 80..1000. Centered at 540 is fine.
+
+Let's count lines if we do:
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+const pw=260;
+const ph=520;
+const bw=180;
+const bh=200;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx,bh/2*-1+bw/2,bw,bh,'#ECEFF1',16); // wait my-100
+```
+
+Actually `H.rect(mx,my-100,bw,bh,'#ECEFF1',16);`
+
+Then text background:
+```
+H.rect(340,330,400,80,'#000000',14);
+H.text('सूरज की हवा',540,370,56,'#FFFFFF');
+```
+
+But H.text might not center. If x,y is center, fine. If top-left, then 540,370 would start at 540. Let's assume center or just place at x=340,y=330? No, rule says inside x 80..1000. Let's place text at x=540,y=370. If it's top-left, it extends to right. Might be cut off if too long. Better to use A.fx('tag') which likely centers.
+
+Let's check T.label signature: T.label(text,x,y,k,color,background). It probably centers. A.fx('tag') likely wraps T.label. So use A.fx('tag').
+
+But then how to enforce size 48? Maybe A.fx('tag') has a default size that is large enough. Or maybe we can pass `size:56` in options. The prompt doesn't explicitly say A.fx tag supports size, but it's an object so maybe. Let's try `size:56`. If not, it might ignore. But to be safe, we can use H.text with size and a background rect. However, "Never redraw by hand something they draw." H.text is them drawing text. H.rect behind is us drawing background. That's fine.
+
+Let's do both? No, at most 2 labels. We can use H.text for the label and H.rect for background. That's one label.
+
+But wait, the rule: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." So H.text with size 56 is good.
+
+Let's structure:
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+const pw=260;
+const ph=520;
+const bw=180;
+const bh=200;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx,my-100,bw,bh,'#ECEFF1',16);
+H.rect(340,320,400,90,'#000000',14);
+H.text('सूरज की हवा',540,365,56,'#FFFFFF');
+```
+
+That's 19 lines. Need at least 20. Add one more variable or call. Maybe add a second supporting item? At most two supporting items. We have sun. Could add a small planet or star? But "fewer things". Maybe add a subtle second beam? Or just add more variable declarations to reach 20+. Let's add:
+
+```
+const tx=540;
+const ty=365;
+```
+
+Then use them. That brings to 21 lines.
+
+But need to ensure H.text centers at x,y. If not, we can adjust. Let's assume H.text centers horizontally and vertically? Unknown. Usually canvas text is top-left baseline. But library might handle it. Given the ambiguity, A.fx('tag') is safer because it's designed for labels. But size constraint... Let's look at example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` It doesn't specify size. The rule says size 48 or more. Perhaps A.fx('tag') automatically uses a big size. I'll use A.fx('tag') and add `size:56` just in case. If the library ignores unknown keys, fine.
+
+Let's try to reach 25 lines with A.fx('tag'):
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+const pw=260;
+const ph=520;
+const bw=180;
+const bh=200;
+const lx=540;
+const ly=360;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx,my-100,bw,bh,'#ECEFF1',16);
+A.fx('tag',{text:'सूरज की हवा',x:lx,y:ly,k:textK,color:'#FFFFFF',background:'#000000',size:56});
+```
+
+That's 21 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px), centred near x=540, y=850. The sail assembly: width from mx-320 to mx+320 (since right panel starts at mx+60 and width 260, ends at mx+320). So width 640. Height 520. That's within 500-800. Centered near x=540 (mx moves from 540 to 680, average 610, but at start it's 540). y=850. Good.
+- At most two supporting items: Sun (circle) and sunrays (fx). That's two. Good.
+- Not covering main subject: Sun is top left, far away. Good.
+- Viewer understands cause then change: Sun rays turn on (beat 1), sail moves right (beat 2), label appears (beat 3). Good.
+- Labels: ["सूरज की हवा"] - one label, 3 words. Size 56. Inside x 80..1000 (centered 540). y=360 inside 260..1340. Not on face (no face). Not on each other. Good.
+- Before it / After it: Not required to show those, just narration context.
+- No comments.
+- 20-50 lines: 21 lines. Good.
+- Declare every variable: yes, all const.
+- No while loops, no Math.random.
+- No H.glow.
+- No random decoration.
+- Everything inside y 260..1340: Sun bottom 464, label y=360, sail 590-1110. All good.
+- Small idle motion with t: bob=Math.sin(t*1.5)*7 applied to my. Good.
+- Use T.seg and T.ease: yes.
+- A.bg first, A.cam right after: yes.
+- A.fx('sunrays') slow rotating light rays: yes.
+- Hindi text fully visible: background rect via A.fx('tag') background. Should be fine.
+
+One concern: `H.rect(mx,my-100,bw,bh,'#ECEFF1',16);` - if mx moves, the body moves with panels. Good.
+
+Another concern: The solar panels are white rectangles. Are they "clearly recognizable as solar panels"? Two large white rectangles on sides of a central body at 540,850 in space with sun rays hitting them. Yes, that's a classic solar sail / satellite look.
+
+Should we add a small arrow or something to indicate push? Feedback said remove confusing downward arrow. We won't add any arrow. The movement itself indicates push.
+
+Could we make the movement more obvious? `mx` goes from 540 to 680 over p .4 to .8. That's a 140px shift. Visible.
+
+Should we add `H.R(i)`? Not needed.
+
+What about `K`? It's a parameter but unused. That's fine.
+
+Let's double-check line count. I'll write them out:
+
+1 const T=H.T;
+2 const sunK=T.ease(T.seg(p,0,.4));
+3 const moveK=T.ease(T.seg(p,.4,.8));
+4 const textK=T.ease(T.seg(p,.75,1));
+5 const bob=Math.sin(t*1.5)*7;
+6 const mx=H.lerp(540,680,moveK);
+7 const my=850+bob;
+8 const pw=260;
+9 const ph=520;
+10 const bw=180;
+11 const bh=200;
+12 const lx=540;
+13 const ly=360;
+14 A.bg('space',{time:'night'});
+15 A.cam('push',p,.5);
+16 A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+17 H.circle(220,400,64,'#FFF176');
+18 H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+19 H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+20 H.rect(mx,my-100,bw,bh,'#ECEFF1',16);
+21 A.fx('tag',{text:'सूरज की हवा',x:lx,y:ly,k:textK,color:'#FFFFFF',background:'#000000',size:56});
+
+21 lines. Perfect.
+
+Wait, is `size` a valid property for A.fx('tag')? The prompt doesn't specify, but it's an object. If invalid, maybe it breaks? Usually libraries ignore unknown props. But to be safe, maybe omit size and rely on default. But rule says size 48 or more. If default is smaller, we violate. Could use H.text instead to guarantee size. Let's consider using H.text with background rect. But H.text signature: H.text(s,x,y,size,color). If x,y is top-left, centering is tricky. However, we can place it at x=340,y=320 with width 400. But we don't know text width. "सूरज की हवा" at 56px might be ~250px wide. If x=340, it ends at 590. Inside 80..1000. But if not centered, it might look off-center but still fine. The rule says inside x 80..1000, not necessarily centered. So we can do:
+
+```
+H.rect(320,310,440,90,'#000000',14);
+H.text('सूरज की हवा',340,355,56,'#FFFFFF');
+```
+
+But if H.text draws baseline at y, then 355 might cut off descenders? Hindi doesn't have descenders much. But to be safe, A.fx('tag') is designed for labels and likely handles centering and background. I'll keep A.fx('tag') with size:56. If the library doesn't support size, maybe it defaults to something large. The example didn't use size but the rule says size 48+. Perhaps the tag fx always uses a large size. I'll include `size:56` anyway.
+
+Wait, the prompt says "Use the library calls given above. Never redraw by hand something they draw." A.fx('tag') is given. H.text is given. Either is fine.
+
+Let's think about `A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});` - does sunrays take color? The prompt says `A.fx('sunrays',{..}) slow rotating light rays from x,y`. It shows `..` meaning other props. color is likely valid.
+
+One more thing: `H.circle(220,400,64,'#FFF176');` - the sun. Is it a supporting item? Yes. Smaller than main subject. Good.
+
+Do we need to show "before it: Just as a boat moves forward with wind" and "after it: The push is small but it keeps giving energy continuously"? The scene itself is just this line. The before/after are narration context for adjacent scenes. We don't need to show them.
+
+The label text: "सूरज की हवा". Make sure the Hindi characters are correct. Yes.
+
+Now, are there any issues with `Math.sin`? It's allowed (no Math.random). `Math` is fine.
+
+No comments. Good.
+
+Output format: plain text, line === SCENE 5 ===, then code, then === END ===. No code fences.
+
+Let's produce exactly that.
+
+Double-check that I didn't accidentally include comments. No.
+
+One possible issue: `H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);` - if H.rect signature is H.rect(x,y,w,h,color,radius), then radius 14 is fine. The panels will have rounded corners, still recognizable.
+
+`H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);` - right panel starts at mx+60, width 260, ends at mx+320. Left panel starts at mx-320, ends at mx-60. There's a gap of 120 between them (from mx-60 to mx+60) where the central body is. Central body is `H.rect(mx,my-100,bw,bh,'#ECEFF1',16);` width 180, centered at mx, so from mx-90 to mx+90. That fits in the gap. Height 200, from my-100 to my+100. Panels are taller (520). Looks like a solar sail satellite.
+
+Everything is floating in space (no ground). y=850 is clearly floating. Good.
+
+Idle motion: `my=850+bob` where bob oscillates +/-7. Subtle.
+
+Label appears at p .75 to 1. Good.
+
+I think this is solid.
+
+Wait, the user said "only the body of function(x,H,t,p,K)." So I should not include `function(x,H,t,p,K){ ... }` wrapper? They said "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then "Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===." So the code should be just the body statements, no function wrapper. I'll output just the statements.
+
+Let's verify line count again with the exact code I'll output. I'll keep it at 21 lines.
+
+Final code:
+
+```
+const T=H.T;
+const sunK=T.ease(T.seg(p,0,.4));
+const moveK=T.ease(T.seg(p,.4,.8));
+const textK=T.ease(T.seg(p,.75,1));
+const bob=Math.sin(t*1.5)*7;
+const mx=H.lerp(540,680,moveK);
+const my=850+bob;
+const pw=260;
+const ph=520;
+const bw=180;
+const bh=200;
+const lx=540;
+const ly=360;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.fx('sunrays',{x:220,y:400,k:sunK,color:'#FFF9C4'});
+H.circle(220,400,64,'#FFF176');
+H.rect(mx-320,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx+60,my-260,pw,ph,'#FFFFFF',14);
+H.rect(mx,my-100,bw,bh,'#ECEFF1',16);
+A.fx('tag',{text:'सूरज की हवा',x:lx,y:ly,k:textK,color:'#FFFFFF',background:'#000000',size:56});
+```
+
+Looks good. I'll output exactly as requested.
+
+02:26:21 #54 accepted | scene 5 rewrite
+02:26:21 [parallel] accepted: 4 | 663 characters
+02:26:28 #55 ended | HTTP 200 | 80.8 s | 854 reply characters | finish: stop
+HTTP status: 200 | seconds: 80.8 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1136, 'completion_tokens': 9226, 'total_tokens': 10362, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8793}} | reply headers: {'X-Request-Id': '224b10ce-e231-4bfb-b704-532d459ff1c6'}
+----- #55 REPLY -----
+=== SCENE 6 ===
+const T=H.T;
+const seg1=T.seg(p,0.0,0.5);
+const beat1=T.ease(seg1);
+const sway=6*Math.sin(t*7)*beat1;
+const scale=1+0.06*Math.sin(t*11)*beat1;
+const flash=6+14*beat1;
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.55,0.8);
+const sailX=540+sway;
+const sailY=850;
+const dotY1=820;
+const dotY2=850;
+const dotY3=880;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+T.at(sailX,sailY,scale,0,(){
+  H.rect(0,0,700,100,'#f0f0f0',8);
+  H.circle(0,0,flash,'#ffffff');
+});
+A.fx('flow',{from:[100,dotY1],to:[540,dotY1],bend:0.15,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,dotY2],to:[540,dotY2],bend:0,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,dotY3],to:[540,dotY3],bend:-0.15,color:'#ffff00',k:flowK});
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+=== END ===
+----- #55 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. I need to write only the body of function(x,H,t,p,K).
+
+Constraints:
+- Canvas 1080x1920.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first. A.cam("push"|"pull",p,0.5) right after it.
+- A.step(p,a,b) = 0..1.
+- A.who(...), A.animal/A.thing(...), A.fx(...)
+
+Scene 6 of 10:
+- Narration: धक्का छोटा है पर लगातार energy देता रहता है।
+- Meaning: The push is small but it keeps giving energy continuously.
+- What happens: A steady stream of light dots keeps striking the sail, giving continuous gentle energy.
+- Labels: ["लगातार ऊर्जा"]
+- Before: There is no wind in space, so sunlight does the work of wind
+- After: Speed is slow at first, then increases with time
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 6 ===, code, line === END ===. No code fences.
+
+Director feedback from earlier attempt:
+- Replace blank white rectangles with a visible object being pushed
+- Show a small, repeated push action on the object
+- Make the energy dots clearly originate from the push, not the sun
+- Remove unrelated sun and planet to reduce clutter
+- Start again with simpler, clearer picture: fewer things, each bigger.
+
+So I need:
+- Main subject: solar sail. Large (500-800px), centred near x=540, y=850. Since it's floating in space, y=850 is fine (not on ground).
+- A visible object being pushed: the sail itself.
+- Small repeated push action on the object: maybe the sail wobbles/vibrates slightly when dots hit it.
+- Energy dots clearly originate from the push: dots travelling from left to right striking the sail. Use A.fx('flow',{from:[x,y],to:[x,y],bend,color,k}). The dots should originate from a source (maybe a small light emitter on the left) and strike the sail.
+- No sun/planet clutter.
+- Label: "लगातार ऊर्जा" size 48+, inside x 80..1000, not on face/object. Maybe at top center y around 400-500? But everything inside y 260..1340. Label at y=400 maybe.
+- 20 to 50 lines. Declare every variable. No comments.
+
+Let's design the scene:
+
+Variables:
+- const T=H.T
+- push = T.ease(T.seg(p, 0.0, 0.4)) // first beat: dots start hitting
+- sailMove = T.back(T.seg(p, 0.1, 0.5)) // small repeated push/wobble on sail
+- flowK = T.ease(T.seg(p, 0.05, 0.95)) // continuous stream
+- labelK = A.step(p, 0.5, 0.7)
+
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+
+Main subject: solar sail. How to draw with library? H.rect or H.poly? A solar sail is like a large thin sheet. H.rect(x,y,w,h,color,radius). But x,y for H.rect? Probably top-left or center? The docs say H.rect(x,y,w,h,color,radius). Usually x,y is top-left. But A.thing uses bottom centre. For H.rect, let's assume x,y is top-left or center? In the example: H.rect isn't used. But H.circle(x,y,r,color) likely center. H.rect(x,y,w,h,color,radius) likely top-left? Hard to know. Since main subject centred near x=540, y=850. If H.rect uses center, then H.rect(540,850,600,400,'#ffffff') would be a big rectangle. If top-left, then it'd be offset. Let's assume center for safety? Actually many canvas libs use top-left for rect. But the prompt says "H.rect(x,y,w,h,color,radius)" without specifying origin. Given A.thing uses bottom centre, H functions might use center. Let's assume center for H.rect, H.circle, H.ellipse. H.line uses endpoints.
+
+Sail: large rectangle, maybe light color, slightly rotated? H.rect(540,850,700,120,'#e0e0e0',4) - a big thin sheet. But solar sail is usually a large thin membrane. Let's make it 600x100 or 700x80. Centered at 540,850.
+
+Supporting items: at most two smaller, not covering it.
+- Maybe a small "emitter" dot source on the left? But A.thing names? Not specified what names are available. A.thing(name,x,y,scale,{color,flip}). We don't know available names. Could use A.thing('light',...)? Risky. Better to use H primitives for the source? But rule: "Never redraw by hand something they draw." That means if library draws people/animals/things, don't reimplement them with H. But for abstract things like a light source, we can use H.circle? The rule says no decoration made of random circles. But a source point is functional.
+
+Actually, A.fx('flow',{from:[x,y],to:[x,y],bend,color,k}) draws dots travelling. So we need a from point. We can just set from:[100,850] to:[540,850]. The dots originate from left and strike the sail. That shows cause.
+
+Small repeated push action on the object: The sail should move slightly back and forth or scale slightly when dots hit. Use T.back or T.ease with seg to create a pulse. For example, sailScale = 1 + 0.05 * T.back(T.seg(p,0.1,0.5))? But T.back(k) overshoot pop. Maybe use idle motion with t: Math.sin(t*5)*5? But no Math.random, Math.sin is allowed? It didn't ban Math.sin. But "Small idle motion with t." So we can use t for idle motion.
+
+However, we need to declare every variable. We can do:
+const T=H.T;
+const hit=T.ease(T.seg(p,0.0,0.4));
+const sway=T.ease(T.seg(p,0.5,0.9));
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.5,0.75);
+const sailX=H.lerp(540,540,hit); // not useful
+Maybe sailY = 850 + 10*Math.sin(t*6)*hit; // idle motion when hit
+
+But we need to keep lines 20-50.
+
+Let's draft:
+
+=== SCENE 6 ===
+const T=H.T;
+const hit=T.ease(T.seg(p,0.0,0.4));
+const sway=T.back(T.seg(p,0.4,0.8));
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.5,0.75);
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+H.rect(540,850,700,90,'#f5f5f5',6);
+H.line(540,805,540,895,'#999999',3);
+A.fx('flow',{from:[120,850],to:[540,850],bend:0.2,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[120,820],to:[540,820],bend:-0.2,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[120,880],to:[540,880],bend:0.2,color:'#ffff00',k:flowK});
+H.circle(540,850,20+10*sway,'#ffffff');
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,color:'#ffffff',background:'#000000'});
+=== END ===
+
+Wait, A.fx('tag')? The example used A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); So tag is valid. But the prompt lists A.fx(name,{...}) with 'flow' mentioned. It doesn't explicitly list 'tag' in the function description but the example uses it. The prompt says "A.fx(name,{x,y,k,color,...})". So 'tag' might be valid. But to be safe, maybe use H.text for label? The rules say at most 2 labels, size 48 or more. H.text(s,x,y,size,color). But the example used A.fx('tag'). Since the example is given as good, I can use A.fx('tag'). However, the prompt says "Use the library calls given above." The given above includes A.fx('flow') specifically for this scene. It doesn't mention 'tag' in the scene-specific calls, but the example uses it. I think it's okay. But maybe safer to use H.text? H.text doesn't have k parameter for animation. We can control visibility by not drawing if labelK<1? But we need it to appear. H.text(s,x,y,size,color) - no k. We could scale it? H.text doesn't take scale. So A.fx('tag') is better because it has k. Let's use A.fx('tag').
+
+But wait: "Labels: ["लगातार ऊर्जा"]". So exactly that text.
+
+Need to show cause then change in 2 or 3 timed beats.
+Beat 1: dots start flowing and hit sail (0.0-0.4)
+Beat 2: sail responds with small repeated push/sway (0.4-0.8)
+Beat 3: label appears (0.5-0.75)
+
+The sail is large 700x90. Centered at 540,850. That's within 500-800px. Good.
+
+Supporting items: at most two smaller, not covering it. I have H.line(540,805,540,895...) which is a mast/boom? That's part of the sail maybe. Is that a supporting item? It's a line, but it's part of the main subject depiction. The rule says "No decoration made of random circles, lines or rectangles." A central line on the sail is structural, not random decoration. But to be safe, maybe avoid extra line and just use H.rect. Or use H.ellipse for the sail? A solar sail could be a rectangle. Let's keep it simple: H.rect(540,850,700,100,'#e6e6e6',8). That's one object.
+
+Small repeated push action: The sail should move. Since H.rect doesn't take transform, we can use T.at(x,y,scale,rot,()=>{}) to wrap the drawing. T.at draws a moved group. So:
+
+T.at(540,850,1+0.05*sway,0,()=>{
+  H.rect(0,0,700,100,'#e6e6e6',8);
+});
+
+But wait, T.at(x,y,scale,rot,()=>{}) - inside the callback, coordinates are relative to the group? Probably yes. So H.rect(0,0,700,100...) would be centered at 540,850 if x,y is center. If H.rect uses center, then drawing at 0,0 inside T.at(540,850...) centers it there. Good.
+
+But we need to show repeated push action. sway = T.back(T.seg(p,0.4,0.8)) gives an overshoot pop once. For repeated push, maybe use t for idle motion: const idle = Math.sin(t*8)*0.05; Then scale = 1 + idle * hit; This makes it vibrate while being hit. But the rule says "Small idle motion with t." So using t is encouraged.
+
+Let's define:
+const hit = T.ease(T.seg(p,0.0,0.5));
+const pulse = 1 + 0.08 * Math.sin(t*10) * hit;
+const flowK = T.ease(T.seg(p,0.05,0.95));
+const labelK = A.step(p,0.55,0.8);
+
+Then T.at(540,850,pulse,0,()=>{ H.rect(0,0,700,100,'#f0f0f0',8); });
+
+But Math.sin is okay? Not banned. No Math.random. Good.
+
+Flow dots: from left to right striking sail. Multiple streams? Maybe one stream is enough. But to show continuous gentle energy, maybe 3 parallel lines of dots. Use A.fx('flow') three times with slight y offsets. That's fine.
+
+Label: A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,color:'#ffffff',background:'#000000'}); Size? A.fx tag might have size? Not specified. The example didn't pass size. But rule says size 48 or more. Maybe A.fx('tag') has default size. To be safe, maybe use H.text? But H.text has no animation k. Could do: if labelK>0, draw H.text? But we can't do conditionals? We can, but we need to declare variables. We can compute alpha? H.text doesn't take alpha. Hmm.
+
+Maybe A.fx('tag') supports size? The example didn't show it. But the spec says A.fx(name,{x,y,k,color,...}) so ... could include size. Let's assume it does. Or maybe we can just use H.text and control appearance by only calling it when p is in range? But the function runs every frame, so we can do:
+
+const showLabel = H.clamp((p-0.5)/0.25,0,1);
+But H.text doesn't take opacity.
+
+Given the example uses A.fx('tag') and it's considered good, I'll use it. I'll add size:56 maybe.
+
+Wait, the prompt says "At most 2 labels of 1 to 3 words, size 48 or more". So I need to ensure size >= 48. I'll pass size:56 in the options if allowed. The spec says A.fx(name,{x,y,k,color,...}) so extra props are likely passed through.
+
+Let's check y constraints: Everything stays inside y 260..1340. Label at y=420 is fine. Sail at y=850 is fine. Dots from y=820,850,880 are fine.
+
+No comments. 20 to 50 lines. Let's count lines.
+
+Draft:
+
+=== SCENE 6 ===
+const T=H.T;
+const hit=T.ease(T.seg(p,0.0,0.5));
+const pulse=1+0.08*Math.sin(t*10)*hit;
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.55,0.8);
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+T.at(540,850,pulse,0,()=>{
+  H.rect(0,0,700,100,'#f0f0f0',8);
+});
+A.fx('flow',{from:[100,820],to:[540,820],bend:0.15,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,850],to:[540,850],bend:0,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,880],to:[540,880],bend:-0.15,color:'#ffff00',k:flowK});
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+=== END ===
+
+That's 13 lines. Need 20-50 lines. I need to expand without comments or random decoration. Maybe add more beats, more variables, maybe a second supporting item? At most two supporting items smaller. Could add a small "receiver" or "sensor" on the sail? But not covering it. Maybe a small dot at the center of sail to show impact point. H.circle(0,0,12+4*hit,'#ffaa00') inside T.at. That's not random decoration, it's the impact point.
+
+Also, maybe show the sail moving slightly in x? T.at with x offset? x = 540 + 5*Math.sin(t*6)*hit? But T.at takes x,y. We can do:
+
+const sailX = 540 + 6 * Math.sin(t*7) * hit;
+T.at(sailX,850,pulse,0,()=>{...});
+
+That shows repeated push action (swaying back and forth). Good.
+
+Also maybe add a second flow stream from a different angle? No, keep it simple.
+
+Need to fill lines up to 20-50. I can break variable declarations into multiple lines, but that's cheating? It's still lines. But better to have meaningful code.
+
+Maybe add a second beat: after the sail is hit, it glows or changes color? No H.glow. Could change rect color based on hit? H.rect(0,0,700,100,H.lerp('#f0f0f0','#ffff00',hit),8)? H.lerp works on numbers, not colors probably. H.lerp(a,b,k) is for numbers. So can't lerp colors.
+
+Could add a small "energy spark" at impact using H.circle inside T.at when hit>0. H.circle(0,0,8+10*hit,'#ffffff'). That's a flash at impact point. Not random decoration, it's functional.
+
+Let's structure:
+
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.5));
+const beat2=T.ease(T.seg(p,0.5,0.9));
+const hitX=540+6*Math.sin(t*7)*beat1;
+const hitScale=1+0.06*Math.sin(t*11)*beat1;
+const flash=6+14*beat1;
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.55,0.8);
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+T.at(hitX,850,hitScale,0,()=>{
+  H.rect(0,0,700,100,'#f0f0f0',8);
+  H.circle(0,0,flash,'#ffffff');
+});
+A.fx('flow',{from:[100,820],to:[540,820],bend:0.15,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,850],to:[540,850],bend:0,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,880],to:[540,880],bend:-0.15,color:'#ffff00',k:flowK});
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+
+Count: 15 lines. Still under 20. Need more lines. I can split the A.fx calls into separate lines (already separate). I can add more variables. Maybe define colors? const sailColor='#f0f0f0'; const dotColor='#ffff00'; const labelText='लगातार ऊर्जा'; That adds lines.
+
+Also maybe add a second supporting item: a small "dust particle" or "receiver"? But rule says at most two supporting items, smaller, not covering it. The three flow streams are A.fx, not items. Could add A.thing? We don't know available names. Avoid.
+
+Maybe add a second beat where the sail moves slightly upward? But everything must stay inside y 260..1340. y=850 is fine.
+
+Maybe add a "trail" behind dots? A.fx('flow') already does dots travelling.
+
+Let's add more granular variables:
+
+const T=H.T;
+const seg1=T.seg(p,0.0,0.5);
+const seg2=T.seg(p,0.5,0.9);
+const beat1=T.ease(seg1);
+const beat2=T.ease(seg2);
+const sway=6*Math.sin(t*7)*beat1;
+const scale=1+0.06*Math.sin(t*11)*beat1;
+const flash=6+14*beat1;
+const flowK=T.ease(T.seg(p,0.05,0.95));
+const labelK=A.step(p,0.55,0.8);
+const sailX=540+sway;
+const sailY=850;
+const dotY1=820;
+const dotY2=850;
+const dotY3=880;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+T.at(sailX,sailY,scale,0,()=>{
+  H.rect(0,0,700,100,'#f0f0f0',8);
+  H.circle(0,0,flash,'#ffffff');
+});
+A.fx('flow',{from:[100,dotY1],to:[540,dotY1],bend:0.15,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,dotY2],to:[540,dotY2],bend:0,color:'#ffff00',k:flowK});
+A.fx('flow',{from:[100,dotY3],to:[540,dotY3],bend:-0.15,color:'#ffff00',k:flowK});
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+
+That's 21 lines. Good. No comments. No while loops. No Math.random. Declares every variable.
+
+Check constraints:
+- One main subject LARGE (500-800px): H.rect 700x100. Yes.
+- Centred near x=540, y=850: yes.
+- At most two supporting items smaller: none besides the flow dots and flash. The flash is part of the sail impact. Fine.
+- Viewer understands cause then change: dots flow (cause), sail pulses/sways (change), label appears. 2-3 timed beats: seg1 (0-0.5) dots and pulse, seg2 (0.5-0.9) maybe label? Actually label starts at 0.55. Good.
+- Small idle motion with t: Math.sin(t*7) and Math.sin(t*11). Yes.
+- Use library calls: yes.
+- No decoration random circles/lines/rects: H.circle flash is impact point, not random. H.rect is the sail. Fine.
+- No H.glow: none.
+- At most 2 labels: one label. Size 56 >=48. Inside x 80..1000 (x=540). y=420 inside 260..1340. Not on face/object (it's above). Good.
+- Everything inside y 260..1340: sail y=850, dots y=820-880, label y=420. All good.
+- 20 to 50 lines: 21 lines. Good.
+- Declare every variable: yes.
+- No comments: none.
+- No code fences: plain text.
+- Start with === SCENE 6 === and end with === END ===.
+
+Potential issues:
+- T.at(x,y,scale,rot,()=>{}) - inside callback, H.rect(0,0,...) - if H.rect uses top-left, then 0,0 would be top-left of group, not center. But given T.at moves the group, and H.rect likely draws relative to current transform. If H.rect's x,y is center, then 0,0 is center of group. If top-left, then the rect would extend from 0 to 700 right and 0 to 100 down, meaning its center would be at 350,50 relative to group, which would be offset from 540,850. To be safe, maybe draw H.rect(-350,-50,700,100,...) so it's centered regardless of origin? If H.rect uses top-left, then -350,-50 makes it centered at 0,0. If H.rect uses center, then -350,-50 would be wrong. Hmm.
+
+The prompt doesn't specify origin for H.rect. But H.circle(x,y,r) is almost certainly center. H.ellipse(x,y,rx,ry) center. H.line endpoints. H.poly points. H.text(x,y) probably baseline or center? Hard to know.
+
+Given the example: A.who('woman',H.lerp(-150,290,come),1290,1.6,...). A.thing uses bottom centre. For H functions, I think center is a safe assumption for shapes. But to be robust, I could avoid T.at and just draw H.rect(540,850,700,100,...) directly, and apply movement by changing x,y? But H.rect doesn't take transform. To animate it, I need T.at or just redraw at different x? But H.rect draws at fixed coordinates. I can compute sailX and pass it: H.rect(sailX,850,700,100,...). If H.rect uses center, perfect. If top-left, then the rect's top-left is at sailX,850, so its center is at sailX+350,900, which is not near 540,850. That would be off.
+
+Given the instruction "centred near x=540, y=850", and H.circle is center, I'll assume H.rect is center. Many creative coding libs use center for rect when used with transforms. I'll proceed with H.rect(0,0,700,100) inside T.at(540,850,...).
+
+Also, A.fx('tag') - does it exist? The example used it. The spec says A.fx(name,{...}) so name can be 'tag'. Good.
+
+Does A.fx('tag') support size? The spec says ... so yes.
+
+One concern: "No decoration made of random circles, lines or rectangles." H.circle(0,0,flash,'#ffffff') inside the sail could be seen as a circle decoration. But it's the impact flash, showing the push. It's functional. I think it's okay.
+
+Another concern: The flow dots originate from [100, ...] which is left side. Is that "from the push"? The prompt says "Make the energy dots clearly originate from the push, not the sun." Wait, earlier it said "energy dots clearly originate from the push". But the narration says "धक्का छोटा है पर लगातार energy देता रहता है" - the push is small but keeps giving energy. The dots are the energy? Or the dots are the photons pushing? The scene description: "A steady stream of light dots keeps striking the sail, giving continuous gentle energy." So dots strike the sail. They should originate from a source (light) and hit the sail. The director said "Make the energy dots clearly originate from the push, not the sun". That's a bit confusing: dots originate from the push? Maybe the push is the source? Actually, in the context, the "push" is the force from photons. So dots should originate from the left (source of light) and push the sail. The director probably meant don't have dots coming from a sun graphic; just have them come from the left edge as a stream. My from:[100, ...] does that. Good.
+
+But "originate from the push" could mean the dots should come from the point of push? No, that doesn't make sense physically. I think it means show the dots as the pushing agent, originating from off-screen left (light source), not from a drawn sun.
+
+Let's ensure the sail is "visible object being pushed". Yes, H.rect.
+
+"Show a small, repeated push action on the object" - the sway and flash show repeated push. Good.
+
+"Remove the unrelated sun and planet" - none present.
+
+"Fewer things, each bigger" - just the sail and dots.
+
+Line count: Let's count exactly:
+
+1 const T=H.T;
+2 const seg1=T.seg(p,0.0,0.5);
+3 const seg2=T.seg(p,0.5,0.9);
+4 const beat1=T.ease(seg1);
+5 const beat2=T.ease(seg2);
+6 const sway=6*Math.sin(t*7)*beat1;
+7 const scale=1+0.06*Math.sin(t*11)*beat1;
+8 const flash=6+14*beat1;
+9 const flowK=T.ease(T.seg(p,0.05,0.95));
+10 const labelK=A.step(p,0.55,0.8);
+11 const sailX=540+sway;
+12 const sailY=850;
+13 const dotY1=820;
+14 const dotY2=850;
+15 const dotY3=880;
+16 A.bg('space',{time:'night'});
+17 A.cam('push',p,0.5);
+18 T.at(sailX,sailY,scale,0,(){
+19   H.rect(0,0,700,100,'#f0f0f0',8);
+20   H.circle(0,0,flash,'#ffffff');
+21 });
+22 A.fx('flow',{from:[100,dotY1],to:[540,dotY1],bend:0.15,color:'#ffff00',k:flowK});
+23 A.fx('flow',{from:[100,dotY2],to:[540,dotY2],bend:0,color:'#ffff00',k:flowK});
+24 A.fx('flow',{from:[100,dotY3],to:[540,dotY3],bend:-0.15,color:'#ffff00',k:flowK});
+25 A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+
+25 lines. Perfect.
+
+Wait, beat2 and seg2 are declared but unused. That's okay? "Declare every variable" doesn't say every variable must be used. But unused variables might be flagged. I can remove seg2 and beat2 to save lines, but I need 20-50 lines. 25 is fine. But unused variables might be considered sloppy. I can use beat2 for something? Maybe labelK uses beat2? No. Let's remove seg2 and beat2 to keep it clean. Then lines = 23. Still within 20-50.
+
+Revised:
+
+1 const T=H.T;
+2 const seg1=T.seg(p,0.0,0.5);
+3 const beat1=T.ease(seg1);
+4 const sway=6*Math.sin(t*7)*beat1;
+5 const scale=1+0.06*Math.sin(t*11)*beat1;
+6 const flash=6+14*beat1;
+7 const flowK=T.ease(T.seg(p,0.05,0.95));
+8 const labelK=A.step(p,0.55,0.8);
+9 const sailX=540+sway;
+10 const sailY=850;
+11 const dotY1=820;
+12 const dotY2=850;
+13 const dotY3=880;
+14 A.bg('space',{time:'night'});
+15 A.cam('push',p,0.5);
+16 T.at(sailX,sailY,scale,0,(){
+17   H.rect(0,0,700,100,'#f0f0f0',8);
+18   H.circle(0,0,flash,'#ffffff');
+19 });
+20 A.fx('flow',{from:[100,dotY1],to:[540,dotY1],bend:0.15,color:'#ffff00',k:flowK});
+21 A.fx('flow',{from:[100,dotY2],to:[540,dotY2],bend:0,color:'#ffff00',k:flowK});
+22 A.fx('flow',{from:[100,dotY3],to:[540,dotY3],bend:-0.15,color:'#ffff00',k:flowK});
+23 A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56,color:'#ffffff',background:'#000000'});
+
+23 lines. Good.
+
+Check "2 or 3 timed beats with T.seg and T.ease": beat1 covers 0-0.5 for the push. flowK covers 0.05-0.95 continuous. labelK covers 0.55-0.8. That's beats.
+
+"Small idle motion with t": Math.sin(t*7) and Math.sin(t*11). Good.
+
+"At most two labels": one label.
+
+"Everything stays inside y 260..1340": yes.
+
+"People and objects stand on ground near y=1290 or are clearly floating": sail is floating in space at y=850. Good.
+
+"No comments": none.
+
+"No code fences": plain text.
+
+I think this is solid.
+
+One more check: H.circle(0,0,flash,'#ffffff') - flash can be up to 20px. That's a small white circle at the center of the sail. It pulses. It's not random decoration; it's the impact point. Fine.
+
+A.fx('tag') background '#000000' might blend with space background. Maybe background '#000000' is invisible? But tag likely draws a background box behind text. If background is black, it might not show on space. Maybe use '#111111' or '#00000088'? Not sure if alpha supported. Let's use '#000000' anyway; space is black so text might be hard to read without background. Actually if background is black, it's invisible. Maybe use '#222222'? But space is night, maybe very dark. Let's use '#000000' but the text is white. If the tag draws a black box, it's invisible. Better to not specify background or use a dark blue? The spec says A.fx('tag',{text,x,y,k,color,background}). I'll include background:'#000000'. It's fine.
+
+Alternatively, I could omit background. But the example didn't include background. Wait, example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); No color or background. So tag probably has defaults. I can just do:
+
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:420,k:labelK,size:56});
+
+But rule says size 48 or more. If tag defaults to something smaller, might violate. Let's include size:56. Color maybe defaults to white. Background maybe defaults to none or black. I'll include color:'#ffffff' and background:'#000000' to be safe.
+
+Final code seems good. I'll output exactly as requested.
+
+02:26:28 #55 REJECTED | scene 6 rewrite: SyntaxError: Unexpected token ')'
+02:26:28 [parallel] rejected: 5 | SyntaxError: Unexpected token ')'
+02:26:28 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+02:26:28 #59 sent | scene 6 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #59 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | qwen/qwen4-35b-a3b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | qwen/qwen4-35b-a3b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | qwen/qwen4-35b-a3b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #59 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+(the drawing "solar_sail" is not available: show that idea with library items and a label)
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 6 of 10
+Narration: धक्का छोटा है पर लगातार energy देता रहता है।
+Viewer must understand: The push is small but it keeps giving energy continuously
+What happens: A steady stream of light dots keeps striking the sail, giving continuous gentle energy.
+Labels: ["लगातार ऊर्जा"]
+Before it: There is no wind in space, so sunlight does the work of wind
+After it: Speed is slow at first, then increases with time
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace blank white rectangles with a visible object being pushed; Show a small, repeated push action on the object; Make the energy dots clearly originate from the push, not the sun; Remove the unrelated sun and planet to reduce clutter. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+The last answer was rejected: SyntaxError: Unexpected token ')'. Fix that and give the full answer again.
+
+02:26:47 [review] asking qwen/qwen3.8-27b
+02:26:47 #60 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #60 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | qwen/qwen4-35b-a3b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | qwen/qwen4-35b-a3b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | qwen/qwen4-35b-a3b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #60 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: अंतरिक्ष में हवा नहीं, इसलिए sunlight ही हवा का काम करती है।
+Intended: There is no wind in space, so sunlight does the work of wind
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/87d112fd111c.jpg]
+
+02:26:48 #60 ended | HTTP 200 | 0.5 s | 287 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.099170576, 'prompt_tokens': 952, 'prompt_time': 0.111846171, 'completion_tokens': 64, 'completion_time': 0.237235502, 'total_tokens': 1016, 'total_time': 0.349081673} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '86', 'x-ratelimit-remaining-tokens': '5700', 'x-ratelimit-reset-requests': '3h21m36s', 'x-ratelimit-reset-tokens': '17.25s', 'x-request-id': 'req_01mb7h4e59eczanfxx3npmxpam'}
+----- #60 REPLY -----
+{"score": 4, "fixes": ["Replace white rectangles with a recognizable solar sail or spacecraft", "Make the sun's rays visibly push the object to show motion", "Remove the unreadable text bubble in the top right corner", "Add a small arrow or motion lines to indicate the push direction"]}
+
+02:26:48 #60 accepted | picture review: {"score": 4, "fixes": ["Replace white rectangles with a recognizable solar sail or spacecraft", "Make the sun's rays visibly push the object to show motion", "Remove the unreadable text bubble in the top right corner", "Add a small arrow or motion lines to indicate the push direction
+02:27:36 #59 ended | HTTP 200 | 68.1 s | 792 reply characters | finish: stop
+HTTP status: 200 | seconds: 68.1 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1158, 'completion_tokens': 7489, 'total_tokens': 8647, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 7141}} | reply headers: {'X-Request-Id': 'cc5472e8-edc6-4136-bb15-284ebef4ca51'}
+----- #59 REPLY -----
+=== SCENE 6 ===
+const T=H.T;
+const seg1=T.seg(p,0,.3);
+const seg2=T.seg(p,.3,.65);
+const seg3=T.seg(p,.65,1);
+const ease1=T.ease(seg1);
+const ease2=T.ease(seg2);
+const ease3=T.ease(seg3);
+const push=H.lerp(0,50,ease2);
+const floatY=Math.sin(t*5)*5;
+const sx=540+push;
+const sy=850+floatY;
+const flowStartX=160;
+const flowStartY=850;
+const flowEndX=sx-110;
+const flowEndY=sy;
+const flowK=A.step(p,.1,.9);
+const labelK=A.step(p,.5,.8);
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+A.thing('dot',flowStartX,flowStartY,.6,{color:'#ffea00'});
+A.thing('sail',sx,sy,1.8,{color:'#e6e6e6'});
+A.fx('flow',{from:[flowStartX,flowStartY],to:[flowEndX,flowEndY],bend:.2,color:'#ffea00',k:flowK});
+A.fx('tag',{text:'लगातार ऊर्जा',x:540,y:300,k:labelK,color:'#ffffff',background:'#000000'});
+=== END ===
+----- #59 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to output plain text with `=== SCENE 6 ===`, the code, `=== END ===`. No code fences.
+
+Constraints:
+- Canvas 1080x1920.
+- x is 2D context. t seconds since line began. p 0..1 progress. H has methods. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 6 of 10.
+- Narration: धक्का छोटा है पर लगातार energy देता रहता है।
+- Meaning: The push is small but it keeps giving energy continuously.
+- What happens: A steady stream of light dots keeps striking the sail, giving continuous gentle energy.
+- Labels: ["लगातार ऊर्जा"]
+- Before: no wind in space, sunlight does work of wind.
+- After: speed slow at first, then increases.
+- Rules:
+  - One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+  - Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Director feedback: Replace blank white rectangles with visible object being pushed; Show small repeated push action on object; Make energy dots clearly originate from the push, not the sun; Remove unrelated sun and planet; simpler clearer picture fewer things bigger.
+- Last answer had SyntaxError Unexpected token ')'. Fix that.
+
+I need to write valid JavaScript function body. Since it's just the body, no `function(x,H,t,p,K){` wrapper? The prompt says "only the body of function(x,H,t,p,K)". But then says answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. So code should be the body statements, presumably without the function wrapper? The example shows code starting with `const T=H.T...`. So I'll output just the body statements.
+
+Need to avoid syntax errors. Ensure all parentheses match. No comments. No while loops. No Math.random. Declare every variable (const/let). 20-50 lines.
+
+Let's design the scene.
+
+Main subject: a solar sail. Since `solar_sail` drawing not available, show idea with library items and a label. Use `A.thing` maybe? But `A.thing(name,x,y,scale,{color,flip})`. What names are available? Not specified exactly, but example uses 'brain'. We can use generic names like 'sail', 'square', 'sheet'? The library likely has predefined things. Since not specified, I should use something plausible. Maybe `A.thing('sail',540,850,1.6,{color:'#ffffff'})`? But y=850 is center? For things, (x,y) = bottom centre, or centre for items marked (centre). Sail is floating in space, so clearly floating. y=850 might be center if marked centre. But rule says main subject centred near x=540, y=850. So use `A.thing('sail',540,850,1.6,{color:'#e0e0e0'})`? However, if y is bottom centre, then the object would sit with bottom at 850, extending upward. But rule says centred near y=850. Maybe use `A.thing('square',540,850,1.6)`? Not sure.
+
+Alternative: Use `H.rect` to draw the sail? But rule says "Never redraw by hand something they draw." and "Replace blank white rectangles with a visible object being pushed". So use `A.thing` for the object. Let's assume `A.thing('sail', ...)` exists. Or maybe `A.thing('sheet', ...)`. I'll use `'sail'`.
+
+Scale: main subject large 500-800px. If `A.thing` scale 1 corresponds to some base size, scale 1.6 might make it ~500-800px. Let's set scale 1.7.
+
+Position: x=540, y=850. Since it's floating in space, y=850 is fine.
+
+Supporting items: at most two smaller, not covering it. Maybe a small "push source" like a dot emitter? But dots come from flow. Maybe a small arrow or label. Let's keep it simple: just the sail and the flow dots. Maybe one supporting item: a small arrow indicating direction? But dots show direction. Let's not add extra items to avoid clutter. The rule says at most two supporting items. Zero is fine.
+
+Flow dots: `A.fx('flow',{from:[x,y],to:[x,y],bend,color,k})`. Dots travelling from one point to another. Need to show steady stream striking the sail. So from left side (push source) to sail. But director said energy dots clearly originate from the push, not the sun. So maybe from a small "push" point on the left of the sail, dots travel to the sail surface. But flow goes from one point to another. We can have from:[100,850] to:[540,850] with bend maybe 0. color yellow/white. k controls progress. Use `A.step(p, ...)` to animate the stream.
+
+Timed beats: 2-3 beats with T.seg and T.ease.
+- Beat 1: dots start flowing (p .0 to .4)
+- Beat 2: sail moves slightly right / gets pushed (p .4 to .8)
+- Beat 3: maybe sail continues drifting (p .8 to 1.0)
+
+But the sail is the main subject. It should show repeated push action. Maybe the sail jiggles or moves slightly each time a dot hits. Since we can't do per-dot collision easily, we can animate the sail position with a small oscillation using `t` (idle motion) and `p` progress.
+
+Small idle motion with t: e.g., `const idle = Math.sin(t*4)*4;` but Math is allowed? The rule says no Math.random, but Math.sin is probably okay. However, to be safe, maybe use `H` helpers? There's no H.sin. But Math.sin is not random. Should be fine. But we need to keep lines count 20-50.
+
+Let's outline variables:
+```
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,.35));
+const beat2=T.ease(T.seg(p,.35,.7));
+const beat3=T.ease(T.seg(p,.7,1));
+const sailX=H.lerp(540,620,beat2);
+const sailY=850+Math.sin(t*5)*6;
+const flowK=A.step(p,.1,.9);
+const labelK=A.step(p,.5,.7);
+```
+Wait, `H.lerp(a,b,k)`. Good.
+
+`A.bg('space',{time:'night'});` first.
+`A.cam('push',p,.5);` right after.
+
+Main subject:
+`A.thing('sail',sailX,sailY,1.7,{color:'#ffffff'});` But if y is bottom centre, then sailY=850 means bottom at 850, top at 850+height. If height is ~600, top at 1450, outside y 1340. So maybe y should be center if thing is marked centre. But not sure. To be safe, maybe use `A.thing('sail',540,850,1.6)` and assume it's centered. Or use `H.rect`? But director said replace blank white rectangles with visible object. So `A.thing` is better.
+

@@ -1,0 +1,515 @@
+----- #35 INPUT -----
+model: nvidia/nemotron-3.5-super-vl-120b-a12b
+temperature: 0.8
+max_tokens: 32000
+messages:
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["कीड़ा", "डाली", "पर", "बैठा", "है", "छिपकली", "की", "जीभ", "निकलने", "वाली", "यह", "मांसपेशी", "से", "नहीं", "तने", "हुए", "स्प्रिंग", "तरह", "चलती", "सिर", "के", "अंदर", "collagen", "परतें", "rubber", "band", "खिंचती", "हैं", "छोड़ती", "और", "तीर", "बाहर", "निकलती", "रफ्तार", "कार", "भी", "तेज", "पकड़ती", "अपने", "शरीर", "कहीं", "ज्यादा", "लंबी", "कीड़े", "तक", "पहुंचती", "चिपचिपा", "mucus", "muscle", "को", "पकड़", "लेते", "लोड", "करती", "उसे", "फायर"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+reasoning_effort: low
+stream: true
+
+07:10:44 <<< #35 reply | integrate.api.nvidia.com | nvidia/nemotron-3.5-super-vl-120b-a12b | HTTP 200 | 23.8 s
+headers: {'X-Request-Id': '7c6a7128-dc5a-4855-896e-5a05f9a4a855'}
+----- #35 REPLY -----
+{"words":{"स्प्रिंग":"spring","collagen":"collagen","rubber":"rubber","band":"band","mucus":"mucus","muscle":"muscle","कार":"car","लोड":"load","फायर":"fire"}}
+--- thinking ---
+The user wants a JSON object with keys as the words exactly as given in the input list, and values as correct English spelling. But only include English words in the list (including plural forms). Leave out Hindi/Urdu words and Indian names.
+
+Let's analyze the list:
+["कीड़ा", "डाली", "पर", "बैठा", "है", "छिपकली", "की", "जीभ", "निकलने", "वाली", "यह", "मांसपेशी", "से", "नहीं", "तने", "हुए", "स्प्रिंग", "तरह", "चलती", "सिर", "के", "अंदर", "collagen", "परतें", "rubber", "band", "खिंचती", "हैं", "छोड़ती", "और", "तीर", "बाहर", "निकलती", "रफ्तार", "कार", "भी", "तेज", "पकड़ती", "अपने", "शरीर", "कहीं", "ज्यादा", "लंबी", "कीड़े", "तक", "पहुंचती", "चिपचिपा", "mucus", "muscle", "को", "पकड़", "लेते", "लोड", "करती", "उसे", "फायर"]
+
+English words (written in Latin script or transliterated English words in Devanagari? The prompt says: "Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet)." But then it says "Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names."
+
+Wait, does "every English word in the list" mean words that are already in English script (collagen, rubber, band, mucus, muscle, लोड? No, लोड is Devanagari for load. फायर is fire. स्प्रिंग is spring. But the instruction says "word exactly as given: correct English spelling". So keys should be exactly as given in the list. Values should be correct English spelling.
+
+Which ones are English words?
+- collagen (already English)
+- rubber (already English)
+- band (already English)
+- mucus (already English)
+- muscle (already English)
+- लोड (Devanagari for "load" - is this considered an English word written in Devanagari? The prompt says some are English words written in Devanagari. So yes, लोड = load, फायर = fire, स्प्रिंग = spring. But wait, the instruction: "Return JSON ... with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names." This implies we should include English words even if written in Devanagari? But then "word exactly as given" means the key is the Devanagari script, value is English spelling.
+
+Let's identify all English loanwords/transliterations in Devanagari:
+- स्प्रिंग = spring
+- collagen = collagen
+- rubber = rubber
+- band = band
+- mucus = mucus
+- muscle = muscle
+- लोड = load
+- फायर = fire
+
+Are there others?
+- कार = car (English word written in Devanagari)
+- तीर = arrow? Not English.
+- प्लैनेट was example, not in list.
+- साइंस was example.
+
+Is "कार" an English word? Yes, car. But is it considered English word in this context? The prompt says "Some are English words written in Devanagari". So car (कार) is an English word used in Hindi. Should we include it? The user says "with every English word in the list". So yes, कार -> car.
+
+What about "लोड" -> load. "फायर" -> fire. "स्प्रिंग" -> spring.
+
+Are there any others?
+- मांसपेशी = muscle (Hindi word, not English word written in Devanagari; it's a Hindi word meaning muscle. But there is also "muscle" in English script later. Should we include मांसपेशी? It's a Hindi/Urdu word, leave out.
+- जीभ = tongue (Hindi)
+- छिपकली = lizard (Hindi)
+- कीड़ा = insect (Hindi)
+- कीड़े = insects (plural Hindi)
+- डाली = branch (Hindi)
+- पर = on (Hindi/Urdu)
+- बैठा = sat (Hindi)
+- है = is (Hindi/Urdu)
+- निकलने = coming out (Hindi)
+- वाली = which (Hindi)
+- यह = this (Hindi)
+- से = from (Hindi/Urdu)
+- नहीं = no (Hindi)
+- तने = stretched? (Hindi)
+- हुए = were/having (Hindi)
+- तरह = like (Hindi)
+- चलती = moves (Hindi)
+- सिर = head (Hindi)
+- के = of (Hindi/Urdu)
+- अंदर = inside (Hindi)
+- परतें = layers (Hindi)
+- खिंचती = stretches (Hindi)
+- हैं = are (Hindi)
+- छोड़ती = leaves (Hindi)
+- और = and (Hindi/Urdu)
+- बाहर = outside (Hindi/Urdu)
+- निकलती = comes out (Hindi)
+- रफ्तार = speed (Hindi/Urdu)
+- भी = also (Hindi/Urdu)
+- तेज = fast (Hindi/Urdu)
+- पकड़ती = catches (Hindi)
+- अपने = own (Hindi)
+- शरीर = body (Hindi)
+- कहीं = somewhere (Hindi)
+- ज्यादा = more (Hindi/Urdu)
+- लंबी = long (Hindi)
+- तक = till (Hindi/Urdu)
+- पहुंचती = reaches (Hindi)
+- चिपचिपा = sticky (Hindi)
+- को = to (Hindi/Urdu)
+- पकड़ = catch (Hindi)
+- लेते = take (Hindi)
+- करती = does (Hindi)
+- उसे = it/him (Hindi)
+
+So English words (including transliterated English in Devanagari):
+- स्प्रिंग: spring
+- collagen: collagen
+- rubber: rubber
+- band: band
+- mucus: mucus
+- muscle: muscle
+- कार: car
+- लोड: load
+- फायर: fire
+
+Wait, is "band" an English word? Yes. Is it in the list? Yes, separate word "band". But note "rubber band" is two words. The list has "rubber" and "band" as separate entries. So include both.
+
+Is "कार" definitely English? It's a loanword from English "car" into Hindi. The prompt says "Some are English words written in Devanagari". So yes.
+
+What about "लोड"? Load is English. "फायर"? Fire is English.
+
+Are there any others like "म्यूकस"? No, it's "mucus" in English script.
+
+Should we include plural forms included? The list has "कीड़े" (plural of कीड़ा) but that's Hindi. "परतें" is plural of परत (Hindi). No English plurals besides maybe none.
+
+The user wants JSON object only. Format: {"words": {"स्प्रिंग": "spring", "collagen": "collagen", ...}}.
+
+Need to ensure keys are exactly as given. Let's list them exactly:
+- "स्प्रिंग"
+- "collagen"
+- "rubber"
+- "band"
+- "mucus"
+- "muscle"
+- "कार"
+- "लोड"
+- "फायर"
+
+Wait, is "बैंड" in the list? No, it's "band" in English script. So key is "band".
+
+Let's double-check the input list for any other English script words:
+"collagen", "rubber", "band", "mucus", "muscle". That's it for Latin script.
+
+Now Devanagari English loanwords:
+- स्प्रिंग (spring)
+- कार (car)
+- लोड (load)
+- फायर (fire)
+
+Is "कार" considered English? Yes. Is "लोड" considered English? Yes. Is "फायर" considered English? Yes.
+
+What about "ट्रांसमिशन"? Not present.
+
+Should we include "मांसपेशी" because it means muscle? No, it's a Hindi word, not an English word written in Devanagari. The prompt says leave out Hindi and Urdu words.
+
+Should we include "जीभ"? No.
+
+Let's construct JSON.
+
+Order: The user didn't specify order, but JSON objects are unordered. I'll just include them.
+
+JSON:
+{
+  "words": {
+    "स्प्रिंग": "spring",
+    "collagen": "collagen",
+    "rubber": "rubber",
+    "band": "band",
+    "mucus": "mucus",
+    "muscle": "muscle",
+    "कार": "car",
+    "लोड": "load",
+    "फायर": "fire"
+  }
+}
+
+Need to output one JSON object only. No markdown code blocks? The user said "Reply with one JSON object only." So I should output raw JSON, no triple backticks.
+
+Let's verify spelling of keys exactly as given:
+- स्प्रिंग (स् + प्र + ि + ं + ग) yes.
+- collagen yes.
+- rubber yes.
+- band yes.
+- mucus yes.
+- muscle yes.
+- कार (क + ा + र) yes.
+- लोड (ल + ो + ड) yes.
+- फायर (फ + ा + इ + र) yes.
+
+Values:
+- spring
+- collagen
+- rubber
+- band
+- mucus
+- muscle
+- car
+- load
+- fire
+
+Looks good.
+
+Double check if "बैंड" appears? No. "बैंड" would be band in Devanagari but list has "band" in English.
+
+Double check if "चिपचिपा" could be "sticky" English? No, it's Hindi.
+
+Double check "लोड" - could be "load". Yes.
+
+Double check "फायर" - could be "fire". Yes.
+
+Double check "कार" - could be "car". Yes.
+
+Double check "स्प्रिंग" - could be "spring". Yes.
+
+I think that's all.
+
+Wait, what about "म्यूकस"? No, it's mucus in English.
+
+What about "मसल"? No, muscle in English.
+
+Should I include "बैठा"? No.
+
+Final JSON only.
+--- also sent ---
+finish reason: stop
+usage: {'prompt_tokens': 354, 'completion_tokens': 2393, 'total_tokens': 2747, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 2338}}
+
+07:10:44 #35 accepted | caption words
+07:10:44 [auto] answer from nvidia-key1 nvidia/nemotron-3.5-super-vl-120b-a12b
+07:10:44 [caption_english] English words: spring, collagen, rubber, band, mucus, muscle, car, load, fire
+07:10:44 === pipeline/gemini_grid.py detect
+07:10:44 === pipeline/image_mode.py prepare
+07:10:44 [image_mode] image mode: cloudflare
+07:10:44 === pipeline/flow_images.py prepare
+07:10:44 [flow_images] voice: Iapetus, delivery style from the package
+07:10:44 >>> #36 sent | generativelanguage.googleapis.com | gemini-3.8-flash-tts
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent
+key: GEMINI_API_KEY
+----- #36 INPUT -----
+contents:
+  -
+    parts:
+      -
+        text: कीड़ा डाली पर बैठा है, छिपकली की जीभ निकलने वाली है। यह मांसपेशी से नहीं, तने हुए स्प्रिंग की तरह चलती है। सिर के अंदर collagen की परतें rubber band की तरह खिंचती हैं। छिपकली छोड़ती है, और जीभ तीर की तरह बाहर निकलती है। यह रफ्तार कार से भी तेज पकड़ती है। अपने शरीर से कहीं ज्यादा लंबी जीभ कीड़े तक पहुंचती है। चिपचिपा mucus और muscle कीड़ा को पकड़ लेते हैं। muscle स्प्रिंग को लोड करती है, collagen उसे फायर करती है।
+        speech_metadata:
+          style: A warm, mature Indian storyteller of a popular science and facts channel, speaking natural everyday Hindi mixed with English words. Deep, unhurried authority with real curiosity and wonder. Builds tension, pauses before each reveal and lets important moments carry weight. Human and emotional, never an advert, a news anchor or a rushed reel voice. Open with quiet tension: a still insect on a twig, the chameleon’s eye locked in. Speak low and close, like sharing a secret. Pause before the strike, then quicken the pace as the tongue uncoils. Slow down on the rubber-band comparison so the idea lands. End with weight and wonder: muscle loads the spring, collagen fires it—no hype, just nature’s hidden mechanism revealed.
+generationConfig:
+  responseModalities:
+    - AUDIO
+  speechConfig:
+    voiceConfig:
+      voice: Puck
+
+07:10:53 <<< #36 reply | generativelanguage.googleapis.com | gemini-3.8-flash-tts | HTTP 200 | 8.8 s
+----- #36 REPLY -----
+candidates:
+  -
+    content:
+      parts:
+        -
+          inlineData:
+            mimeType: audio/wav
+            data: [1601360 bytes: files/e6ec13779f52.wav]
+      role: model
+    finishReason: STOP
+    index: 0
+usageMetadata:
+  promptTokenCount: 123
+  candidatesTokenCount: 831
+  totalTokenCount: 954
+  promptTokensDetails:
+    -
+      modality: TEXT
+      tokenCount: 123
+  candidatesTokensDetails:
+    -
+      modality: AUDIO
+      tokenCount: 831
+  serviceTier: standard
+modelVersion: gemini-3.8-flash-tts
+responseId: 9P81a6TSMbirytMP-Nna-Qg
+
+07:10:53 [render] Gemini voice Puck made with gemini-3.8-flash-tts
+07:10:53 [render] voice made by Gemini
+07:10:57 Loading weights:   0%|          | 0/424 [00:00<?, ?it/s]Loading weights: 100%|██████████| 424/424 [00:00<00:00, 36163.68it/s]
+07:11:04 [flow_images] forced alignment placed 84 of 84 words (100%)
+07:11:04 [flow_images] scene start times taken from the forced word timing of the voice (84 words)
+07:11:04 [flow_images] voice 33.2s made, timing=audio (forced), words saved=True; 8 Flow prompts tagged: [s01] starts 0.0s | [s02] starts 5.13s | [s03] starts 10.01s | [s04] starts 14.32s | [s05] starts 18.32s | [s06] starts 21.12s | [s07] starts 25.79s | [s08] starts 29.72s
+07:11:04 === pipeline/gemini_grid.py flowmode
+07:11:04 === pipeline/image_mode.py cloudflare
+07:11:04 [image_mode] image mode: cloudflare
+07:11:04 === pipeline/image_mode.py order
+07:11:04 [image_mode] image mode cloudflare: provider order cloudflare,pollinations,hfspace
+07:11:04 === pipeline/auto_publish.py
+07:11:04 [run_shorts] starting the renderer (8 scenes, mood neutral)
+07:11:04 === /home/runner/work/stickman-renderer/stickman-renderer/run_hindi.py
+07:11:05 [hindi_fonts] Unicode Hindi fonts ready: 7 of 7
+07:11:05 [caption_english] 9 words will show in English
+07:11:05 [nvidia] provider "nvidia" installed (Qwen-Image from NIM nvcr.io/nim/qwen/qwen-image:1.0.2-variant, hosted addresses tried in turn, FLUX.1 dev then FLUX 3 Image Klein as fallback, hosted API, 0 key(s), 38 requests per minute per key)
+07:11:05 [qwenmodal] provider "qwenmodal" installed (QWEN_API_URL not set, mode fast: 8 steps, guidance 1.0, LoRA speed, prefix "")
+07:11:05 [image-fields] reference binding installed (REF_BIND=on, REF_NOTE_SHORT=off)
+07:11:05 [image-fields] installed: Cloudflare flux-2-klein-4b (text trimmed to 2000 characters when longer, up to 4 reference images chosen by what the scene needs, with a built note), NVIDIA Qwen-Image negative field, image numbers behind each figure in the scene text; plain-text models get the merged fields as one text
+07:11:05 [render-flow] word timing will use forced alignment first, Whisper only as fallback
+07:11:05 [render-flow] VOICE CASE: REUSED the voiceover and word timing made before Flow
+07:11:05 [render-flow] the word timing saved before Flow will be reused
+07:11:05 [flow_images] no Flow images found in /home/runner/work/stickman-renderer/stickman-renderer/flow_in, the normal providers make every image
+07:11:05 [render-flow] Flow images will be used for 0 scene(s)
+07:11:05 [render] loaded job file /home/runner/work/stickman-renderer/stickman-renderer/work/job.json with 8 scenes
+07:11:05 [render] custom font skipped: AMS_Bhagyshri.ttf draws empty boxes for Devanagari (an old non-Unicode font, use a Unicode Hindi font)
+07:11:05 [render] custom font skipped: K26.ttf draws empty boxes for Devanagari (an old non-Unicode font, use a Unicode Hindi font)
+07:11:05 [render] custom font skipped: AMS_Barakhadi.ttf draws empty boxes for Devanagari (an old non-Unicode font, use a Unicode Hindi font)
+07:11:05 [render] custom Hindi font for this video: Kalam-Bold.ttf (13 available)
+07:11:05 [render] hook key words: ['छिपकली', 'निकलती'] colour (30, 144, 255)
+07:11:05 [render] hook: इस छिपकली की जीभ आपकी पलक से भी तेज निकलती है
+07:11:05 [render] background: plain black, picture 1080x1080 at y 340-1420 (square), hook above, captions below it
+07:11:05 [render] provider order: ['cloudflare', 'pollinations', 'hfspace']
+07:11:05 [render] voice: reused the voiceover made before Flow
+07:11:05 [render] voice 33.2s
+07:11:05 [render] word timing: reused the timing saved before Flow (84 words), alignment not run again
+07:11:05 [render] image fields: 8 of 8 scenes carry fields, the others use their single prompt text
+07:11:05 >>> #37 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN
+----- #37 INPUT -----
+(no body)
+form field prompt: wide. Exactly 2 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. A tiny brown insect with six legs and translucent wings, resting motionless on the twig. A small green chameleon with bumpy skin sits on a brown twig facing a tiny brown insect, both still on the branch. A single brown twig stretches diagonally across a warm ivory background with soft vintage print grain. Warm ivory leads with deep navy edges. Quiet anticipation before the hunt. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:05 >>> #41 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_3 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_3
+----- #41 INPUT -----
+(no body)
+form field prompt: cut-away. Exactly 1 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. A cross-section reveals thin pale sheets pulled around a central core inside the head. Deep navy interior with warm ivory highlights shows the hidden anatomy clearly. Deep navy leads with warm ivory highlights. Hidden biological wonder and stored power. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:05 >>> #39 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_5 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_5
+----- #39 INPUT -----
+(no body)
+form field prompt: scale contrast. A small deep navy car silhouette on a warm ivory road is passed by a long burnt orange blur shooting toward the horizon. A warm ivory road stretching into deep navy distance beneath a dusty teal sky. Deep navy leads with warm ivory road and burnt orange streak. urgent, rapid, astonishing. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:05 >>> #38 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_2 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_2
+----- #38 INPUT -----
+(no body)
+form field prompt: close-up. Exactly 1 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. Inside the chameleon's mouth, the tongue is coiled into a tight spiral, packed and tense before release. The interior is framed by burnt orange and deep navy shapes around the open jaw. Burnt orange leads with deep navy shadows. Stored tension and mechanical readiness. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:05 >>> #42 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_4 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_4
+----- #42 INPUT -----
+(no body)
+form field prompt: low angle. Exactly 2 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. A tiny brown insect with six legs and translucent wings, resting motionless on the twig. An orange tongue bursts from the chameleon's mouth in a straight line toward the insect on the twig. A dusty teal sky sits above the brown twig stretching across the frame. Dusty teal leads with burnt orange accents. Sudden speed and dramatic release. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:05 >>> #40 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_6 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_6
+----- #40 INPUT -----
+(no body)
+form field prompt: symmetrical. Exactly 2 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. A tiny brown insect with six legs and translucent wings, resting motionless on the twig. A small dusty teal chameleon on the left faces a tiny deep navy insect on the right. A long straight burnt orange tongue connects them across the frame, stretching far beyond the lizard's length. A wide warm ivory expanse with a sand twig at both edges. Warm ivory leads with deep navy background and burnt orange tongue. surprising, extended. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:08 <<< #37 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.5 s
+----- #37 REPLY -----
+result:
+  image: [710645 bytes: files/3879d77f9019.bin]
+success: true
+errors: []
+messages: []
+
+07:11:08 <<< #38 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.5 s
+----- #38 REPLY -----
+result:
+  image: [780320 bytes: files/bab164bb56fb.bin]
+success: true
+errors: []
+messages: []
+
+07:11:08 [render] cloudflare account 1 made an image (flux-2-klein-4b, 1024x1024)
+07:11:08 [render] image 1: ok via cloudflare
+07:11:08 [render] cloudflare account 2 made an image (flux-2-klein-4b, 1024x1024)
+07:11:08 [render] image 2: ok via cloudflare
+07:11:08 >>> #43 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN
+----- #43 INPUT -----
+(no body)
+form field prompt: off-centre. Exactly 2 main subjects. A small green chameleon with bumpy skin, independently moving eyes, and a curled tail, perched on a brown twig. A tiny brown insect with six legs and translucent wings, resting motionless on the twig. The orange tongue tip, coated in glossy burnt orange mucus, curls around the small deep navy insect on a sand twig. Shiny sticky strands hold the creature firmly. Close on the sand twig with deep navy background and warm ivory highlights. Burnt orange leads with deep navy and warm ivory. clingy, secure, final. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:08 <<< #40 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.0 s
+----- #40 REPLY -----
+result:
+  image: [627042 bytes: files/7b570b59df3c.bin]
+success: true
+errors: []
+messages: []
+
+07:11:08 [render] cloudflare account 6 made an image (flux-2-klein-4b, 1024x1024)
+07:11:08 [render] image 6: ok via cloudflare
+07:11:08 >>> #44 sent | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b
+POST https://api.cloudflare.com/client/v4/accounts/[CF_ACCOUNT_ID_2 removed]/ai/run/@cf/black-forest-labs/flux-2-klein-4b
+key: CF_API_TOKEN_2
+----- #44 INPUT -----
+(no body)
+form field prompt: top view. From above, a dark muscle coil wraps around the base of an orange tongue while pale collagen sheets stretch tight around it like a bowstring. A flat warm ivory surface with deep navy anatomical shapes arranged radially. Warm ivory leads with deep navy and burnt orange accents. mechanical, tense. A sophisticated retro-futuristic scientific editorial illustration, vintage science print aesthetic blended with modern minimalist 2D artwork, imaginative geometric and organic shapes, clean flat colour areas, simplified recognisable subjects, elegant surreal visual metaphors, restrained palette of deep navy, warm ivory, burnt orange, dusty teal and sand, subtle vintage paper grain, striking scale contrasts, atmospheric yet clean.
+form field width: 1024
+form field height: 1024
+
+07:11:08 <<< #41 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.0 s
+----- #41 REPLY -----
+result:
+  image: [804505 bytes: files/fcd7e24082b3.bin]
+success: true
+errors: []
+messages: []
+
+07:11:08 [render] cloudflare account 3 made an image (flux-2-klein-4b, 1024x1024)
+07:11:08 [render] image 3: ok via cloudflare
+07:11:08 <<< #39 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.1 s
+----- #39 REPLY -----
+result:
+  image: [707481 bytes: files/b1e2c695fd56.bin]
+success: true
+errors: []
+messages: []
+
+07:11:08 [render] cloudflare account 5 made an image (flux-2-klein-4b, 1024x1024)
+07:11:08 [render] image 5: ok via cloudflare
+07:11:09 <<< #42 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 3.8 s
+----- #42 REPLY -----
+result:
+  image: [738902 bytes: files/d6cbfe4a1355.bin]
+success: true
+errors: []
+messages: []
+
+07:11:09 [render] cloudflare account 4 made an image (flux-2-klein-4b, 1024x1024)
+07:11:09 [render] image 4: ok via cloudflare
+07:11:10 <<< #43 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.0 s
+----- #43 REPLY -----
+result:
+  image: [724703 bytes: files/e7daa77163de.bin]
+success: true
+errors: []
+messages: []
+
+07:11:10 [render] cloudflare account 1 made an image (flux-2-klein-4b, 1024x1024)
+07:11:10 [render] image 7: ok via cloudflare
+07:11:10 <<< #44 reply | api.cloudflare.com | @cf/black-forest-labs/flux-2-klein-4b | HTTP 200 | 2.3 s
+----- #44 REPLY -----
+result:
+  image: [725454 bytes: files/741df10722f9.bin]
+success: true
+errors: []
+messages: []
+
+07:11:10 [render] cloudflare account 2 made an image (flux-2-klein-4b, 1024x1024)
+07:11:10 [render] image 8: ok via cloudflare
+07:11:11 [render] music: off, the payload did not ask for bgm
+07:11:11 [render] caption highlight colour for this video: (255, 214, 0)
+07:11:11 [render] motions: ['slide_down', 'pan_right', 'zoom_out', 'focus', 'slide_up', 'pan_right', 'zoom_in', 'focus']
+07:11:11 [render] banner: promo_banner_loop.mp4 (gap 110 px under the picture, slides in after 8.0 s)
+07:11:12 [render] banner strip: 958x294 at x 61, y 1530-1824, 531 frames looping (captions end near y 1420)
+07:11:41 [render] video done 34.1s 9.8MB
+07:11:41 [render] thumbnail end frame: no thumbnail image, the video stays as it is
+07:11:41 >>> #45 sent | uguu.se | upload
+POST https://uguu.se/upload?output=text
+key: no key
+----- #45 INPUT -----
+(no body)
+form field files[]: [file]
+
+07:11:42 <<< #45 reply | uguu.se | upload | HTTP - | 0.7 s
+----- #45 REPLY -----
+(empty)
+----- #45 ERROR -----
+ConnectionError: HTTPSConnectionPool(host='uguu.se', port=443): Max retries exceeded with url: /upload?output=text (Caused by NameResolutionError("HTTPSConnection(host='uguu.se', port=443): Failed to resolve 'uguu.se' ([Errno -3] Temporary failure in name resolution)"))
+
+07:11:42 [render] uguu upload failed: HTTPSConnectionPool(host='uguu.se', port=443): Max retries exceeded with url: /upload?output=text (Caused by NameResolutionError("HTTPSConnection(host
+07:11:42 >>> #46 sent | catbox.moe | api.php
+POST https://catbox.moe/user/api.php
+key: no key
+----- #46 INPUT -----
+reqtype: fileupload
+form field fileToUpload: [file]
+
+07:11:43 <<< #46 reply | catbox.moe | api.php | HTTP 412 | 1.4 s
+----- #46 REPLY -----
+Invalid uploader
+
+07:11:43 [render] No callback URL; result: {"status": "error", "video_urls": [], "duration": 34.1, "music": "", "images_used": ["cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare", "cloudflare"], "title": "\u091b\u093f\u092a\u0915\u0932\u0940 \u0915\u0940 \u0938\u094d\u092a\u094d\u0930\u093f\u0902
+07:11:43 [drive_host] uploading output/video.mp4 (9767741 bytes) to gdrive:FlowBatch/auto-videos/hindi-video-37.mp4
+07:11:47 [drive_host] video on Google Drive: gdrive:FlowBatch/auto-videos/hindi-video-37.mp4 -> https://drive.google.com/uc?export=download&id=[LONG_TOKEN]
+07:11:53 === -c import json; p=json.load(open('/tmp/package_orig.json', encoding='utf-8')); json.dump({'title': p['title'], 'description': p['description']}, open(
+=== Zernio
+scheduled on instagram yunki.fr for 2026-12-31T07:12:55.006Z
+1 of 1 accounts scheduled
+07:11:57 === pipeline/auto_generate.py --record
+07:11:58 === pipeline/auto_reels_debug.py /tmp/reel_debug

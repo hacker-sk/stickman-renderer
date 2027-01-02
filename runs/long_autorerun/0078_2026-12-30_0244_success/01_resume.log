@@ -1,0 +1,101 @@
+21:14:16 Current runner version: '2.338.2'
+21:14:16 ##[group]Runner Image Provisioner
+21:14:16 Hosted Compute Agent
+21:14:16 Version: 20261111.635
+21:14:16 Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+21:14:16 Build Date: 2026-11-11T01:49:01Z
+21:14:16 Worker ID: {53246b96-0acf-43d0-b658-30b1d52b8fe1}
+21:14:16 Region: us-west-2
+21:14:16 Cloud: AWS
+21:14:16 ##[endgroup]
+21:14:16 ##[group]Operating System
+21:14:16 Ubuntu
+21:14:16 24.04.5
+21:14:16 LTS
+21:14:16 ##[endgroup]
+21:14:16 ##[group]Runner Image
+21:14:16 Image: ubuntu-24.04
+21:14:16 Version: 20261129.29.1
+21:14:16 Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+21:14:16 Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+21:14:16 ##[endgroup]
+21:14:16 ##[group]GITHUB_TOKEN Permissions
+21:14:16 Actions: write
+21:14:16 Contents: read
+21:14:16 Metadata: read
+21:14:16 ##[endgroup]
+21:14:16 Secret source: Actions
+21:14:16 Cache mode: write
+21:14:16 Prepare workflow directory
+21:14:16 Prepare all required actions
+21:14:16 Complete job name: resume
+21:14:16 ##[group]Run set -euo pipefail
+21:14:16 set -euo pipefail
+21:14:16 if [ "$ATTEMPT" -ge "$MAX" ]; then
+21:14:16   echo "::warning::Attempt $ATTEMPT of $MAX used, no more automatic re-runs. Run it by hand or raise LONG_AUTO_RERUN_MAX."
+21:14:16   exit 0
+21:14:16 fi
+21:14:16 JOBS="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")"
+21:14:16 # Was the run stopped by the 3-block guard? Its message is in the log of the failed Flow job (laptop or cloud).
+21:14:16 STOPPED=no
+21:14:16 for ID in $(echo "$JOBS" | jq -r '.jobs[] | select((.name=="flow" or .name=="flow_cloud") and .conclusion=="failure") | .id'); do
+21:14:16   for TRY in 1 2 3 4 5; do
+21:14:16     if gh api "repos/$REPO/actions/jobs/$ID/logs" > flow.log; then break; fi
+21:14:16     sleep 20
+21:14:16   done
+21:14:16   if grep -qE "blocks in a row: stopping the whole run|Run already stopped after repeated blocks" flow.log; then STOPPED=yes; fi
+21:14:16 done
+21:14:16 if [ "$STOPPED" = "yes" ]; then
+21:14:16   echo "Cause: stopped after repeated 'unusual activity' blocks."
+21:14:16   if [ "$STOP_RESTART" = "off" ]; then echo "Restart after a block stop is switched off."; exit 0; fi
+21:14:16   WAIT=$((STOP_MIN * 60 + RANDOM % ((STOP_MAX - STOP_MIN) * 60 + 1)))
+21:14:16   echo "::notice::Restarting in $((WAIT / 60)) min $((WAIT % 60)) s (attempt $((ATTEMPT + 1)) of $MAX)."
+21:14:16   sleep "$WAIT"
+21:14:16   NEWEST="$(gh api "repos/$REPO/actions/workflows/long_landscape.yml/runs?per_page=1" --jq '.workflow_runs[0].id')"
+21:14:16   NOW="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.run_attempt) \(.status)"')"
+21:14:16   if [ "$NEWEST" != "$RUN_ID" ] || [ "$NOW" != "$ATTEMPT completed" ]; then
+21:14:16     echo "A newer run exists or this run was already re-run by hand: nothing to do."
+21:14:16     exit 0
+21:14:16   fi
+21:14:16   gh run rerun "$RUN_ID" --repo "$REPO" --failed
+21:14:16   echo "Re-run requested."
+21:14:16   exit 0
+21:14:16 fi
+21:14:16 FLOW="$(echo "$JOBS" | jq -r '[.jobs[] | select(.name=="flow")][0].conclusion // "none"')"
+21:14:16 CHECK="$(echo "$JOBS" | jq -r '[.jobs[] | select(.name=="flow") | .steps[] | select(.name=="Check that every image exists")][0].conclusion // "none"')"
+21:14:16 echo "flow job: $FLOW, image check step: $CHECK, attempt $ATTEMPT of $MAX"
+21:14:16 if [ "$FLOW" != "failure" ]; then
+21:14:16   echo "The flow job did not fail (prepare, make or upload failed, or it was cancelled): no automatic re-run."
+21:14:16   exit 0
+21:14:16 fi
+21:14:16 if [ "$CHECK" = "failure" ]; then
+21:14:16   echo "Cause: images are still missing after all Flow retries."
+21:14:16   if [ "$BLOCKED_RERUN" = "off" ]; then echo "Re-run for this cause is switched off."; exit 0; fi
+21:14:16   echo "Waiting $BLOCKED_DELAY_MIN min before the re-run (cooldown after the block)."
+21:14:16   sleep $((BLOCKED_DELAY_MIN * 60))
+21:14:16 else
+21:14:16   echo "Cause: the Flow job was lost midway (laptop runner or GitHub connection lost)."
+21:14:16 fi
+21:14:16 gh run rerun "$RUN_ID" --repo "$REPO" --failed
+21:14:16 echo "Re-run requested (attempt $((ATTEMPT + 1)) of $MAX). It starts when the laptop runner is online."
+21:14:17 shell: /usr/bin/bash -e {0}
+21:14:17 env:
+21:14:17   GH_TOKEN: ***
+21:14:17   REPO: hacker-sk/stickman-renderer
+21:14:17   RUN_ID: 52560043420
+21:14:17   ATTEMPT: 1
+21:14:17   MAX: 6
+21:14:17   BLOCKED_RERUN: off
+21:14:17   BLOCKED_DELAY_MIN: 15
+21:14:17   STOP_RESTART: on
+21:14:17   STOP_MIN: 20
+21:14:17   STOP_MAX: 45
+21:14:17 ##[endgroup]
+21:14:19 the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+21:14:41 the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+21:15:02 the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+21:15:23 the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+21:15:44 the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+21:16:04 flow job: skipped, image check step: none, attempt 1 of 6
+21:16:04 The flow job did not fail (prepare, make or upload failed, or it was cancelled): no automatic re-run.
+21:16:04 Cleaning up orphan processes

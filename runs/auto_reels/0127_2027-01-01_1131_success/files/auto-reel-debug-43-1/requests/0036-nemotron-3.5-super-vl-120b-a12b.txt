@@ -1,0 +1,178 @@
+POST https://integrate.api.nvidia.com/v1/chat/completions
+key: NVIDIA_API_KEY
+----- #36 INPUT -----
+model: nvidia/nemotron-3.5-super-vl-120b-a12b
+temperature: 0.8
+max_tokens: 32000
+messages:
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["खाली", "soda", "can", "ठंडे", "पानी", "में", "पलटते", "ही", "सिकुड़", "जाती", "है", "इसका", "राज", "बाहर", "की", "air", "pressure", "छिपा", "पहले", "थोड़ा", "गर्म", "करें", "जब", "तक", "steam", "न", "निकले", "अंदर", "को", "धकेल", "देती", "फिर", "तेजी", "से", "cold", "के", "bowl", "उल्टा", "डुबोएं", "तुरंत", "बदल", "जगह", "हो", "का", "मुंह", "seal", "कर", "देता", "नहीं", "आ", "पाती", "दीवार", "पर", "हाथ", "तरह", "जोर", "डालता", "पतली", "aluminum", "wall", "तरफ", "झुक", "इस", "metal", "आसानी", "कुचल", "सकता"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+reasoning_effort: low
+stream: true
+HTTP 200 | 11.9 s
+headers: {'X-Request-Id': '875734c9-4a6f-447b-8967-65a507bca48b'}
+----- #36 REPLY -----
+{"words":{"soda":"soda","can":"can","air":"air","pressure":"pressure","steam":"steam","cold":"cold","bowl":"bowl","seal":"seal","aluminum":"aluminum","wall":"wall","metal":"metal"}}
+--- thinking ---
+The user wants a JSON object with keys as the English words exactly as given in the list, and values as correct English spelling. Leave out Hindi/Urdu words and Indian names.
+
+Let's examine the list:
+["खाली", "soda", "can", "ठंडे", "पानी", "में", "पलटते", "ही", "सिकुड़", "जाती", "है", "इसका", "राज", "बाहर", "की", "air", "pressure", "छिपा", "पहले", "थोड़ा", "गर्म", "करें", "जब", "तक", "steam", "न", "निकले", "अंदर", "को", "धकेल", "देती", "फिर", "तेजी", "से", "cold", "के", "bowl", "उल्टा", "डुबोएं", "तुरंत", "बदल", "जगह", "हो", "का", "मुंह", "seal", "कर", "देता", "नहीं", "आ", "पाती", "दीवार", "पर", "हाथ", "तरह", "जोर", "डालता", "पतली", "aluminum", "wall", "तरफ", "झुक", "इस", "metal", "आसानी", "कुचल", "सकता"]
+
+English words (transliterated into Devanagari or English script mixed):
+- "soda" -> soda
+- "can" -> can
+- "air" -> air
+- "pressure" -> pressure
+- "steam" -> steam
+- "cold" -> cold
+- "bowl" -> bowl
+- "seal" -> seal
+- "aluminum" -> aluminum (correct English spelling; note British is aluminium, but the word given is aluminum, so correct spelling is aluminum? The prompt says "correct English spelling". Since the word is given as "aluminum", correct English spelling could be "aluminum" (US) or "aluminium" (UK). But we should probably map to the standard spelling of that word. Given it's already English, maybe just return the same? But "correct English spelling" implies if misspelled, correct it. These look correct. However, "aluminum" is US English, "aluminium" is British/international. The prompt example: साइंस = science, प्लैनेट = planet. So they want the English equivalent. For words already in English script, just return the correct spelling. I'll return "aluminum" as is, or maybe "aluminium"? The list contains "aluminum". I think safest is to return the word itself if it's already correct English. But "correct English spelling" for aluminum is aluminum in US. I'll keep "aluminum".
+- "wall" -> wall
+- "metal" -> metal
+
+Also "राज" is an Indian name (Raj), leave out.
+"खाली" is Hindi (empty), leave out.
+
+So the English words are: soda, can, air, pressure, steam, cold, bowl, seal, aluminum, wall, metal.
+
+Wait, are there any others? Let's scan carefully.
+- "soda" - English
+- "can" - English
+- "air" - English
+- "pressure" - English
+- "steam" - English
+- "cold" - English
+- "bowl" - English
+- "seal" - English
+- "aluminum" - English
+- "wall" - English
+- "metal" - English
+
+The user says "with every English word in the list, plural forms included." None are plural.
+
+Return JSON {"words": {word exactly as given: correct English spelling}}.
+
+So keys should be exactly as given: "soda", "can", "air", "pressure", "steam", "cold", "bowl", "seal", "aluminum", "wall", "metal".
+Values: same, presumably.
+
+JSON:
+{
+  "words": {
+    "soda": "soda",
+    "can": "can",
+    "air": "air",
+    "pressure": "pressure",
+    "steam": "steam",
+    "cold": "cold",
+    "bowl": "bowl",
+    "seal": "seal",
+    "aluminum": "aluminum",
+    "wall": "wall",
+    "metal": "metal"
+  }
+}
+
+Need to reply with one JSON object only. No markdown? The user said "Reply with one JSON object only." So I should output raw JSON, no code blocks, no extra text.
+
+Double-check if "राज" could be "raj" meaning kingdom? It's an Indian name/word, leave out. "बowl"? No, "bowl" is English.
+
+Order: probably preserve order of appearance? JSON objects technically unordered, but I'll list in order of appearance.
+
+Order in list:
+1. soda
+2. can
+3. air
+4. pressure
+5. steam
+6. cold
+7. bowl
+8. seal
+9. aluminum
+10. wall
+11. metal
+
+Let's verify positions:
+- खाली (skip)
+- soda (1)
+- can (2)
+- ठंडे (skip)
+- पानी (skip)
+- में (skip)
+- पलटते (skip)
+- ही (skip)
+- सिकुड़ (skip)
+- जाती (skip)
+- है (skip)
+- इसका (skip)
+- राज (skip - Indian name)
+- बाहर (skip)
+- की (skip)
+- air (3)
+- pressure (4)
+- छिपा (skip)
+- पहले (skip)
+- थोड़ा (skip)
+- गर्म (skip)
+- करें (skip)
+- जब (skip)
+- तक (skip)
+- steam (5)
+- न (skip)
+- निकले (skip)
+- अंदर (skip)
+- को (skip)
+- धकेल (skip)
+- देती (skip)
+- फिर (skip)
+- तेजी (skip)
+- से (skip)
+- cold (6)
+- के (skip)
+- bowl (7)
+- उल्टा (skip)
+- डुबोएं (skip)
+- तुरंत (skip)
+- बदल (skip)
+- जगह (skip)
+- हो (skip)
+- का (skip)
+- मुंह (skip)
+- seal (8)
+- कर (skip)
+- देता (skip)
+- नहीं (skip)
+- आ (skip)
+- पाती (skip)
+- दीवार (skip)
+- पर (skip)
+- हाथ (skip)
+- तरह (skip)
+- जोर (skip)
+- डालता (skip)
+- पतली (skip)
+- aluminum (9)
+- wall (10)
+- तरफ (skip)
+- झुक (skip)
+- इस (skip)
+- metal (11)
+- आसानी (skip)
+- कुचल (skip)
+- सकता (skip)
+
+Looks correct.
+
+Output raw JSON.
+--- also sent ---
+finish reason: stop
+usage: {'prompt_tokens': 384, 'completion_tokens': 1605, 'total_tokens': 1989, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 1540}}
+#36 accepted | caption words

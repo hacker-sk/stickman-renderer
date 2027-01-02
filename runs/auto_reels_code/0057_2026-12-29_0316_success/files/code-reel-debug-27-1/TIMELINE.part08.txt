@@ -1,0 +1,1209 @@
+Now, animation beats:
+Beat 1 (p .05-.42): egg sinks and rotates upright.
+Beat 2 (p .42-.62): tag pops.
+Beat 3 (p .55-.9): cooker slides in from left with steam.
+
+Cooker slide: use T.at with x offset. But A.thing('cooker',x,y,scale) — inside T.at we can pass 0,0.
+
+const cookX = H.lerp(-220,170,cook); T.at(cookX,1290,0.75,0,()=>A.thing('cooker',0,0,1));
+
+But steam is part of the cooker thing presumably. Fine.
+
+Also add a small idle bob for the egg after settling: maybe slight rotation wobble. Keep simple.
+
+Let me also add a small "settle" bounce: use T.back for the final upright. Actually use sink = T.ease(T.seg(p,.05,.42)) for position, and rotK = T.back(T.seg(p,.3,.5)) for rotation from 1.25 to 0.
+
+Hmm, T.back overshoots — for rotation it might overshoot slightly negative, which is fine (a wobble).
+
+Let me write:
+
+const T=H.T;
+const sink=T.ease(T.seg(p,.05,.42));
+const up=T.back(T.seg(p,.28,.5));
+const tagK=T.back(T.seg(p,.45,.62));
+const cook=T.ease(T.seg(p,.58,.92));
+const eggY=H.lerp(760,1055,sink);
+const rot=H.lerp(1.25,0,up);
+const cx=H.lerp(-240,170,cook);
+
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,900,1.5,t);
+T.at(540,eggY,1.1,rot,()=>A.thing('egg',0,0,1));
+T.at(cx,1290,.75,0,()=>A.thing('cooker',0,0,1));
+A.fx('tag',{text:'पुराना — उबालो',x:540,y:400,k:tagK,color:'#FFD93D',to:[540,860]});
+
+Wait — the egg at the start is at y=760 with rotation 1.25 rad, which means it's tilted. But at start it should be... hmm, before this scene, verdict 1 was egg lying flat. So starting tilted/lying is fine as a transition. Actually maybe start with egg already near the bottom and rotating upright. Let's start eggY at 900 (mid-water) and sink to 1055. Actually "settles upright, standing on its tip at the bottom" — so it sinks and rotates.
+
+Let's use eggY = H.lerp(820,1055,sink).
+
+Also the egg rotation pivot at bottom centre — rotating 1.25 rad around bottom centre means the egg tips over with its bottom staying put. That looks like it's lying. Fine.
+
+One more thing: the tag should appear over the egg. y=400 is above the bowl (bowl top ~720). Good.
+
+Also maybe add a subtle wobble after settling: rot += Math.sin(t*6)*0.03*(1-sink)? Keep it simple, skip. Actually add small idle: the egg bobs slightly. Let's add a tiny float: eggY + Math.sin(t*2)*3*(1-sink)? Not needed.
+
+Let me add a small idle motion for the bowl water — K.bowl takes t so it animates itself.
+
+Line count: about 12 lines. Good.
+
+Check: everything within y 260..1340. Cooker bottom at 1290, top at 1089. Bowl top ~720. Tag at 400. Good.
+
+Labels: one label, size... A.fx('tag') — the size might be fixed. The rules say labels size 48+. The tag fx probably handles it. I'll not pass size.
+
+Let me finalize. Also declare every variable — all const.
+
+One concern: A.thing('egg',0,0,1) inside T.at — the egg's y is bottom centre, so at origin bottom centre at the group origin. Good.
+
+Final code.
+
+22:28:28 #54 accepted | scene 11
+22:28:28 [parallel] accepted: 10 | 541 characters
+22:28:41 [review] asking qwen/qwen3.8-27b
+22:28:41 #57 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #57 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #57 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: जो पानी में खड़ा हो जाए, वो पुराना है — उबालकर इस्तेमाल कीजिए।
+Intended: Verdict 2: egg standing upright on the bottom is old — boil and use it
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/70aadca9f74b.jpg]
+
+22:28:42 #57 ended | HTTP 200 | 0.7 s | 424 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.7 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.093295867, 'prompt_tokens': 966, 'prompt_time': 0.100448527, 'completion_tokens': 97, 'completion_time': 0.430774499, 'total_tokens': 1063, 'total_time': 0.531223026} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '89', 'x-ratelimit-remaining-tokens': '5683', 'x-ratelimit-reset-requests': '2h38m24s', 'x-ratelimit-reset-tokens': '17.377s', 'x-request-id': 'req_01mazcaadne7xbbde24kfypd00'}
+----- #57 REPLY -----
+{"score": 5, "fixes": ["Make the egg clearly stand upright on the bowl's bottom in the final frame, not floating in the middle.", "Add a visible water surface line so the egg's position relative to the bottom is clear.", "Remove the small pot and steam in the final frame to reduce clutter and focus on the egg.", "Show the egg transitioning from floating (start) to standing upright (end) to convey the change over time."]}
+
+22:28:42 #57 accepted | picture review: {"score": 5, "fixes": ["Make the egg clearly stand upright on the bowl's bottom in the final frame, not floating in the middle.", "Add a visible water surface line so the egg's position relative to the bottom is clear.", "Remove the small pot and steam in the final frame to reduce cl
+22:31:06 #55 ended | HTTP 200 | 182.3 s | 856 reply characters | finish: stop
+HTTP status: 200 | seconds: 182.3 | first output after (s): 73.2 | finish reason: stop | reply headers: {'X-Request-Id': 'b7cfa4d9-7e91-499d-ba7f-07f7d5b43525'}
+----- #55 REPLY -----
+=== SCENE 12 ===
+const T=H.T;
+const floatK=T.back(T.seg(p,.02,.16));
+const crossK=T.back(T.seg(p,.2,.32));
+const labK=T.back(T.seg(p,.36,.46));
+const flyK=T.ease(T.seg(p,.5,.78));
+const shakeK=T.seg(p,.8,.94);
+const bob=Math.sin(t*2.6)*7;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,900,1.7,t);
+let ex=540,ey=840+bob+(1-floatK)*90,erot=.12+Math.sin(t*2.6)*.05,esc=.92;
+if(flyK>0){
+  ex=H.lerp(540,915,flyK);
+  ey=H.lerp(840,1085,flyK)-300*Math.sin(Math.PI*flyK);
+  erot=flyK*6;
+  esc=.92*(1-.45*T.seg(flyK,.8,1));
+}
+if(flyK<1) T.at(ex,ey,esc,erot,()=>A.thing('egg',0,86,1));
+if(p<.52) A.fx('cross',{ok:false,x:540,y:825,k:crossK});
+if(labK>0) T.at(540,390,Math.max(labK,.001),0,()=>H.text('फेंक दो',0,0,76,'#e53935'));
+const binRot=Math.sin(shakeK*16)*(1-shakeK)*.06;
+T.at(915,1290,1.15,binRot,()=>A.thing('dustbin',0,0,1));
+=== END ===
+----- #55 THINKING -----
+Let me analyze the scene requirements:
+
+- Scene 12 of 12, final verdict: floating egg = spoiled, throw it away
+- Canvas 1080x1920, main subject centred near x=540, y=850
+- Beats:
+  1. Egg floats high at water surface in the bowl
+  2. Big red cross stamps over it
+  3. Egg arcs out of bowl, drops into dustbin at corner, lid thumps shut
+- Label: "फेंक दो"
+- Elements: A.bg('chalkboard', {time:'day'}), A.thing('egg'), K.bowl(x,y,scale,t), A.thing('dustbin'), A.fx('cross',{ok,x,y,k})
+
+Layout plan:
+- Bowl: K.bowl(540, 900, 1.6) — about 640px wide, centred near x=540, y=850ish. Bowl is centred at x,y, about 400px at scale 1. At scale 1.5, that's 600px. Main subject should be 500-800px. Let's use scale 1.7 → 680px. Bowl centred at (540, 880).
+- Egg floats high at water surface. The bowl is half full of pale blue water with visible waterline. The egg at scale 1 is 132x172px. Egg inside bowl — draw egg at some scale like 0.9, floating at waterline.
+
+Wait — ordering: K.bowl draws the bowl with water. The egg needs to appear inside the bowl, above the waterline but visible. If I draw egg after bowl, egg will be on top of water — that's fine for a floating egg (partially above waterline). Actually a floating egg sits at surface: part above, part below. Drawing egg after bowl means the whole egg shows over the water. That's acceptable and clear.
+
+But when egg arcs out, it goes from bowl to dustbin. Dustbin at corner, e.g., (930, 1290) with scale ~1.1 (152x164 at scale 1 → 167x180). Ground near y=1290. Dustbin y=1290, so it reaches 1290-164*scale above. At scale 1.1, top at ~1110.
+
+Egg arc: from bowl surface position (~540, 790) arcs up and over to dustbin top (~930, 1100), then drops in. Use quadratic-ish path: x = lerp, y = arc with a parabola. Egg rotates as it flies.
+
+Lid thumps shut: the dustbin — does A.thing('dustbin') have a lid animation? Not specified. I can't redraw the dustbin by hand. Hmm. "then the lid thumps shut" — I could show a small impact effect: A.fx maybe 'thud' or shake? Available fx names aren't enumerated. I could do a small dustbin shake using T.at with rotation? T.at(x,y,scale,rot,()=>{}) draws a moved group — I can wrap A.thing('dustbin',0,0,...) inside T.at with a small rotation wobble after the egg lands. That simulates the thump. Also maybe a small "impact" fx like a star? Risky. Better: shake via T.at rotation, plus maybe a couple of tiny motion lines? Rules say no decoration made of random lines. A shake is fine.
+
+Also the cross: A.fx('cross',{ok:false,x,y,k}) — big red cross stamps over the egg while it floats. k = stamp progress. Place over egg at surface, e.g., (540, 770).
+
+Timing plan (p 0..1):
+- 0.00–0.12: bowl already there (bg), egg rises/pops to float at surface. Actually scene starts with egg floating — maybe egg bobs up: from slightly submerged to floating high with T.back. Let's have egg pop up to surface 0–0.15 with overshoot, then idle bob with t.
+- 0.15–0.30: cross stamps (k = T.seg(p,.18,.3)), with back ease.
+- Label "फेंक दो" appears ~0.35–0.45 near top, e.g., (540, 380) size 64.
+- 0.45–0.75: egg arcs from bowl to dustbin. k = T.ease(T.seg(p,.45,.75)). Egg position: start (540, 780), end (930, 1060) (inside bin top). Arc peak: y dips up (smaller y) mid-flight: y = lerp(startY, endY, k) - 260*sin(pi*k). Rotation spins: rot = k * 5 or so.
+- 0.72–0.80: egg disappears into bin (scale down / clip? simpler: after k>=1, stop drawing egg; maybe shrink slightly at end). Draw egg only while k<1, with scale shrinking near end to suggest falling in: scale *= (1 - 0.5*T.seg(k,.85,1)).
+- 0.78–0.9: lid thump: dustbin shake — rot = sin decay. shake = T.seg(p,.78,.9); rot = Math.sin(shake*20)*(1-shake)*0.06. But no Math.random — Math.sin fine. Wait "Declare every variable" — fine.
+- Cross fades out when egg leaves? The cross stamped over egg; when egg flies away, cross could fade out (k cross fade via alpha? fx doesn't take alpha). Maybe cross stays until egg leaves then we just stop drawing it after p>0.5? Actually cross marks the floating egg; once egg is thrown, keep cross briefly then remove. I can draw cross only while p<0.55 with k ramping in. Or keep it — the verdict stays. Simpler: cross visible from 0.18 to 0.5, then gone as egg flies. Hmm, but abrupt disappearance. fx cross k might control draw; can't fade. I'll just remove it when the egg starts flying (p>0.5). Slight pop is fine since motion draws attention.
+
+Actually maybe keep cross until p=0.52 then it's gone; the eye follows the egg.
+
+Camera: A.cam('push', p, 0.5) after bg.
+
+Idle motion: egg bobbing: yOff = Math.sin(t*3)*6 while floating.
+
+Water splash when egg pops up? Could use A.fx('splash'?) — unknown name, avoid. Keep simple.
+
+Label placement: "फेंक दो" at (540, 380)? Bowl top at ~880-340=540... bowl at scale 1.7 is 680px wide, height maybe ~450px? Bowl "about 400px at scale 1" — presumably width/overall size. Centred at (540, 900): spans roughly 200..880 horizontally, vertically maybe 680..1120. Egg floats at waterline — waterline in half-full bowl: around y ≈ 880? Egg 132x172 at scale 0.9 → ~119x155. Floating high: egg centre around y=800, top around y=722.
+
+Cross at (540, 780), size big.
+
+Label at (540, 400) size 66, color red-ish? H.text color param. Label via A.fx('tag')? The spec says Labels: ["फेंक दो"] — use H.text or A.fx('tag')? Example used A.fx('tag',{text,x,y,k}). But allowed calls list includes H.text. The example scene used A.fx('tag'). I'll use H.text with pop scale via T.at? H.text(s,x,y,size,color) — simple. But timed appearance: use T.at with scale for pop. T.at(x,y,scale,rot,fn) — inside, draw at 0,0? Presumably T.at translates to x,y and scales, so draw H.text(s,0,0,...). Hmm, H.text signature has x,y — inside T.at draw at 0,0. That should work like the example's A.thing inside... example didn't use T.at. I'll use T.at for label pop:
+
+T.at(540,400,labK,0,()=>H.text('फेंक दो',0,0,72,'#c62828'));
+
+Wait — but T.at scale 0 might break; clamp labK to min 0.001. Use T.back for overshoot.
+
+Actually simpler: H.text with size scaled: H.text('फेंक दो', 540, 400, 72*labK, color). Size 0 when k=0 — text with size 0 probably invisible. That's fine but T.back overshoot nicer. I'll use T.at with clamped scale.
+
+Hmm, but is H.text baseline at y? Assume centred-ish. Fine.
+
+Colors: chalkboard bg — white/chalk colors pop. Red cross, red label. Egg: A.thing('egg') handles its own colors.
+
+Dustbin position: corner — (920, 1290), scale 1.15. Width 152*1.15 ≈ 175, spans 832..1008 — inside x 80..1000? 1008 slightly over but objects rule is about labels inside 80..1000. Keep dustbin at x=900: spans 812..988. Good. Top at 1290-164*1.15 ≈ 1101.
+
+Egg flight: start (540, 795) end (900, 1080). Arc height: peak y ≈ 795 - 300 at mid. Peak y ≈ 500 — above? Everything must stay inside y 260..1340. Fine.
+
+Egg rotation during flight: rot = k*7.
+
+Egg scale during flight: 0.9, shrink to 0.5 at end: sc = 0.9*(1-0.45*T.seg(k,.8,1)).
+
+Lid thump: shake window p .78–.92. shakeK = T.seg(p,.78,.92); dustbin rot = Math.sin(shakeK*18)*(1-shakeK)*0.05. Wrap: T.at(900,1290,1.15,rot,()=>A.thing('dustbin',0,0,1)). Wait A.thing(name,x,y,scale,{...}) — inside T.at, x=0,y=0, scale 1 (since T.at scale handles it). T.at(x,y,scale,rot,fn).
+
+But before the thump, dustbin should be static — drawing it inside T.at with rot 0 always is fine.
+
+Also maybe a small "प्लंक" effect? No, keep clean. Maybe tiny fx 'puff'? Unknown. Skip.
+
+Also, should the egg still be visible in the bin? No — lid shuts, egg gone inside.
+
+Also cross fx: A.fx('cross',{ok:false,x:540,y:780,k:crossK}). ok:false → red cross presumably. k = T.back(T.seg(p,.18,.3))? k for fx probably 0..1 draw progress. Use T.ease.
+
+But cross should track the bobbing egg? Cross stamps over it — static position fine, egg bob is small.
+
+When egg flies (p>0.5), stop drawing cross. crossK computed but gate drawing with if(p<0.52). Actually A.fx call itself — just call conditionally.
+
+Egg bob while floating: bobY = Math.sin(t*2.5)*7. Egg drawn at (540, 795+bobY) for p<flight start. During flight, position from lerp.
+
+Let me also add slight water ripple? K.bowl takes t — it animates itself presumably.
+
+Beat structure with T.seg:
+- floatK = T.back(T.seg(p,0.02,0.16)) — egg pops up from lower position to surface. Start egg slightly lower (submerged look): y from 860 → 795. Also maybe scale pop.
+- Actually the previous scene ended with egg standing on bottom; this scene egg floats. A rise animation communicates "floats high". Good.
+
+- crossK = T.back(T.seg(p,.2,.32))
+- labelK = T.back(T.seg(p,.34,.44))
+- flyK = T.ease(T.seg(p,.5,.78))
+- shakeK = T.seg(p,.8,.94)
+
+Egg drawing logic:
+let ex, ey, erot, esc;
+if flyK<=0: ex=540; ey=795+bob + (1-floatK)*70; erot = 0; esc=0.92;
+else if flyK<1: ex = H.lerp(540,900,flyK); ey = H.lerp(795,1080,flyK) - 300*Math.sin(Math.PI*flyK); erot = flyK*6; esc = 0.92*(1-0.45*T.seg(flyK,.8,1));
+else: don't draw.
+
+Hmm wait, when flyK reaches 1 egg at (900,1080) which is inside bin below rim (rim top ~1101). Egg centre 1080 slightly above rim — shrink makes it look like dropping in. Then gone.
+
+Draw order: bg, cam, bowl, egg (if visible), cross (over egg), dustbin (drawn after egg so egg goes "behind" rim? Actually egg flies over and drops in front... If dustbin drawn after egg, egg passing would go behind dustbin — at the end egg disappears behind rim, which reads as dropping in. But mid-flight egg at arc peak is above bin, no overlap issue mostly. Near end, egg overlaps bin top; drawing bin after egg hides lower part — good "into the bin" effect. But dustbin drawn after would also cover... the egg approaches from left, overlapping bin's left rim. Egg behind rim = falling in. Good.
+
+Order: bg, cam, bowl, egg, cross, label, dustbin(with shake).
+
+Wait label via T.at — draw anytime.
+
+Cross position: over floating egg at (540, 795). But when egg pops (floatK), egg at 795 only after. Cross appears at p .2 after float done (.16). Good. Cross size: "big" — fx handles.
+
+Also maybe cross should be positioned slightly above egg centre to not cover face — eggs have no face. Fine.
+
+Idle motion: bob uses t. Bowl uses t. Shake uses p.
+
+Line count: 20–50 lines. Let me write.
+
+Variables: T, floatK, crossK, labK, flyK, shakeK, bob, ex, ey, erot, esc, binRot, wobble.
+
+Code:
+
+=== SCENE 12 ===
+const T=H.T;
+const floatK=T.back(T.seg(p,.02,.16));
+const crossK=T.back(T.seg(p,.2,.32));
+const labK=T.back(T.seg(p,.36,.46));
+const flyK=T.ease(T.seg(p,.5,.78));
+const shakeK=T.seg(p,.8,.94);
+const bob=Math.sin(t*2.6)*7;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,900,1.7,t);
+let ex,ey,erot,esc;
+if(flyK<=0){
+  ex=540; ey=795+bob+(1-floatK)*80; erot=0; esc=.92;
+}else if(flyK<1){
+  ex=H.lerp(540,900,flyK);
+  ey=H.lerp(795,1080,flyK)-300*Math.sin(Math.PI*flyK);
+  erot=flyK*6;
+  esc=.92*(1-.45*T.seg(flyK,.8,1));
+}
+if(esc!==undefined) A.thing('egg',ex,ey,esc,{rot:erot});
+
+Hmm — does A.thing('egg') accept rot option? Not specified. Options listed: {color,flip}. Risky. Use T.at for rotation instead:
+
+T.at(ex,ey,esc,erot,()=>A.thing('egg',0,0,1));
+
+That rotates around egg centre. Good.
+
+But wait: T.at with scale esc and rot erot. When flyK<=0, erot=0. Fine.
+
+Cross: if(p<.52) A.fx('cross',{ok:false,x:540,y:780,k:crossK});
+
+Actually maybe keep cross until egg starts moving visibly, p .5 flyK starts. crossK done at .32. Remove at .52. OK.
+
+Label: if(labK>0) T.at(540,400,Math.max(labK,.001),0,()=>H.text('फेंक दो',0,0,74,'#d84343'));
+
+Hmm, T.back can overshoot >1 giving scale ~1.1 pop. Good. But label color — chalkboard, red reads well. Or white? Red = verdict. Use '#e53935'.
+
+Label y=400: inside 260..1340 ✓, x 540 ✓, size 74 ≥48 ✓, 2 words ✓.
+
+Dustbin with thump:
+const binRot=Math.sin(shakeK*16)*(1-shakeK)*.06;
+T.at(900,1290,1.15,binRot,()=>A.thing('dustbin',0,0,1));
+
+Wait scale: T.at(x,y,scale,rot,fn) — pass 1.15 as scale, inside A.thing scale 1. Dustbin at scale 1.15: 175x189, top at 1290-189=1101. Egg end (900,1080) just above rim, shrinking. Good.
+
+Hmm — "dustbin at the corner": x=900 is right side. Bowl at 540 centre. Dustbin spans 812..988 — doesn't cover bowl (bowl right edge ~880 at scale 1.7? bowl 400px at scale1 → 680 wide at 1.7, spans 200..880). Overlap with dustbin 812..988: slight overlap region 812..880. Bowl is round; its right extremity at mid-height. Dustbin drawn after bowl → dustbin in front, slight overlap acceptable, "at the corner". Maybe move dustbin to 920: spans 832..1008. Slightly over 1000 but that's a label constraint. Objects: keep within canvas 1080 — fine. I'll use 915.
+
+Egg flight end x should match bin centre: 915. End y: rim ~1103; egg should end just below rim: 1090. With shrink it reads as dropping in.
+
+Actually let me reconsider bowl scale: main subject 500–800px. 1.7*400=680 ✓. Bowl centred (540,900): vertical extent unknown; "about 400px" likely diameter/width. Height maybe ~350px at scale 1 → ~600 at 1.7: from 600 to 1200. Bottom at 1200 — floats above ground y1290? "People and objects stand on the ground near y=1290 or are clearly floating." A bowl on a table? Hmm. Maybe set bowl centre so bottom near 1290: if height ~600, centre y = 990. But then bowl occupies 690..1290, and egg surface ~880. Main subject centred near y=850 though. Rule: main subject centred near x=540, y=850. Bowl centred (540,900) is close enough. The "stand on ground" — a bowl could sit on a surface; ambiguous. I'll put bowl at (540,930): bottom ~1230, near-ish ground. Hmm.
+
+Actually since K.bowl exact geometry unknown, safest: centre (540, 900). Waterline half-full ≈ centre y 900. Egg floats high at surface: egg centre slightly above 900, say 830? "floats high at the water surface" — egg mostly above water: egg centre ~ waterline - 30. Egg height 155 (scale .92): top at ~760, bottom ~905 (below waterline, hidden partially? we draw egg after bowl so fully visible — fine, reads as floating at surface).
+
+Let me set float target ey=840, start (submerged) 920. Cross at (540,830).
+
+Flight start (540,840) end (915,1090), arc -300.
+
+Check arc peak: mid k=.5: y = lerp(840,1090,.5) - 300 = 965-300=665. Fine, above bowl rim probably (~700?). Egg passes over rim. Good.
+
+Also during flight the egg should visually leave the water — maybe a couple droplets? Skip, no random decor.
+
+One more consideration: "the water already told you" — narration. Visual covers: float → cross → throw. Good.
+
+Beats count: 3 (float+cross, label, throw+thump). ✓
+
+Idle motion: bob ✓, bowl t ✓.
+
+Lines count: let me count roughly ~25. Good.
+
+Declare every variable: use const/let for all. bob, binRot etc.
+
+No Math.random, no while, no comments. ✓
+
+Edge: T.at scale 0 issue for label — clamp with Math.max(labK,0.001). Also gate with if(labK>0).
+
+Also crossK overshoot from T.back >1 — fx k >1 might be fine (stamp overshoot). Or use T.ease to be safe. T.back for stamp pop is nice; k slightly >1 probably ok. I'll use T.back.
+
+Also egg before float: at p=0, floatK=0 → egg at 920 (lower, in water). It rises. Good storytelling continuity from previous scene (egg on bottom → now floating). Actually previous scene egg standing on bottom; here it floats — the rise shows "तैरे" (floats). 
+
+Also maybe tilt egg slightly while floating? Eggs float tilted. erot small: 0.15+Math.sin(t*2.6)*0.05 while floating. Nice idle. During flight erot=flyK*6.
+
+Let me finalize numbers:
+
+- Bowl: K.bowl(540,900,1.7,t)
+- Egg float: base (540,840), start y 930, bob ±7, tilt.
+- Cross: (540,825), ok:false, k crossK, shown p<.52.
+- Label: (540,390), size 76.
+- Dustbin: (915,1290) scale 1.15.
+- Flight: .5→.78, arc 300, end (915,1085), shrink.
+- Shake: .8→.94.
+
+Wait, egg drawn inside T.at: T.at(ex,ey,esc,erot,()=>A.thing('egg',0,0,1)). A.thing x,y = bottom centre for egg (not marked centre). Hmm! "A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre)." Egg: "at scale 1 it is 132x172px, reaching 176px above and -4px below the given y". So egg y = bottom centre. Inside T.at, drawing at (0,0) means egg bottom at origin, extending up to -172. T.at rotates around origin = egg bottom, not centre. Rotation around bottom looks like pendulum — for flight spin, better rotate around centre. So inside T.at, draw egg at (0,86) so centre at origin: A.thing('egg',0,86,1). Then T.at rotation spins around centre. 
+
+Egg centre at (ex,ey) → egg bottom at ey+86*esc... wait T.at scale scales the inner offset too: inner (0,86) scaled by esc → offset 86*esc. So egg bottom at ey+86*esc, top at ey-86*esc. Centre at ey. Good.
+
+Float: egg centre 840 → bottom 919, top 761. Waterline ~900 (half-full bowl centred 900). Egg bottom below waterline by ~19px — mostly above. "Floats high" ✓. Start: centre 930 → mostly submerged, rises to 840. Rise distance 90.
+
+Cross at egg centre-ish (540,830).
+
+Flight end: egg centre (915,1085), bottom 1085+86*esc. At end esc≈.92*.55≈.51 → bottom ≈1129, inside bin (rim ~1101). Since dustbin drawn after, egg hidden below rim. 
+
+Shake timing: flyK ends .78, shake .8–.94. Small gap fine.
+
+Also add tiny fx at landing? Maybe A.fx('cross'...) no. Skip.
+
+Camera push throughout: A.cam('push',p,.5).
+
+Double-check y bounds: label 390 ✓ (>260). Arc peak 665 ✓. Bowl bottom ~1200ish ✓ (<1340). Dustbin bottom 1290 ✓.
+
+Label x 540 within 80..1000 ✓. Only 1 label ✓ (max 2).
+
+Supporting items: dustbin only (1 supporting). ✓ Not covering main subject (bowl) much.
+
+Write final code, plain, ~28 lines.
+
+let declarations inside if — declare ex,ey,erot,esc with let at top, assign in branches; if flyK>=1 leave undefined and skip draw. But "Declare every variable" — fine.
+
+Actually simpler: always compute; use a flag showEgg = flyK<1.
+
+const flying = flyK>0;
+let ex=540, ey=840+bob+(1-floatK)*90, erot=.12+Math.sin(t*2.6)*.05, esc=.92;
+if(flying){
+  ex=H.lerp(540,915,flyK);
+  ey=H.lerp(840,1085,flyK)-300*Math.sin(Math.PI*flyK);
+  erot=flyK*6;
+  esc=.92*(1-.45*T.seg(flyK,.8,1));
+}
+if(flyK<1) T.at(ex,ey,esc,erot,()=>A.thing('egg',0,86,1));
+
+Wait when floatK<1 (start), egg rises from 930: ey=840+(1-floatK)*90 → at floatK=0, ey=930 ✓.
+
+Hmm but bob applies even at start — fine.
+
+erot while floating: slight tilt .12 rad ≈ 7°. OK.
+
+Cross gating: if(p<.52) A.fx('cross',{ok:false,x:540,y:825,k:crossK});
+
+Label: if(labK>0){ T.at(540,390,Math.max(labK,.001),0,()=>H.text('फेंक दो',0,0,76,'#e53935')); }
+
+Dustbin: const binRot=Math.sin(shakeK*16)*(1-shakeK)*.06; T.at(915,1290,1.15,binRot,()=>A.thing('dustbin',0,0,1));
+
+Count lines: ~24. Within 20–50. 
+
+One concern: H.text inside T.at at (0,0) — text anchored where? Probably centred at x,y. Fine.
+
+Also should the label appear before the throw (it does, .36–.46, throw at .5). ✓
+
+Final check on rules: "Never redraw by hand something they draw" — I only use library calls. ✓ No H.glow ✓. No random decor ✓.
+
+Output format: plain text with === SCENE 12 ===, code, === END ===.
+
+22:31:06 #55 accepted | scene 12
+22:31:06 [parallel] accepted: 11 | 856 characters
+22:31:06 [review] asking qwen/qwen3.8-27b
+22:31:06 #58 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #58 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #58 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: और जो तैरे, उसे फेंक दीजिए — पानी पहले ही बता चुका।
+Intended: Verdict 3: a floating egg is spoiled — throw it away, the water already told you
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/0984a6662228.jpg]
+
+22:31:06 #58 ended | HTTP 200 | 0.6 s | 335 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.238981208, 'prompt_tokens': 961, 'prompt_time': 0.075883419, 'completion_tokens': 82, 'completion_time': 0.163398077, 'total_tokens': 1043, 'total_time': 0.239281496} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '88', 'x-ratelimit-remaining-tokens': '5662', 'x-ratelimit-reset-requests': '2h52m48s', 'x-ratelimit-reset-tokens': '17.535s', 'x-request-id': 'req_01mazceqa1ekgtrrrdvp5kr51g'}
+----- #58 REPLY -----
+{"score": 5, "fixes": ["Make the floating egg clearly visible above the water line in the first frame.", "Show the egg being physically thrown into the bin in the final frame.", "Remove the red 'X' icon; let the action of discarding convey the verdict.", "Add a clear visual cue (like bubbles or a stain) to show the egg is spoiled."]}
+
+22:31:06 #58 accepted | picture review: {"score": 5, "fixes": ["Make the floating egg clearly visible above the water line in the first frame.", "Show the egg being physically thrown into the bin in the final frame.", "Remove the red 'X' icon; let the action of discarding convey the verdict.", "Add a clear visual cue (like
+22:32:45 #52 ended | HTTP 200 | 322.3 s | 928 reply characters | finish: stop
+HTTP status: 200 | seconds: 322.3 | first output after (s): 71.4 | finish reason: stop | reply headers: {'X-Request-Id': 'f089dcf4-95e8-41a6-83f9-95d64917960d'}
+----- #52 REPLY -----
+=== SCENE 10 ===
+const T=H.T;
+const bowlK=T.ease(T.seg(p,0,.12));
+const fall=T.seg(p,.18,.36);
+const sinkK=T.ease(T.seg(p,.36,.58));
+const tipK=T.back(T.seg(p,.58,.74));
+const rest=T.seg(p,.74,.82);
+const tickK=T.back(T.seg(p,.74,.86));
+const stampK=T.back(T.seg(p,.82,.94));
+const labelK=T.ease(T.seg(p,.88,.98));
+const arrowK=A.step(p,.38,.55);
+const s=1.15;
+const floorY=1072;
+const sway=Math.sin(t*5)*24*sinkK*(1-sinkK);
+const rot=1.57*tipK+.025*Math.sin(t*3)*rest;
+const lift=78*tipK;
+const px=440+sway;
+const py=H.lerp(H.lerp(475,880,fall*fall),floorY,sinkK)-lift;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,880,1.7*bowlK,t);
+T.arrow(150,690,150,1040,arrowK,'#ffffff',9);
+T.at(px,py,s,rot,()=>{A.thing('egg',0,0,1);});
+A.fx('cross',{ok:true,x:710,y:900,k:tickK});
+A.fx('stamp',{text:'FRESH',x:540,y:420,k:stampK,color:'#4caf50'});
+T.label('एकदम फ्रेश',540,1235,labelK,'#ffffff','#2e7d32');
+=== END ===
+----- #52 THINKING -----
+Let me analyze the scene requirements:
+
+- Scene 10 of 12, Hindi reel about egg freshness test
+- Narration: "जो तली में सीधा लेट जाए — एकदम fresh।" (The one that lies flat on the bottom — completely fresh)
+- Viewer must understand: Verdict 1: egg lying flat on the bottom is completely fresh
+- What happens: On a chalkboard-style chart, the egg sinks and lies flat on its side at the bottom of the bowl; a big green tick pops over it and the word FRESH stamps across the board.
+- Labels: ["एकदम फ्रेश"]
+
+Available calls:
+- A.bg('chalkboard',{time:'day'})
+- K.bowl(x,y,scale,t) — centred at x,y, about 400px at scale 1: wide clear glass bowl, half full of pale blue water with visible waterline
+- A.thing('egg',x,y,scale) — single egg, at scale 1 it's 132x172px, reaching 176px above and -4px below the given y
+- A.fx('cross',{ok,x,y,k}) — big cross or tick; ok=true for tick
+- A.fx('stamp',{text,x,y,k,color})
+
+Rules:
+- One main subject, LARGE (500-800px), centred near x=540, y=850
+- 2-3 timed beats with T.seg and T.ease
+- Small idle motion with t
+- At most 2 labels of 1-3 words, size 48+, inside x 80..1000
+- Everything inside y 260..1340
+- 20-50 lines
+- Declare every variable
+- No while loops, no Math.random, no comments
+
+Plan:
+1. Background chalkboard, camera push
+2. Bowl appears (scale up with ease) — main subject, large. Bowl at scale ~1.6 gives 640px wide. Center near x=540, y=850. The bowl is 400px at scale 1, so scale 1.7 = 680px. Good.
+3. Egg drops from above into the water (beat 1: sinking) — egg moves from above the bowl down to the bottom, rotating to lie flat on its side.
+4. Egg settles flat at bottom (beat 2: lying flat)
+5. Green tick pops over the egg (beat 3: verdict)
+6. FRESH stamp across the board
+7. Label "एकदम फ्रेश" appears
+
+The egg at scale 1 is 132x172px, reaching 176px above and -4px below the given y. So the y given is roughly the bottom of the egg. When lying on its side... hmm, the egg drawing probably rotates? Actually A.thing('egg',x,y,scale) — there's no rot option mentioned in the signature shown: A.thing(name,x,y,scale,{color,flip}). Hmm, flip is horizontal flip. Can I rotate the egg? The signature shows {color,flip} options. Maybe I can't rotate it directly. But I could use T.at to rotate a group? T.at(x,y,scale,rot,()=>{}) draws a moved group. So inside T.at I could call A.thing('egg',0,0,scale) with rotation. That would let the egg lie on its side.
+
+Actually wait — T.at(x,y,scale,rot,()=>{}) — draw a moved group. So:
+
+T.at(ex,ey,1,rot,()=>{ A.thing('egg',0,0,s); });
+
+The egg reaches 176px above y=0 and -4px below, so it's drawn with its bottom near y=0. With rotation around (0,0)... the rotation pivot would be at the given point (0,0) which is near the bottom of the egg. Hmm, when rotating 90°, the egg would pivot around its bottom point. Let me think: egg extends from y=-176 to y=-4 (approximately) at x from -66 to 66. Rotating 90° (clockwise, positive rot presumably rotates clockwise in canvas coords): point (x,y) → (x cos - y sin, x sin + y cos). With rot=π/2: (x,y) → (-y, x). So the egg top (0,-176) → (176, 0), bottom (0,-4) → (4, 0). So the egg would extend from x=4 to x=176 horizontally, at y≈0 line... wait let me redo. Rotation by angle θ in canvas (y down): x' = x cosθ - y sinθ, y' = x sinθ + y cosθ. For θ=π/2: x' = -y, y' = x. Egg points: (0,-176) → (176, 0). (0,-4) → (4, 0). (-66,0) → (0,-66). (66,0) → (0,66). So the egg becomes horizontal, extending from x=4 to x=176, centered vertically at y=0, half-height 66. So it pivots around its bottom tip; the lying egg would be to the right of the pivot point, with its center at about (90, 0).
+
+Alternatively rotate -π/2: x' = y, y' = -x. (0,-176) → (-176, 0). So egg extends left from pivot.
+
+So to place a lying egg with center at (cx, cy): use T.at(cx - 88, cy, 1, -Math.PI/2, ...) for left-extending, or T.at(cx + 88, cy, 1, Math.PI/2, ...) — wait, with rot=π/2 the egg extends from pivot to +176 in x, center at +88... hmm wait, actually the egg center in local coords is (0, -90) (since it spans -176 to -4, center at -90). After rot π/2: (0,-90) → (90, 0). So egg center is at pivot + (90, 0). So to have egg center at (cx,cy): pivot at (cx-90, cy) with rot=π/2.
+
+But hold on — is using Math.PI allowed? It's not Math.random. Math.PI should be fine. Or I can just use a numeric value like 1.57. Let me use Math.PI/2 — "Declare every variable" — I'd assign const tilt = Math.PI/2 or something. Actually maybe simpler: use a variable flat = 1.57.
+
+Actually, maybe the egg thing supports a rot option even though not listed? The listed options are {color,flip}. Safer to use T.at for rotation.
+
+Hmm, but does A.thing work inside T.at? T.at draws a moved group, and inside the callback you draw things at local coordinates. Presumably yes, that's the pattern: T.at(x,y,scale,rot,()=>{ ...draw at 0,0... }).
+
+Let me think about the beats:
+
+Beat 1 (p 0.0–0.35): Bowl scales in / egg drops from above into water. Egg falls from y≈400 to water surface, then sinks.
+
+Actually the waterline: bowl is half full of pale blue water. The bowl is 400px at scale 1 — that's probably width. Half full means waterline around the middle of the bowl. Bowl centered at (bx, by). If bowl scale is 1.7, bowl width 680, height maybe ~450? Let me guess the bowl geometry: "wide clear glass bowl seen from the side, half full". A typical bowl drawing: ellipse-ish, width 400, height maybe 260? Waterline at half height.
+
+Let me place bowl at (540, 950) with scale 1.7. Then bowl spans roughly x 540±340 = 200..880, and vertically maybe from 950-220=730 to 950+230=1180. Water surface at around y ≈ 950 (middle). Bottom interior around y ≈ 1130.
+
+Egg lying flat at bottom: egg center at about (540, 1100), lying horizontally. Egg at scale 1.2 lying: half-height 66*1.2 = 79, so egg center y = bottom interior - 79. If interior bottom is ~1120, egg center at ~1045? Hmm.
+
+Let me be more careful. I don't know exact bowl geometry. Let me estimate: K.bowl centered at x,y, about 400px at scale 1. "About 400px" — probably the width. A side-view bowl: top rim wider, bottom rounded. Half full of water. Let's assume bowl total height ~ 280 at scale 1 (bowls are wider than tall). At scale 1.7: width 680, height ~476. Centered at (540, 900): spans y 662..1138. Waterline at middle: y ≈ 900. Interior bottom at ~1100.
+
+Egg lying at bottom: egg height when lying = 132 (its width) at scale 1... wait no. Egg is 132 wide x 172 tall standing. Lying on its side: height becomes 132, width becomes 172. At scale 1.15: lying height ≈ 152, so center at bottom_interior - 76 ≈ 1100 - 76 = 1024. Hmm.
+
+Actually, let me not overthink exact pixels — approximations are fine as long as it looks plausible. The egg sinks to the bottom and lies flat. I'll place the lying egg center at (540, 1030) roughly, inside the bowl below the waterline.
+
+Hmm wait, but the rule says main subject 500-800px centred near x=540, y=850. The bowl is the main subject. Bowl at scale 1.7 → 680px wide. Centered at (540, 880). Good.
+
+Vertical bounds: everything inside y 260..1340. Bowl from ~640 to ~1120. Egg drops from y≈380 (above bowl, inside bounds) down to bottom. Stamp FRESH at y≈400? Label at y≈320? Tick over egg at (540, 950)?
+
+Let me structure:
+
+```js
+const T=H.T;
+const drop=T.ease(T.seg(p,.08,.38));
+const sink=T.ease(T.seg(p,.30,.58));
+const settle=T.ease(T.seg(p,.52,.66));
+const pop=T.back(T.seg(p,.62,.74));
+const stampK=T.back(T.seg(p,.76,.88));
+const labelK=T.ease(T.seg(p,.80,.92));
+```
+
+Hmm, let me think about the egg motion. Egg starts above the bowl (dropped in), falls to water surface, then sinks slowly, then rotates to lie flat.
+
+Simplest: egg position interpolated in two phases:
+- Phase A (fall): from (540, 380) to water surface (540, 760) during p .08–.30, accelerating (ease-in). Use k1 = T.seg(p,.08,.30) and maybe square it for gravity: y = lerp(380, 760, k1*k1).
+- Phase B (sink): from (540, 760) to bottom (540, 1010) during p .30–.55, ease-out (slows as it settles).
+- Phase C (rotate to lie flat): rotation from 0 (upright) to π/2 during p .55–.68 with T.back for a little overshoot wobble.
+
+Wait — should the egg drop upright and then tip over? That's a nice visual: egg falls in, sinks, lands on its bottom tip, wobbles, then tips over to lie flat. That tells the story "lies flat on the bottom". 
+
+Egg rotation pivot: if I use T.at(ex,ey,s,rot,cb) with the egg drawn at (0,0) inside, the pivot is the egg's bottom (y given = bottom of egg, since it reaches 176 above and -4 below). So rotating around the bottom tip. When the egg lands on the bowl bottom, its bottom tip is at the interior floor. Rotating around that tip by π/2 makes it lie with... the egg extends from pivot: after rot π/2, egg occupies x from pivot.x+4 to pivot.x+176, y from pivot.y-66 to pivot.y+66. Hmm, that means half the egg (66px below pivot line) would be below the floor. Not good.
+
+Better: rotate around the egg's center. So draw egg at (0, 88) inside T.at so the pivot (0,0) is the egg's center: egg spans y -88..84 locally (176 above given y, -4 below → given y is bottom; drawing at (0,88) means bottom at 88, top at -88... wait: egg reaches 176 above the given y and 4 below. Hmm, "reaching 176px above and -4px below the given y" — so egg top = y-176, bottom = y+(-4) = y-4? That's odd. "reaching 176px above and -4px below the given y" — I read it as: extends 176px above y, and -4px below (i.e., 4px above? or 4px below?). "-4px below" likely means it extends -4 px below, i.e., 4px above the given y. So the egg bottom is essentially at the given y (y-4), top at y-176. So the given y ≈ bottom of egg. Egg center at y-90.
+
+So inside T.at, call A.thing('egg', 0, 90, s) → egg bottom at local y=86, top at -86, center ≈ (0,0). Then T.at rotation pivots around egg center. 
+
+So the egg's position = T.at(ex, ey, 1, rot, () => A.thing('egg', 0, 90*s, s)). Hmm, scale inside: A.thing('egg',0,90,s) with scale s — the offset 90 must also scale: 90*s. Actually if I put scale in T.at: T.at(ex,ey,s,rot,...) then inside draw A.thing('egg',0,90,1). That scales everything by s uniformly. 
+
+Egg center path:
+- Start: (540, 470) center (above bowl, in air). Actually let's have it drop from near top: center y start 440.
+- Water surface: center y ≈ 800 (bowl center 880, waterline near middle ~810?). 
+- Bottom: center y ≈ 1010.
+
+Bowl geometry guess: K.bowl(540, 880, 1.7, t). Bowl 400px at scale 1 → 680 wide at 1.7. Height unknown; assume ~0.62 of width → ~420. Spans y 670..1090. Waterline half full: y ≈ 880? If water fills lower half, waterline at center height y=880. Interior bottom ~1060.
+
+Egg lying at bottom: lying egg half-height = 66*s. With s=1.15: 76. Egg center at 1060-76 = 984. Hmm but I don't know exact interior bottom. Let me just pick: egg final center (540, 1000). If it's slightly floating above or sinking into the bowl bottom visually, minor. Let me set final center y = 1005.
+
+Actually, let me reconsider bowl scale. Main subject 500–800px. Bowl at 1.7 → 680. Good. Bowl center (540, 880): top rim ~670, bottom ~1090. All within 260..1340. Egg drops from center y 430 → within bounds.
+
+Water surface: "half full" → waterline at bowl vertical center ≈ 880. Egg entering water at center y ≈ 880.
+
+Phases for egg center y (using ey):
+- k1 = T.seg(p, .06, .26); fall: ey = lerp(430, 880, k1*k1) — accelerating fall (gravity). At k1=1, ey=880 (water surface).
+- k2 = T.ease(T.seg(p, .26, .55)); sink: ey = lerp(880, 1005, k2) — ease-out (decelerating as it sinks through water — actually sinking is slow and roughly constant, ease is fine).
+- Tip over: rot from 0 to flat during p .55–.70 with T.back for overshoot wobble: rot = 1.57 * T.back(T.seg(p,.55,.70)).
+
+Wait, but if the egg lands on its bottom tip and then tips over, during the tip the center should also move slightly? With center-pivot rotation, the egg stays at same center while rotating — looks like it's spinning in place, slightly floating. Hmm. Actually for a tipping egg, the pivot should be at the bottom contact point. Let me do pivot at bottom: T.at(ex, eyBottom, s, rot) with egg drawn at (0,0) inside (bottom at given y). Then rot around bottom tip.
+
+When upright: egg occupies y from eyBottom-176s to eyBottom. When rotated π/2 around bottom tip: egg occupies x from tip to tip+176s (or -176s), y from tip-66s to tip+66s. The +66s below the tip is the problem — egg would sink 66s px below the floor point.
+
+Solution: as the egg tips, also raise the pivot slightly? No — physical tipping: the egg's bottom tip stays on the floor while it rotates, but as it lies down, the contact is the egg's side... Actually a real egg tipping: it pivots around the tip, and once lying, the floor supports its side, so the center ends at floor - 66s. During the tip around the tip pivot, the egg would penetrate the floor in the final phase. 
+
+Simplest hack: pivot at bottom tip for rotation from 0 to ~π/2, but simultaneously move the pivot point from floor level up by 66s * (rot/1.57)? That approximates rolling onto its side. So:
+
+rot = 1.57 * T.back(T.seg(p,.56,.72));
+lift = 76 * (rot/1.57); // hmm with back overshoot rot could exceed 1.57 briefly — lift slightly more, fine.
+T.at(ex, floorY - lift, s, rot, () => A.thing('egg',0,0,s));
+
+Wait, but with T.back overshoot, rot goes slightly beyond 1.57 then settles. lift proportional — fine.
+
+Hmm, actually, hold on. When rot = π/2 with pivot at (px, py) and egg drawn at (0,0) inside (egg bottom ≈ pivot, extends up 176s): after rotation, egg extends from pivot horizontally: local top (0,-176s) → rotated (176s, 0) for rot=+π/2 (x' = -y = 176s, y' = x = 0). So egg lies to the RIGHT of pivot, centered at (pivot + (88s, 0)), vertical extent ±66s around pivot y. So with pivot at (540-88s... wait I want egg centered at x=540 when lying. So pivot x = 540 - 88s? Hmm, but then during upright phase, the egg is at x = pivot x = 540-88s ≈ 540-100 = 440. The egg would fall at x=440 and tip over to the right, ending centered at 540. That's actually natural — egg tips to the right. But then the falling egg isn't centered. Alternatively it tips and I keep the fall centered at 540 and the lying egg centered at 540+88s = 640? That's off-center.
+
+Alternative: have the egg tip from pivot and end centered: start upright at x = 440 (pivot), fall, tip right, end lying centered at 540. The falling egg at x=440 is fine — bowl is wide (200..880). Actually the egg enters the water at x=440, which is left-of-center in the bowl, then tips right to lie centered. Looks natural!
+
+Or tip left: rot = -π/2, egg extends left from pivot; pivot at 640, ends centered at 540. Either way.
+
+Let me go with: pivot x = 445, egg tips right (rot 0→1.57), ends lying centered at 445+88*1.15 ≈ 445+101 = 546 ≈ 540. 
+
+Hmm wait, s: let me pick egg scale. Egg standing 172 tall. In a 680-wide bowl, egg at scale 1.15: 152x198 standing. Lying: 198 wide, 152 tall. Reasonable. Let me use s=1.15. Actually maybe simpler numbers: s = 1.2. Lying: 206 wide, 158 tall. Bowl interior width ~640. Fine.
+
+Hmm, actually let me reconsider: maybe simpler to pivot at center and just have the egg sink to a final center position and rotate around center, with the final center at floor - 66s... but during rotation around center while at final position, at rot=0 (upright) the egg bottom would be at center+86s which is floor - 66s + 86s = floor + 20s → penetrating floor during the upright phase. But the upright phase happens at a higher position (before settling)... no wait, the rotation happens after settling. Sequence: egg falls upright, sinks upright, then tips. If pivot is center and center is fixed at final lying position during tip, then at the start of the tip the upright egg's bottom is 20s below floor. Bad.
+
+So the tip-around-bottom-tip approach with lift is better. Let me define:
+
+- s = 1.15 (egg scale)
+- pivotX = 448 (fall position x)
+- floorY = 1075 (where egg bottom tip rests — interior bottom of bowl)
+
+Hmm, I need to guess the bowl's interior bottom. Bowl centered (540,880) scale 1.7. If bowl height ~ 420 (0.62*width), bottom outer at 1090, interior floor maybe ~1070. Egg bottom tip at 1070. Lying egg center at 1070 - 66*1.15 ≈ 1070-76 = 994.
+
+Let me now also double check waterline: half full → waterline at y≈880 (bowl center). Egg at water surface entry: pivot (bottom tip) at 880? Center at 880-202*... hmm wait, egg standing at s=1.15 is 198 tall (172*1.15). Center at pivot-99.
+
+Fall phase: pivot from (448, 430) to (448, 880). Sink phase: pivot from (448,880) to (448,1075). Tip phase: rot 0→1.57, pivot y from 1075 to 1075-76=999, pivot x maybe stays 448; egg ends lying centered at 448+101=549. Close enough to 540. Or set pivotX = 440 → end center 541. 
+
+Let me compute: lying egg center x = pivotX + 88*s (for rot=+π/2). 88*1.15 = 101.2. pivotX = 440 → center 541. 
+
+Now the tick: A.fx('cross',{ok:true,x,y,k}) — big green tick pops over the egg. Place at (700, 880)? Over the egg but not covering it too much... "a big green tick pops over it". Egg lying centered at (541, ~999). Tick at (720, 900), size big. Or right next to the egg at (740, 950). Hmm, tick over it: maybe (540, 800)? That's above the egg inside the bowl — might overlap waterline. Let me put tick at (730, 870) — upper right of the egg, inside bowl area. Actually "pops over it" — directly over the egg: (541, 960)? The tick would cover the egg. Ticks are usually drawn as lines, so the egg remains visible through it. I'll place it slightly above-right: (700, 900).
+
+Hmm, let me think about composition:
+- Bowl: center (540, 880), 680 wide — main subject.
+- Egg: falls, sinks, lies flat at bottom center.
+- Tick: pops near egg.
+- Stamp "FRESH": big word stamped across the board — place at (540, 400) or diagonally? A.fx('stamp',{text,x,y,k,color}) — probably stamps with scale/rotation animation. Text "FRESH" at (540, 400), color green. Big.
+- Label "एकदम फ्रेश": at (540, 300)? Wait stamp at 400 and label at 300 might stack. Rules: at most 2 labels, never on each other. The stamp is an fx, the label is separate. Place label "एकदम फ्रेश" at (250, 320)? Inside x 80..1000. Hmm, T.label(text,x,y,k,color,background) — I can place it top-left: (270, 320). And stamp FRESH at (540, 430). They shouldn't overlap: label at y 320 (size ~52 → spans ~294..346), stamp at 430. OK.
+
+Actually wait — the Labels array is ["एकदम फ्रेश"], so I should show that label. And the stamp text "FRESH" comes from the scene description ("the word FRESH stamps across the board"). Good.
+
+Beats summary:
+1. p .00–.10: bowl appears (scale in with T.back or ease). Camera push.
+2. p .06–.26: egg drops from above into bowl (gravity accel).
+3. p .26–.55: egg sinks through water to bottom (with small idle sway using t? maybe slight x wobble while sinking).
+4. p .55–.72: egg tips over to lie flat (T.back overshoot = wobble).
+5. p .70–.82: green tick pops (T.back).
+6. p .78–.92: FRESH stamps on.
+7. p .82–.95: label "एकदम फ्रेश" appears.
+
+Idle motion with t: bowl water shimmer is handled by K.bowl(x,y,scale,t) — pass t. Egg: tiny sway while sinking: x wobble = sin(t*3)*6 during sink? Or after settling, a tiny settle bounce. Small idle: the lying egg could have a subtle... eggs don't move. The bowl scale-in uses t? Let me add gentle: after settled, egg does a tiny rock: rot += sin(t*4)*0.03 after lying? That's cute — a small wobble as it settles. Keep amplitude tiny.
+
+Also camera: A.cam('push', p, 0.5) right after bg.
+
+Now code. Variables to declare: T, dropK, sinkK, tipK, tickK, stampK, labelK, bowlS, eggS, px, py, rot, lift, sway, bowlK, etc.
+
+Let me write:
+
+```js
+=== SCENE 10 ===
+const T=H.T;
+const bowlK=T.back(T.seg(p,0,.14));
+const dropK=T.seg(p,.10,.30);
+const sinkK=T.ease(T.seg(p,.30,.56));
+const tipK=T.back(T.seg(p,.56,.72));
+const tickK=T.back(T.seg(p,.70,.82));
+const stampK=T.back(T.seg(p,.78,.90));
+const labelK=T.ease(T.seg(p,.84,.95));
+const s=1.15;
+const floorY=1072;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+A.thing... 
+```
+
+Wait — order: bg first, then cam, then draws.
+
+Bowl: A... K.bowl(540,880,1.7*bowlK? ,t). Hmm, scaling the bowl from 0 with back overshoot — bowl grows in. But the egg drops in after bowl is full size (bowlK done at .14, drop starts .10 — slight overlap, egg starts dropping while bowl finishing — fine, or start drop at .16). Let me set drop .16–.34.
+
+Actually, careful: if bowl scales from 0, at scale ~0 it's a dot at (540,880) — fine.
+
+Egg pivot position:
+- px = 440 (constant) + sway during sink: sway = Math.sin(t*5)*8*sinkK*(1-tipK)? Hmm, declare: const sway=Math.sin(t*4)*7*(1-T.seg(p,.5,.6)); Actually simpler: sway applies during sinking only: const sway=Math.sin(t*5)*6*sinkK*(1-sinkK)*4 — that peaks mid-sink. sinkK*(1-sinkK) peaks at 0.25 at sinkK=.5. Times 4 → max amplitude 6. OK: const sway=Math.sin(t*5)*24*sinkK*(1-sinkK); max 6 at mid-sink. Good.
+
+- py (pivot y = egg bottom):
+  - in air: py = H.lerp(430, 880, dropK*dropK) — wait, dropK = T.seg(p,.16,.34) raw (linear), then square for gravity accel. But T.seg returns 0..1 linear progress. So: const fall=dropK*dropK; py = H.lerp(430,880,fall).
+  - sink: py = H.lerp(880, floorY, sinkK).
+  Combined: py = H.lerp(H.lerp(430,880,fall), floorY, sinkK). Since sinkK=0 until p=.30 when fall=1, this composes correctly. 
+
+- rot = 1.57*tipK... wait, tipK uses T.back which overshoots >1. rot = 1.57*tipK could reach ~1.7 briefly — a wobble past flat, that's the overshoot charm. But lift = 76*(tipK) would also overshoot — egg pops up slightly then settles. Actually that reads as a nice settle bounce. OK.
+
+Hmm wait, actually, let me reconsider the tip direction and lift. With rot=+π/2 (clockwise in canvas), egg top (0,-176s) maps to (176s, 0): egg extends to the right of pivot. Pivot at 440 → lying egg spans x 444..640 (176*1.15=202; 440+4..440+202 → 444..642), center 543. Good, near 540.
+
+Lift: py during tip = floorY - 76*tipKnorm where tipKnorm = tipK (with overshoot, lift overshoots to ~88 then settles 76 — egg dips slightly below then... wait overshoot means tipK>1 → lift>76 → egg rises higher then comes back down to 76. That's a bounce up then settle. Fine.)
+
+Actually hmm, one more consideration: during the tip, does the egg's bottom edge stay believable? At rot=π/4 (mid-tip), egg diagonal... the egg rotated 45° around its bottom tip: corners... the egg is an ellipse-ish shape; rotating around bottom tip by 45°, the lowest point of the egg: the egg's surface... For an ellipse centered (0,-90s) with semi-axes (66s, 86s)... eh, roughly the egg will look like it's pivoting on its tip — some penetration possible mid-rotation but minor and it reads as "tipping". With the lift proportional to rot, penetration is reduced. Good enough.
+
+Actually, let me simplify: lift = 78*tipK, and pivot x could also slide slightly right during tip so the center ends at 540: px = 440 + 100*tipK*0? Hmm no — if pivot moves right while rotating, the egg translates right. The lying egg center = pivot + 101. If pivot stays 440, center 541. Fine, keep pivot fixed.
+
+Wait, actually — should the egg fall at x=440 or centered 540 then tip left? Falling at 440 (left-of-center) then tipping right to center — the motion reads nicely and the final egg is centered. But during the fall, the egg at x=440 with the bowl centered at 540 — the egg enters the bowl left of center. Natural (like dropping an egg into a bowl). Good.
+
+Tick: A.fx('cross',{ok:true,x:720,y:900,k:tickK}). Hmm — "a big green tick pops over it". Over the egg — egg at (543, ~996 center). Tick at (720, 880) is to the upper right, inside the bowl rim area. Or directly over: (543, 830)? That's above the egg, over the waterline — might look like it's floating in the bowl. I think upper-right at (730, 890) reads as "over it" enough while not covering the egg. Hmm, but the phrase says "pops over it". Let me put it at (543, 940)? Directly on the egg — the tick drawn over the egg clearly marks the egg as good. Ticks are thin strokes; egg visible behind. Actually risk: fx('cross') might have a background circle? Unknown. Safer slightly offset: (710, 900).
+
+Hmm. Let me think about what's cleanest visually: egg lying at bottom center of bowl; big green tick floating just above-right of the egg at (720, 880); FRESH stamped big across upper board at (540, 420); label "एकदम फ्रेश" top-left at (260, 310)? Wait — x must be within 80..1000, and labels are centered at x presumably. Label at (270, 310) — text ~48-56px. Stamp at (540, 430) — big word, maybe 120px tall. Vertical gap between label bottom (~336) and stamp top (~370) — OK.
+
+Hmm, wait. Actually maybe put the label at bottom? Everything inside y 260..1340; ground near 1290. Label under the bowl at (540, 1240)? The bowl bottom is ~1090; label at 1230 would be below the bowl on the "board". Hmm, but stamp FRESH at 420 top area. Label "एकदम फ्रेश" — it's the Hindi for "completely fresh" — reinforcing. Put it at top-left (280, 320) size 56, and stamp at (540, 460). Or label at (540, 1230) below bowl — clean, doesn't collide with stamp. I like label below the bowl: T.label('एकदम फ्रेश',540,1230,labelK,'#...'). But rule: "People and objects stand on the ground near y=1290" — a label at 1230 is fine.
+
+Hmm, but stamp at (540,420) and nothing else up top... The egg drops from y~430 pivot (egg top at 430-202=228? Wait — egg pivot starts at py=430, egg top at 430-198=232 — that's above y=260 bound! Rule: everything stays inside y 260..1340. So the egg's start must have top ≥ 260: pivot start ≥ 260+198 = 458. Let me start pivot at 470 → top at 272. OK: fall from 470.
+
+Wait, also during the fall the egg is inside bounds; at start top = 470-198 = 272 ≥ 260. Good. Actually egg height standing at s=1.15: 172*1.15 = 197.8 ≈ 198. Top = py-198+... egg reaches 176 above given y at scale 1 → 176*1.15 = 202 above. Hmm: "at scale 1 it is 132x172px, reaching 176px above and -4px below the given y". So height above given y = 176, below = -4 (so bottom is 4 ABOVE the given y? or the extents are +176/-4 meaning from y-176 to y+4? "-4px below" = extends 4px below? Negative below is confusing. I think: top = y-176, bottom = y+4? "reaching 176px above and -4px below the given y" — if below is -4, it means it does NOT go below; it reaches 4px above? Ugh. Either way, roughly the given y is the bottom. Total height 172 vs 176+4=180 — close; the 176/-4 might include a little shadow margin. I'll treat given y ≈ bottom.
+
+So at scale 1.15: top = py - 202, bottom ≈ py. Start py=475 → top=273. Good.
+
+Also check: egg drawn inside T.at with A.thing('egg',0,0,s) — the egg's given-y point is at the T.at origin. So T.at origin = pivot = egg bottom. Good.
+
+Now the sink: py from 880 (water surface) to 1072 (floor). Duration p .30–.56. Hmm wait, water surface: bowl center 880, half full → waterline at ~880? If bowl spans 670..1090, half-full waterline at 880. The egg pivot (bottom) touches water at py=880. Then sinks to 1072. Sink distance 192. OK.
+
+Actually — is the waterline at the bowl's vertical center? "half full of pale blue water with a visible waterline" — yes, assume waterline ≈ center y = 880. Egg pivot at 880 = bottom tip just at surface. Fine.
+
+Bowl scale-in: K.bowl(540,880,1.7*bowlK,t)? If bowlK overshoots slightly >1 (T.back), bowl briefly 1.75 then settles 1.7 — fine. But at p=0 bowl scale 0 — invisible then pops. Alternatively bowl present from start (no appear animation) and only the egg animates. The scene is a "chalkboard-style chart" — a diagram. Having the bowl draw in is a nice beat 1. But K.bowl scale 0 might cause weird rendering (negative/zero). T.back(0)=0. Scale 0 → nothing drawn, fine. Let me use bowlK = T.ease(T.seg(p,0,.12)) — smooth ease, no overshoot for the bowl (overshoot on scale might look odd for a container). Then egg drop .16.
+
+Hmm, but also: should the egg be visible before dropping? It appears at top and falls — that's the entrance. Good.
+
+One more beat consideration — "show the cause, then the change". The cause here: fresh egg = heavy → sinks and lies flat. The visual: egg sinks & lies flat (cause/effect embodied), then verdict tick + FRESH. The label "एकदम फ्रेश" states the verdict. I think it's fine. Maybe add a small "नीचे" indicator? No — keep to 2 labels max, we have 1 label + stamp.
+
+Wait, the stamp text: "FRESH" — English word as per description. Color green. A.fx('stamp',{text:'FRESH',x:540,y:430,k:stampK,color:'#2e7d32'})? Colors: I don't know the palette. Chalkboard bg — chalk white, green accents. Tick green: fx('cross',{ok:true,...}) probably handles color internally (green for ok). Stamp color param given — pass a green like '#388e3c' or chalk white? "the word FRESH stamps across the board" — green stamp reads as verdict. I'll pass a green.
+
+Hmm, what green? Standard: '#2e9e4f' or '#3cb371'. I'll use '#2f9e44'.
+
+Tick position final: let me reconsider — put tick directly above the lying egg, at (543, 870)? The egg center (543, 996); tick 126px above center — inside the bowl over the water. It would overlap the waterline region. Visually "pops over it" = right above the egg. I'll go (543, 860)? Hmm, the waterline at 880 — tick at 860 sits just above waterline inside bowl. Could look cluttered with the rim. Alternative: (740, 830) — upper-right inside bowl, clearly pointing at the egg. I'll choose (720, 850). Hmm.
+
+Actually, you know, many of these reel scenes put the tick right on/over the subject. Let me put it at (700, 920) — right of the egg, vertically near it. Egg spans x 444..642. Tick at 720 is 78px right of egg edge — close, clearly marking the egg. And it's inside the bowl (bowl spans 200..880). I'll go with (715, 930).
+
+Hmm, wait — actually let me reconsider: maybe simpler and bolder: tick at (540, 800) — centered above the egg, below the waterline... no, 800 is above waterline 880. Ugh.
+
+Decision: tick at (710, 900). Done.
+
+Stamp: (540, 420). Big. k=stampK with T.back → stamps down with pop.
+
+Label: T.label('एकदम फ्रेश',540,1230,labelK,'#fff','#1b5e20')? T.label(text,x,y,k,color,background) — background param optional. On a chalkboard, a label with dark green background and white text looks like a chart tag. Or no background (chalk text). I'll pass color '#ffffff' and background '#2f9e44' to match the verdict green. Hmm, or keep it chalk-style: white text, no bg. The example used A.fx('tag',...) for labels; here I use T.label. I'll do T.label('एकदम फ्रेश',540,1235,labelK,'#ffffff','#2f9e44').
+
+Wait, y=1235: bowl bottom ~1090, label at 1235 — between bowl and ground 1290. Fine, inside bounds.
+
+Hmm, actually — does the label overlap the bowl shadow? Probably fine.
+
+Now, idle motion with t: 
+- K.bowl takes t — pass it (water shimmer).
+- Egg sway during sink (computed above).
+- After lying: tiny breathing rock? rot += 0.02*Math.sin(t*3)*(tipK>0.9?1:0)? Keep it minimal: const rest=T.seg(p,.72,.8); rot2 = rot + 0.025*Math.sin(t*3)*rest. Small idle wobble of the lying egg — like it just settled. Amplitude 0.025 rad ≈ 1.4° — subtle. OK.
+
+Also maybe the tick gently pulses: tick scale handled by fx k. Fine.
+
+Line count: aim ~25-35 lines.
+
+Let me also double check "Never redraw by hand something they draw" — I use K.bowl, A.thing egg, fx cross, fx stamp, T.label. No hand-drawn bowl/egg. No decoration circles. Good.
+
+Camera: A.cam('push',p,.5) — slow push over the scene. Good.
+
+Now write the code carefully:
+
+```js
+=== SCENE 10 ===
+const T=H.T;
+const bowlK=T.ease(T.seg(p,0,.12));
+const fall=T.seg(p,.16,.34);
+const sinkK=T.ease(T.seg(p,.34,.58));
+const tipK=T.back(T.seg(p,.58,.74));
+const rest=T.seg(p,.74,.82);
+const tickK=T.back(T.seg(p,.72,.84));
+const stampK=T.back(T.seg(p,.80,.92));
+const labelK=T.ease(T.seg(p,.86,.97));
+const s=1.15;
+const floorY=1072;
+const sway=Math.sin(t*5)*24*sinkK*(1-sinkK);
+const rot=1.57*tipK+.025*Math.sin(t*3)*rest;
+const lift=78*tipK;
+const px=440+sway;
+const py=H.lerp(H.lerp(475,880,fall*fall),floorY,lift>0?1:0)... 
+```
+
+Hmm wait, py composition: py = lerp(lerp(475,880,fall²), floorY, sinkK). When sinkK=0 → air position; sinkK→1 → floor. But during tip, py must rise by lift: py = lerp(...) - lift. Let me write:
+
+const baseY=H.lerp(H.lerp(475,880,fall*fall),floorY,sinkK);
+const py=baseY-lift;
+
+At p<.34: fall in [0,1], sinkK=0 → baseY from 475→880 with accel. At p=.34: fall=1 → 880. Then sinkK eases 880→1072. Then tip lifts by up to 78 (with slight overshoot). Good.
+
+Wait, there's an issue: fall uses T.seg raw then I square it — but T.seg(p,.16,.34) is linear 0..1; squaring gives ease-in (gravity). Good.
+
+Also check overlap: tip starts .58, sink ends .58. Tick .72 (tip ends .74 — tick starts slightly before tip finishes; fine, or move tick to .74). Let me set tick .74–.86, stamp .82–.94, label .88–.98. Hmm, p ends at 1; labelK reaching 1 at .98 fine.
+
+Actually let me re-sequence cleanly:
+- bowl: 0–.12
+- fall: .14–.32
+- sink: .32–.56
+- tip: .56–.72
+- tick: .72–.84 (back pop)
+- stamp: .80–.92 (back)
+- label: .86–.97 (ease)
+
+Draw order:
+1. A.bg('chalkboard',{time:'day'})
+2. A.cam('push',p,.5)
+3. K.bowl(540,880,1.7*bowlK,t) — hmm, if bowlK=0 at p=0, scale 0. Some renderers might dislike 0 scale but generally fine. Alternatively clamp min .001. I'll leave it; or use 1.7*bowlK with bowlK from T.ease — at p=0 it's 0. It's one frame. Fine.
+
+Wait — should the bowl be drawn before the egg so the egg appears inside the bowl (egg over water)? Yes: bowl first, then egg — egg drawn on top of water. Good.
+
+4. Egg: T.at(px,py,s,rot,()=>{ A.thing('egg',0,0,s); });
+
+Wait — scale both in T.at AND inside? If T.at scales by s and inside I draw egg at scale s, total s². No — put scale only in T.at: T.at(px,py,s,rot,()=>{A.thing('egg',0,0,1);}). Then egg extents scale by s around pivot. Good.
+
+Hmm, but T.at(x,y,scale,rot,...) — rotation applied around (x,y) presumably after scale. Egg drawn with bottom at local (0,0). Rotated by rot around origin. As computed. Good.
+
+5. Tick: A.fx('cross',{ok:true,x:710,y:900,k:tickK});
+6. Stamp: A.fx('stamp',{text:'FRESH',x:540,y:420,k:stampK,color:'#2f9e44'});
+7. Label: T.label('एकदम फ्रेश',540,1235,labelK,'#ffffff','#2f9e44');
+
+Hmm wait — the tick at (710,900): with T.back pop it scales in. Good.
+
+Check bounds: egg top during fall: min py=475 → top 475-202=273 ≥260 ✓. Bowl top 670 ✓ (bowl rim maybe higher — bowl 680 wide, height maybe ~450 → top 655; still ≥260 ✓). Stamp at 420 ✓. Label 1235 ✓. Bowl bottom 1090 ✓. All within 260..1340 ✓.
+
+X bounds: label at x=540 centered — text "एकदम फ्रेश" ~10 chars at size 54 → width ~300 → spans 390..690, inside 80..1000 ✓. Stamp FRESH big at 540 — maybe 500 wide → 290..790 ✓.
+
+Rule: "At most 2 labels" — I have 1 T.label + 1 stamp (stamp is an fx, not a label, and it's called for in the description). OK.
+
+Rule: main subject LARGE 500-800px centred near (540,850): bowl 680px at (540,880) ✓.
+
+Supporting items: egg (small, inside bowl) ✓. Tick + stamp are fx, not items. ✓
+
+Idle motion with t: sway (sink), rot wobble (rest), bowl t. ✓
+
+Beats: 3 beats — drop&sink, tip flat, verdict (tick+stamp+label). ✓ Uses T.seg and T.ease ✓.
+
+Declare every variable: all consts ✓. No while, no Math.random ✓. No comments ✓.
+
+Line count: let me count roughly — ~24 lines. Within 20-50 ✓.
+
+One concern: `A.thing('egg',0,0,1)` inside T.at — is A.thing allowed inside T.at? T.at "draw a moved group" — yes, callback draws in local coords. The example doesn't show it but it's the purpose of T.at.
+
+Another concern: does T.at's rot rotate around (x,y)? "T.at(x,y,scale,rot,()=>{}) draw a moved group" — yes, transform to x,y with scale and rot.
+
+Also H.lerp and H.clamp available. I use H.lerp. Math.sin allowed (only Math.random banned). 
+
+Let me reconsider the sway: sway=Math.sin(t*5)*24*sinkK*(1-sinkK) — at sinkK=0 or 1, sway=0 ✓. Max at sinkK=.5: 24*.25=6px. Subtle drift while sinking. But wait — sinkK is T.ease(T.seg(...)) which goes 0→1; sinkK*(1-sinkK) fine.
+
+Also during fall, maybe slight rotation? Eggs fall upright here; keep rot=0 until tip. rot formula: 1.57*tipK + wobble*rest. tipK=0 until .56 ✓.
+
+Hmm — one thing: during the tip with T.back overshoot, rot exceeds 1.57 → up to ~1.7 (T.back overshoot ~ maybe 1.1 peak → rot 1.73). The egg tips past flat then settles — like a wobble. lift=78*tipK overshoots to ~86 then settles 78. Consistent. Good.
+
+Wait, actually — T.back(k) overshoot pop: typically back easing goes 0→1 with overshoot beyond 1 near the end then settle at 1? Standard easeOutBack overshoots above 1 then returns to 1. Yes.
+
+Now, the waterline: egg sinking through it — I could add a tiny splash fx? No fx('splash') in the given list. Only cross and stamp fx are listed for this scene. "Use the library calls given above" — the CALLS FOR THIS SCENE section lists what's available: A.bg chalkboard, K.bowl, A.thing egg, A.fx cross, A.fx stamp. So no splash. Fine.
+
+Should I use A.fx('cross') with ok:true — "big cross or tick; {ok,x,y,k}" — ok:true → tick. ✓
+
+Double-check the egg final position relative to bowl interior: bowl center (540,880), scale 1.7. I'm guessing interior floor ~1072. If the actual bowl's interior bottom is at, say, 1050 or 1100, the egg might hover or sink slightly into the glass. Risky but acceptable; typical bowl rendering: outer bottom around center+0.55*height... I estimated height 420 (0.62*400=248 at scale1 → *1.7=422). Bottom at 880+211=1091. Interior floor maybe 1075. floorY=1072 ✓ close.
+
+Hmm, but what if the bowl is taller? "wide clear glass bowl" — wide suggests width > height. 400 wide, ~260 tall at scale 1 → at 1.7: 680x442. Center (540,880) → spans 659..1101. Interior floor ~1085. floorY 1072 → egg bottom 13px above floor — floating slightly? The lying egg's bottom at py=py... wait, when lying, the egg's lowest point = pivot y? No — when lying (rot=π/2), egg extends ±66s vertically around pivot y... hold on, recompute: lying egg center at (pivot+101, pivotY), vertical extent ±66s=±76. So lowest point = pivotY+76?? No wait.
+
+Recompute: local egg points (before rot): x∈[-66,66]*s... at scale via T.at, local coords unscaled then scaled. Local egg: bottom (0,0), top (0,-176), sides (±66,-90). Rot +π/2: (x,y)→(-y,x). Bottom (0,0)→(0,0). Top (0,-176)→(176,0). Side (-66,-90)→(90,-66). Side (66,-90)→(90,66). So lying egg: x∈[0,176], y∈[-66,66] around pivot. So the egg's vertical center = pivot y, extending 66 above and 66 below pivot y! So if pivot rests at floorY, the lying egg penetrates 66s below floorY. That's why I added lift: py = baseY - lift, lift=78*tipK → final pivot y = 1072-78 = 994 → egg spans y 918..1070. Bottom at 1070 ≈ floor 1072 ✓. 
+
+And during upright phase, egg bottom at pivot = baseY = 1072 at floor ✓. During tip, pivot rises from 1072→994 while rotating — egg rolls onto its side ✓. The geometry works.
+
+Egg final: center (440+101, 994) = (541, 994). Spans x 440..642 (+s scaling: x from 440 to 440+202=642), y 918..1070. Inside bowl (interior ~ x 230..850 at waterline, floor narrower ~ x 350..730?). Hmm — bowl bottom is curved; at y≈1000-1070 (near bottom), interior width is narrower. Bowl at bottom: if the bowl is round, at 85% depth the width might be ~50% of full → ~340px wide → x 370..710. Egg spans 440..642 (202 wide) — fits within 370..710 ✓ barely. OK.
+
+Waterline at 880: egg fully below waterline when lying (top 918 > 880) ✓ — "sinks and lies flat... at the bottom" ✓ submerged, correct for fresh egg fully at bottom.
+
+Now the tick at (710,900): inside bowl right side, above the egg's right end. Egg right edge 642. Tick at 710 — 68px gap. Fine.
+
+Hmm, actually — maybe tick better slightly higher at (710, 870)? It's fine at 900.
+
+Stamp FRESH at (540,420): the egg falls through that area early (egg at y~420 region during p .14-.2) but stamp appears at p .80 — no conflict ✓.
+
+Label at (540,1235): below bowl ✓.
+
+Let me also add the small detail: maybe a subtle second label? No — one is enough; description gives one label.
+
+Also "A.step" not needed.
+
+Final check on T.back usage for bowlK — I chose T.ease for bowl. Fine.
+
+Let me also handle: at p=0, bowlK=0 → K.bowl scale 0. To be safe use H.lerp? Eh — scale 0 should render nothing; acceptable. Or start bowlK at .0 with T.ease — first frames empty board, then bowl pops. Actually a nicer beat: bowl draws in during 0–.12 while camera pushes. Good.
+
+Write final code:
+
+```js
+=== SCENE 10 ===
+const T=H.T;
+const bowlK=T.ease(T.seg(p,0,.12));
+const fall=T.seg(p,.14,.32);
+const sinkK=T.ease(T.seg(p,.32,.56));
+const tipK=T.back(T.seg(p,.56,.72));
+const rest=T.seg(p,.72,.8);
+const tickK=T.back(T.seg(p,.72,.84));
+const stampK=T.back(T.seg(p,.8,.92));
+const labelK=T.ease(T.seg(p,.86,.97));
+const s=1.15;
+const floorY=1072;
+const sway=Math.sin(t*5)*24*sinkK*(1-sinkK);
+const rot=1.57*tipK+.025*Math.sin(t*3)*rest;
+const lift=78*tipK;
+const px=440+sway;
+const py=H.lerp(H.lerp(475,880,fall*fall),floorY,sinkK)-lift;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,880,1.7*bowlK,t);
+T.at(px,py,s,rot,()=>{A.thing('egg',0,0,1);});
+A.fx('cross',{ok:true,x:710,y:900,k:tickK});
+A.fx('stamp',{text:'FRESH',x:540,y:420,k:stampK,color:'#2f9e44'});
+T.label('एकदम फ्रेश',540,1235,labelK,'#ffffff','#2f9e44');
+=== END ===
+```
+
+Count lines: 21 lines. Within 20-50 ✓. Hmm, "20 to 50 lines" — 21 is fine but let me make it a bit richer, maybe 25-30 lines, adding a little more clarity. 
+
+Could add: a second beat marker — e.g., during sink, nothing else needed. Maybe add a subtle "arrow" showing sink direction? T.arrow(x1,y1,x2,y2,k,color,width) — an arrow beside the bowl pointing down while the egg sinks, indicating "sinks". That helps sound-off comprehension: arrow from (150,700) to (150,1000)? But x must be... labels inside 80..1000; arrow is not a label. An arrow at the left of the bowl pointing down during the sink: T.arrow(140,720,140,1020,A.step(p,.34,.5),'#ffffff',8)? Hmm — is that "decoration made of random lines"? No — it's a meaningful direction cue, and T.arrow is provided. But the bowl spans x 200..880; arrow at 140 is left of the bowl on the chalkboard. It communicates "goes down". I think it adds clarity. But careful: "No decoration made of random circles, lines or rectangles" — an arrow showing the egg's sink direction is not random; it's informational. I'll include it with A.step timing.
+
+Hmm, but also the tick already gives the verdict; the down arrow reinforces "sinks to bottom". The narration: "जो तली में सीधा लेट जाए — एकदम fresh" (the one that lies flat at the bottom — totally fresh). Key visual: lying flat at bottom. The arrow down + egg lying flat + tick + FRESH + label. Good.
+
+Also maybe highlight the flatness: after lying, a short chalk underline under the egg? That'd be hand-drawing near the bowl — skip.
+
+Let me also reconsider: should the egg start visible above the bowl as if held? It just falls in — like being dropped from above the frame. Start at 475 (top 273) — appears near top of safe zone and falls. Fine.
+
+Add the arrow:
+
+const arrowK=A.step(p,.34,.52);
+T.arrow(140,700,140,1030,arrowK,'#f2f2f2',9);
+
+Hmm, chalk white '#f2f2f2'. Or a soft yellow chalk '#ffe08a'? Chalkboard palettes usually chalk white + pastel. I'll use '#ffffff'. Width 9.
+
+Wait — does T.arrow k animate the arrow drawing from start to end? "T.arrow(x1,y1,x2,y2,k,color,width)" — k likely the draw progress 0..1. Yes.
+
+Arrow from (150,690) to (150,1040): spans y 690..1040 within bounds ✓, x=150 ≥80 ✓ (that rule was for labels but keep everything sensible).
+
+Hmm, actually — arrow next to the bowl at x=150: bowl left edge at 200. Arrow 50px left of bowl. OK.
+
+Also, maybe move the arrow to the right side to balance the label? Label is bottom-center. Stamp top-center. Arrow left. Tick right-inside. Balanced.
+
+One more thought — the tick: "big green tick pops over it". Position (710,900) is beside-above the egg. Fine.
+
+Also should I make the egg bigger? Egg lying 202 wide vs bowl 680 — egg is ~30% of bowl width. Realistic. The main subject is the bowl (680) ✓.
+
+Let me also double check the T.at callback and H: inside T.at, A.thing('egg',0,0,1) — egg scale 1 within group scaled 1.15. Egg given-y at local (0,0) → pivot ✓.
+
+Potential issue: T.at signature (x,y,scale,rot,cb) — pass rot in radians presumably. 1.57 ≈ π/2 ✓.
+
+Also, is `rest` needed? rot wobble after settle: +0.025*sin(t*3) — tiny idle ✓ satisfies "small idle motion with t".
+
+Also the bowl gets t for water shimmer ✓.
+
+Recount lines with arrow: 22-23 lines. Good. Maybe add a tiny second label? No.
+
+Actually — one more consideration about the stamp overlapping the falling egg path: stamp appears at p .8; egg long settled. ✓
+
+Also check tick k: T.back(T.seg(p,.72,.84)) — pops with overshoot ✓.
+
+Wait, there's an ordering subtlety: tip ends .72, tick starts .72, stamp .8, label .86. The verdict sequence flows ✓.
+
+Let me also think: does the label need background? On chalkboard, T.label with green bg + white text = clear tag. ✓
+
+Also the stamp color — maybe chalk green '#7CFC00'? Too neon. '#2f9e44' fine. Actually on a dark chalkboard, '#2f9e44' might be a bit dark; use '#43a047' or brighter '#4caf50'. I'll use '#4caf50' for both stamp bg... hmm stamp color param is the text/ink color. Use '#4caf50'. Label bg '#2e7d32' with white text — good contrast.
+
+Hmm, tick color is internal (ok:true → green presumably).
+
+Final polish on numbers:
+- Bowl: K.bowl(540,880,1.7*bowlK,t). Hmm — bowlK easing from 0: at p=0 scale 0. Some frameworks draw nothing at 0 scale — fine.
+
+Actually, wait: I want to double check the bowl vertical placement vs "centred near x=540, y=850". Bowl at (540,880) — near ✓.
+
+- Egg fall start py=475: top at 475-202=273 ✓ (≥260).
+
+Let me also confirm the egg's below-extent: "-4px below the given y" → bottom ≈ given y (maybe y-4 or y+4). Negligible.
+
+During fall, x=440+sway; sway=0 when sinkK=0 ✓ so straight fall at x=440.
+
+Hmm — the egg falls at x=440, which relative to bowl center 540 is 100 left. The bowl mouth spans ~200..880 at rim; egg enters water at x=440 well inside ✓.
+
+Edge: during tip, pivot stays at x=440 (+sway=0 since sinkK=1 → sway=0 ✓).
+
+Final egg center x = 440+101=541 ✓.
+
+Now, "Declare every variable" — all declared as const ✓. Arrow function param fine.
+
+No comments ✓. No Math.random ✓. No while ✓.
+
+Let me write the final version with slight formatting:
+
+=== SCENE 10 ===
+const T=H.T;
+const bowlK=T.ease(T.seg(p,0,.12));
+const fall=T.seg(p,.14,.32);
+const sinkK=T.ease(T.seg(p,.32,.56));
+const tipK=T.back(T.seg(p,.56,.72));
+const rest=T.seg(p,.72,.8);
+const tickK=T.back(T.seg(p,.72,.84));
+const stampK=T.back(T.seg(p,.8,.92));
+const labelK=T.ease(T.seg(p,.86,.97));
+const arrowK=A.step(p,.34,.52);
+const s=1.15;
+const floorY=1072;
+const sway=Math.sin(t*5)*24*sinkK*(1-sinkK);
+const rot=1.57*tipK+.025*Math.sin(t*3)*rest;
+const lift=78*tipK;
+const px=440+sway;
+const py=H.lerp(H.lerp(475,880,fall*fall),floorY,sinkK)-lift;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,880,1.7*bowlK,t);
+T.arrow(150,690,150,1040,arrowK,'#ffffff',9);
+T.at(px,py,s,rot,()=>{A.thing('egg',0,0,1);});
+A.fx('cross',{ok:true,x:710,y:900,k:tickK});
+A.fx('stamp',{text:'FRESH',x:540,y:420,k:stampK,color:'#4caf50'});
+T.label('एकदम फ्रेश',540,1235,labelK,'#ffffff','#2e7d32');
+=== END ===
+
+23 lines. 
+
+Wait — draw order: arrow before bowl or after? Arrow at x=150 doesn't overlap bowl (bowl left edge 200). Order irrelevant. Keep after bowl.
+
+Hmm, one thing: T.at with rot — when rot=0 and tipK=0, fine.
+
+Also — should the arrow appear only while sinking and fade after? A.step(p,.34,.52) gives 0→1 and stays 1. It would remain pointing down even after the egg lies flat — that's fine (it documents "sinks"). Or fade out: multiply... T.arrow k is draw progress; can't easily fade. Keep it — a persistent chalk arrow on the chart is fine (chalkboard chart aesthetic — annotations stay).
+
+Actually, hmm, let me reconsider whether the arrow might read as clutter. The scene is "chalkboard-style chart" — chalk annotations fit. Keep.
+
+One more check: "At most two supporting items, smaller, not covering it" — the egg is arguably part of the main subject composition (inside the bowl). Tick/stamp/label are annotations. ✓
+
+"Never on a face" — no people. ✓
+
+Size 48+ for label: T.label size unknown — presumably defaults large enough; the API doesn't take size. Fine.
+
+Also the stamp: does fx('stamp') need color? {text,x,y,k,color} — provided ✓.
+
+Double-check T.seg boundaries within 0..1 ✓. p at 1: labelK=1 ✓.
+
+Potential concern: `fall*fall` — fall is linear seg; squaring gives ease-in. But maybe I should use T.ease for consistency? T.ease is probably easeInOut — for a fall, ease-in (gravity) is better; squaring is fine and explicit.
+
+Also — hmm, the egg entering water: there could be a desired "plop" — no splash fx available. The sink with sway suggests water resistance. OK.
+
+I think there might be an issue with the egg appearing abruptly at p=.14 at y=475 (pop-in). Better: have it drop from just above its start... it appears at top of safe zone. A sudden appear mid-air is standard for "dropped into frame". Alternatively start fall at p=.14 from y=475 — it just appears. Could fade? No alpha control. Acceptable — many scenes do this. Or start the egg already at p=0 held above the bowl (visible from start at 475), then drop at .2. That's nicer: egg visible from start (pending), bowl draws in, then egg drops. Let me do: fall=T.seg(p,.2,.36); egg visible from p=0 at py start 475. Then sink .36-.58, tip .58-.74, tick .74-.86, stamp .82-.94, label .88-.98.
+
+Hmm, but then at p=0 both bowl (scale 0) and egg (visible) — egg floating mid-air while bowl pops. Slightly odd but reads as "egg about to be dropped". Actually it's fine and common.
+
+Alternatively keep egg appear at fall start. I'll keep the egg visible from the start — gives the viewer a moment to see the egg before it drops (beat 1: the egg; beat 2: it sinks & lies flat; beat 3: verdict). 
+
+Adjust timings:
+- bowlK: 0–.12
+- fall: .18–.36
+- sinkK: .36–.58
+- tipK: .58–.74
+- rest: .74–.82
+- tickK: .74–.86
+- stampK: .82–.94
+- labelK: .88–.98
+- arrowK: .38–.55
+
+Rewrite:
+
+const fall=T.seg(p,.18,.36);
+const sinkK=T.ease(T.seg(p,.36,.58));
+const tipK=T.back(T.seg(p,.58,.74));
+const rest=T.seg(p,.74,.82);
+const tickK=T.back(T.seg(p,.74,.86));
+const stampK=T.back(T.seg(p,.82,.94));
+const labelK=T.ease(T.seg(p,.88,.98));
+const arrowK=A.step(p,.38,.55);
+
+OK. Final code below. Let me count lines again: 24 lines including markers? Markers separate. Code body ~24 lines. ✓
+
+One last sanity check on H.lerp nesting: H.lerp(H.lerp(475,880,fall*fall),floorY,sinkK) — at p=.36: fall=1→880, sinkK=0→880 ✓ continuous. At p=.58: 1072, lift starts ✓ continuous (lift=0 at tipK=0).
+
+rot at tipK overshoot: T.back peak ~1.1-1.2 → rot ~1.73-1.88 rad (99-108°) — tips past flat by ~10-18° then settles. Visible wobble ✓. lift overshoots to ~86-94 then settles 78 — egg rises a touch and settles down. Combined = a nice "settle wobble". ✓
+
+sway during sink: max ±6px ✓ subtle.
+
+Done. Let me also make sure no stray identifiers: t used in Math.sin and K.bowl ✓. All good.
+
+22:32:45 #52 accepted | scene 10
+22:32:45 [parallel] accepted: 9 | 928 characters
+22:32:45 [review] asking qwen/qwen3.8-27b
+22:32:45 #59 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #59 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #59 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: जो तली में सीधा लेट जाए — एकदम fresh।
+Intended: Verdict 1: egg lying flat on the bottom is completely fresh
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/182215477747.jpg]
+
+22:32:46 #59 ended | HTTP 200 | 1.0 s | 354 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.0 | first output after (s): 0.9 | finish reason: stop | usage: {'queue_time': 0.724207162, 'prompt_tokens': 948, 'prompt_time': 0.069299872, 'completion_tokens': 81, 'completion_time': 0.154828008, 'total_tokens': 1029, 'total_time': 0.22412788} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '87', 'x-ratelimit-remaining-tokens': '5675', 'x-ratelimit-reset-requests': '3h7m12s', 'x-ratelimit-reset-tokens': '17.437s', 'x-request-id': 'req_01mazchr28ehcrn22gnh75dbv4'}
+----- #59 REPLY -----
+{"score": 7, "fixes": ["Make the egg clearly sink to the bottom in the final frame, not float at the surface.", "Remove the confusing small egg icon inside the bowl in the first frame.", "Align the egg's position consistently across frames to show a clear downward trajectory.", "Enlarge the egg in the water to make the 'sinking' action more obvious."]}
+
+22:32:46 #59 accepted | picture review: {"score": 7, "fixes": ["Make the egg clearly sink to the bottom in the final frame, not float at the surface.", "Remove the confusing small egg icon inside the bowl in the first frame.", "Align the egg's position consistently across frames to show a clear downward trajectory.", "Enla
+22:33:06 #50 ended | HTTP 200 | 380.6 s | 889 reply characters | finish: stop
+HTTP status: 200 | seconds: 380.6 | first output after (s): 71.7 | finish reason: stop | reply headers: {'X-Request-Id': '93cebe20-39d6-4b76-acd4-389c115044dd'}
+----- #50 REPLY -----
+=== SCENE 9 ===
+const T=H.T;
+const tip=T.back(T.seg(p,.06,.3));
+const rise=T.ease(T.seg(p,.32,.8));
+const surf=T.seg(p,.8,.92);
+const idle=Math.sin(t*2.2)*2*(1-rise);
+const bob=Math.sin(t*2.7)*9*surf;
+const sway=Math.sin(t*1.9)*7*rise;
+const ex=510+sway;
+const ey=H.lerp(1253,1074,rise)+bob+idle;
+const lab1=T.back(T.seg(p,.08,.2));
+const lab2=T.back(T.seg(p,.8,.92));
+const fizz=A.step(p,.82,1);
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(510,1040,1.65,t);
+A.thing('egg',ex,ey,1);
+A.fx('bubbles',{x:ex,y:H.clamp(ey+20,975,1155),k:A.step(p,.3,.82)});
+A.fx('bubbles',{x:ex+25,y:H.clamp(ey+45,995,1165),k:A.step(p,.4,.86)});
+A.fx('bubbles',{x:ex,y:1057,k:fizz});
+T.arrow(665,1230,665,995,rise,'#e67e22',9);
+A.thing('balance',958,1290,.52,{tilt:-.85*tip});
+T.label('वज़न कम',905,1115,lab1,'#8c3b00','#ffe9d2');
+T.label('हल्का = तैरेगा',540,600,lab2,'#0b5e59','#dcf5f2');
+=== END ===
+----- #50 THINKING -----
+Let me plan this scene carefully.
+
+Scene 9 of 12: Hindi reel about egg freshness test (floating egg test - salt water or air pocket). Narration: "हवा ज्यादा, वज़न कम — और हल्का अंडा तैरने लगता है।" (More air, less weight — and the light egg starts floating.)
+
+What happens: In a lab beaker-bowl the egg lifts off the bottom and rises slowly with bubbles trailing, until it bobs at the surface; beside it a balance pan tips upward showing the weight dropping.
+
+Labels: ["हल्का = तैरेगा"] (light = will float)
+
+Main subject: the bowl (K.bowl) — about 400px at scale 1, so I should scale it up to make it the main subject, 500-800px. Let's use scale ~1.7 → 680px wide. Centred near x=540, y=850. Hmm, but the bowl is 400px at scale 1 — probably width 400. Let me center it at (540, 880) with scale 1.7 → 680px wide, so x from 200 to 880. Height? The bowl is "wide clear glass bowl seen from the side, half full of pale blue water with a visible waterline". Height maybe ~300px at scale 1? Not specified exactly. Let's keep it within y 260..1340. If bowl centered at (540, 900) with scale 1.7, half-height maybe ~250px, so from 650 to 1150. That's fine. Ground near y=1290 — the bowl could sit on a lab table or on the ground. "People and objects stand on the ground near y=1290 or are clearly floating." The bowl could sit on the ground at y=1290? But main subject centred near y=850. Hmm, the bowl bottom could be at ~1150, and maybe a lab bench/table under it. Actually maybe just place bowl so its bottom is near 1200, and the balance sits on ground at 1290.
+
+Supporting item: balance (weighing balance) at scale 1 is 432x264. Place beside the bowl — but the bowl is 680px wide centered at 540, so it spans 200..880. The balance beside it would overlap. Rule: at most two supporting items, smaller, not covering the main subject. Maybe place the balance to the right at x=930, y=1290, scale 0.7 → 302x185. That fits inside x 80..1000? Balance at x=930 with width 302 spans 779..1081 — too far right, exceeds 1000 for labels but objects? The rule says labels inside x 80..1000. Objects should stay in canvas 1080 wide. Let's place balance at x=920, scale 0.65 → 281 wide, spans 779..1060. Slightly tight. Maybe x=900, scale 0.6 → 259 wide, spans 770..1030. Hmm.
+
+Alternatively, make the bowl slightly smaller: scale 1.5 → 600px wide, spans 240..840 at x=540. Then balance at x=930, scale 0.65 → 281 wide, spans 790..1070. Still overlapping bowl edge slightly at 840 vs 790. Overlap of 50px — balance might overlap bowl. "not covering it" — small overlap at edges might be okay but better avoid.
+
+Alternative: bowl scale 1.4 → 560px, spans 260..820. Balance at x=940, scale 0.6 → 259, spans 810..1070. Overlap 10px. Hmm.
+
+Actually maybe put the balance on the left: balance at x=150? That would go off-canvas left (150-130=20). Balance scale 0.55 → 238 wide, at x=160 spans 41..279. Bowl spans 260..820 at scale 1.4. Overlap 19px. Hmm.
+
+Alternatively, the balance could be smaller and higher, like floating conceptually? No — objects stand on ground near y=1290.
+
+Let me reconsider: maybe the bowl is the main subject at scale 1.6 (640px wide), centered x=500, spans 180..820. Balance at x=950, scale 0.55 → 238 wide, spans 831..1069. No overlap. Balance bottom at y=1290, top at 1290-145=1145. Bowl centered at (500, 880): if bowl height ~ 400*0.6=240 at scale 1 → 384 at 1.6, spans 688..1072. Egg inside.
+
+Hmm, but main subject "centred near x=540, y=850". x=500 is near enough. Or bowl at x=520, spans 200..840; balance at x=945 scale 0.55 spans 826..1064 — overlap 14px. Fine-ish. Let me do bowl x=510, scale 1.6 → spans 190..830. Balance x=950 scale 0.55 → 831..1069. Good, no overlap.
+
+Actually wait — the balance "reaching 264px above and 0px below the given y" at scale 1, so at 0.55 it reaches 145px above y. If y=1290, top at 1145. Good.
+
+Balance tilt: {tilt:-1..1}. "a balance pan tips upward showing the weight dropping". So tilt should show the pan with the egg (or representing the egg) going up. Let's animate tilt from 0 to some value like -0.8 as the egg floats. Which direction is up? tilt:-1..1 — I'll guess tilt positive tips one way. I'll use tilt going to -0.9 and hope that means left pan up... Actually ambiguous. Let me think: tilt:-1..1, presumably -1 = one side fully down. I'll just pick tilt: -0.9*rise and describe... The viewer must understand weight dropping — pan tips upward. Without knowing the sign convention, I'll pick a value. Many such libraries: tilt positive = right side down? I'll use tilt: -0.9*rise. Hmm, risky either way. Let me just choose tilt: 0.9*rise and mention... I can't verify. I'll go with negative tilt meaning the pan goes up (like rotation counterclockwise = negative angle in canvas, which lifts the right side). If the egg is on the left pan... Actually simpler: tilt: -0.9*rise, assuming negative rotation lifts right side up. The balance itself draws the pans; the viewer sees it tip. Either direction shows "tipping", and combined with the label "हल्का = तैरेगा" and the egg rising, the meaning is conveyed. I'll animate tilt from 0 to -0.9.
+
+Actually, maybe add a small egg on the balance pan? That would be a second egg — A.thing('egg') can be called twice? "At most two supporting items". Balance is one supporting item; a second egg on the balance would be a second supporting item. That could help: the egg on the pan rises as the pan tips. But the pan tip position depends on the balance drawing internals; placing an egg exactly on the pan is guesswork. The balance is 432x264 at scale 1 — pans probably at around y-100? Risky. Maybe skip the egg on the balance; the tilt alone plus narration conveys it. Or use a label "वज़न कम" as second label? Labels list only has ["हल्का = तैरेगा"] — "At most 2 labels". I could add a second label "वज़न कम" (less weight) — that's 2 words, helps silent understanding: cause (वज़न कम) then result (हल्का = तैरेगा). The given Labels array has one, but rules allow at most 2. I think adding "वज़न कम" near the balance is good for the cause→change beats. Let me include it.
+
+Beats:
+- Beat 1 (p 0..0.3): setup — bowl with egg at bottom, bubbles start. Label "वज़न कम" appears near balance as balance tips up.
+- Beat 2 (p 0.3..0.75): egg lifts off and rises slowly with bubble trail.
+- Beat 3 (p 0.75..1): egg bobs at surface, label "हल्का = तैरेगा" pops.
+
+Camera: A.cam('push', p, 0.5) right after bg.
+
+Bubbles: A.fx('bubbles',{x,y,k,...}) — rising bubbles. I can call it a few times along the egg's path, or one call with k over the rise. Maybe call bubbles at the egg position with k = A.step(p, .3, .8). Position follows the egg? The fx probably takes x,y as start. I could call two bubble fx: one at bottom start, one trailing mid. Let's do: A.fx('bubbles',{x:eggX, y:eggY, k:A.step(p,.28,.85)}) — but eggY changes... The fx call is per-frame? These scene functions are called every frame with t and p, so I can pass the current egg position. So bubbles at the egg's current position with k as intensity. Actually k likely 0..1 lifecycle. I'll pass k as a ramp that's 1 during rise. Hmm, if fx bubbles animate based on k (0..1 progress of the effect), passing a ramp makes bubbles rise once. Let me pass k = A.step(p, .3, .8) so bubbles rise during the lifting phase. And maybe a second small bubbles call near the surface when bobbing (p .75..1) with its own k = T.seg(p,.75,1) cycling? To make it loop, could use (t*0.8)%1 — but no Math.random; modulo is fine. Actually simpler: one bubbles fx with k ramping over the rise, and small bubbles at surface using k = (t%1.2)/1.2 for continuous gentle bubbling at the surface after p>0.75? That might be nice idle motion. But careful: fx bubbles signature: A.fx('bubbles',{x,y,k,color,...}). I'll do:
+
+A.fx('bubbles',{x:ex, y:ey+40, k:A.step(p,.3,.8)});
+
+And maybe at surface: A.fx('bubbles',{x:ex+30, y:surfaceY, k:T.seg(p,.8,1)*((t*.7)%1)})? Hmm, k might be used as progress 0..1 for the bubble animation; multiplying by a sawtooth could restart it. Keep it simple: just one bubbles call during rise, plus maybe one early small one. Let me do two calls:
+
+1. During lift: A.fx('bubbles',{x:ex, y:ey, k:A.step(p,.3,.82)})
+2. At surface bob: A.fx('bubbles',{x:ex, y:surfY, k:A.step(p,.8,1)*.9}) — hmm this k goes 0→0.9 and stays, bubbles frozen at end? Unclear. Maybe better: k:(A.step(p,.78,1)) with the fx presumably looping based on t? Unknown. I'll include just one bubbles call tied to the rise, and rely on egg bobbing (idle sine) for surface motion. Actually the spec says "with bubbles trailing" — trailing suggests bubbles along the path. One call at egg position with k over the rise covers it.
+
+Egg position: The egg at scale 1 is 132x172, reaching 176px above and -4px below the given y. So given y is near the bottom of the egg. Bowl: waterline at half full. Bowl at (510, 880) scale 1.6. Bowl 400px wide at scale 1 → 640 wide. Height unknown; typical bowl drawing maybe 260px tall at scale 1 → 416 at 1.6, spanning 672..1088 if centered at 880. Waterline at half full → around y = 880 (middle). Hmm, "half full of pale blue water with a visible waterline" — waterline probably around the vertical center or slightly above. Let's assume waterline at bowl center y ≈ 880... Actually if bowl is centered at (x,y) and half full, waterline ≈ y (center). Let's say waterline ~ y - 20 = 860.
+
+Egg inside: bottom of egg starts at bowl inner bottom. Bowl bottom inner ≈ 880 + 0.35*416 ≈ 1025? Let's estimate bowl inner bottom at y+150*scale? This is guesswork. Let me define bowl center (bx,by) = (510, 880), s=1.6. Bowl half-width = 200*1.6 = 320. Bowl height guess: bowls drawn side-view are maybe 55% of width → 220px at scale 1 → 352 at 1.6, spanning 704..1056. Inner bottom ~ 1040. Waterline ~ 870 (slightly above center).
+
+Egg at scale 0.9: 119x155. Egg given y = bottom. Start: egg bottom at 1030 (near bowl inner bottom). Surface bob: egg floats with most above water? A floating egg (spoiled, big air pocket) floats high — bobbing at surface with maybe half above. Egg center when floating: waterline 870, egg floats with center slightly above waterline: egg bottom ≈ 870 + 30 = 900? Egg height 155, so egg top at 745, above waterline by 125. That reads as floating.
+
+Egg y path: from 1030 to 900 over p .3..0.78 with ease. Plus bob: after reaching surface, bob = sin(t*3)*8.
+
+Also small tilt/rotation of egg while rising? A.thing('egg',x,y,scale) — no rot option mentioned. Options {color, flip} maybe. Keep it simple, maybe flip for slight variation? No, keep upright.
+
+Lift-off beat: before rising, maybe a tiny hop at liftoff (p .3) — the egg "lifts off the bottom". Use T.back for a little pop? The rise itself with T.ease is fine. Add slight horizontal sway while rising: ex = bx + sin(p*...)*10? Small idle motion with t: bob at surface using sin(t*2.5)*8.
+
+Balance: A.thing('balance',950,1290,0.55,{tilt:-0.9*rise}) where rise = T.ease(T.seg(p,.3,.75)). Actually tilt should ease to show weight dropping as egg rises. tilt: -0.9*rise.
+
+Wait — which direction? "a balance pan tips upward showing the weight dropping". If tilt:-1..1 and I pick -0.9, one pan goes up. The viewer sees the balance tip; combined with label "वज़न कम" it reads as weight decreasing. I'll go with tilt: -0.9*rise. Hmm, alternatively positive. Coin flip. In canvas, positive rotation is clockwise; if the balance's tilt parameter maps to rotation, positive tilt would lower the right side (right pan down, left pan up). Weight dropping → pan with egg goes up. If egg conceptually on left pan, positive tilt (clockwise) raises... no: clockwise rotation lowers right side, raises left side. So tilt positive = left pan up. If I imagine the egg on the left pan (closer to the bowl), tilt: +0.9*rise shows left pan rising = weight dropping. Hmm, but I don't know the internal mapping. I'll choose tilt: 0.9*rise... 
+
+Honestly either sign shows a tip. Let me think about which is more likely intended: "tilt:-1..1" — maybe -1 = tilted left down? Common convention: negative = counterclockwise = left side down, right side up. Then tilt -0.9 → right pan up. If egg on right pan... ugh.
+
+I'll just pick tilt: -0.9*rise and place nothing on pans. The label "वज़न कम" with an arrow from bowl to balance could clarify. Actually T.arrow from the egg/bowl to the balance showing the connection: T.arrow(840, 950, 880, 1180, k, color, width)? Maybe an arrow from bowl toward balance as the weight concept transfers. That could be beat 1: arrow from bowl to balance + label "वज़न कम" above balance. Then beat 2: egg rises with bubbles. Beat 3: label "हल्का = तैरेगा" pops near surface with T.back.
+
+Hmm wait, actually the cause is "हवा ज्यादा" (more air) → "वज़न कम" (less weight) → floats. Previous scene covered air pocket growing. This scene: show weight dropping (balance) and egg floating. So beats:
+
+- Beat 1 (0..0.25): balance tips up (weight drops), label "वज़न कम" appears. Egg still at bottom.
+- Beat 2 (0.25..0.75): egg lifts off and rises slowly with bubbles.
+- Beat 3 (0.75..1): egg bobs at surface; label "हल्का = तैरेगा" pops with T.back.
+
+That's cause (weight less) → change (egg rises → floats). 
+

@@ -1,0 +1,912 @@
+OK here's a cleaner approach: draw speckles as part of each half using per-half spot lists that are guaranteed inside:
+
+Right-half spots: generate with x in [70, 380] (distance from seam ≥70, and crack max bulge +40 → edge at most 40; 70 > 40+r? r up to 32 → 70 > 72? borderline. Use x ≥ 115: 115 > 40+32+10=82 ✓). Hmm that wastes the near-seam area.
+
+You know what — let me reconsider the crack design: instead of the crack zigzag being the halves' shared edge with big bulges, make the crack amplitude small (±22) and the separation larger. Then seam band is narrow. Spots: require |sx| ≥ 22 + r + 8. With r up to 30, that's |sx| ≥ 60. Generate spots with |sx| in [60, 385]: use dist and angle but resample... simpler: generate sx = side*(60 + H.R(...)*320), sy = (H.R(...)*2-1)*370, with a roundness check sx²+sy² ≤ 385². If outside, clamp... let me just generate and skip invalid (fixed count loop, some skipped — count varies but deterministic, fine).
+
+Actually, let me simplify differently: put the speckles only where |sx|>65 and add a few speckles exactly ALONG the seam edges as "broken edge chips"? Over-engineering.
+
+Honestly, a speckle-free band of ~130px total (65 each side) along the crack, with a dark crack line down the middle, will look like the crack region is smoother — geologically plausible, visually fine. And when open, each half's edge region is smooth brown with a dark edge line — looks like the break surface. Actually the break edge SHOULD look different! I can even emphasize: draw a lighter/broken edge band along each half's seam edge: a polyline stroke width 26 in '#b9834a' (lighter) along the crack path offset with each half — reads as the raw broken edge. That turns the "bare band" into a deliberate feature: broken lighter edge. 
+
+So: each half gets an edge stroke along the crack polyline (width 30, color '#c99a5e' lighter brown) drawn after the half poly, then the dark crack line (width 12, '#4a2c12') down the center when closed / or along both edges when open? When open, two light edge bands with a gap of cream between — looks great: broken shell edges.
+
+Implementation: crack polyline points; left edge stroke: crack points shifted by left offset, drawn as connected segments with width 30 color '#c99a5e'. But stroking a polyline with H.line per segment: joints will overlap fine (round caps presumably). Draw segments i→i+1 for all 8, width 30 — the stroke extends ±15 perpendicular; near-seam spots skipped within 65 → edge stroke covers up to ~15+... crack x ±22 + stroke 15 → covers to ±37ish; spots start at 65. Small bare strip ~28px remains between edge stroke and spots. Acceptable — or bump edge stroke width to 44 (±22 → covers to ±44). Spots at 65. Strip 21px. Fine.
+
+Hmm wait, but the edge stroke when drawn at width 44 along the crack — half of it (the outer part) lies over the half's brown, inner part sticks into the gap/over the seam. When closed, the two halves' edge strokes overlap at the seam, then the dark crack line (width 14) draws on top → looks like a crack with lighter damaged zone around it. 
+
+When open: each half shows a lighter band along its broken edge — like the inner rough edge of broken shell. And beyond the edge band, the cream gap with holes. That's a nice "broken shell" look. 
+
+Let me also double check the halves' poly edge vs the edge stroke: the poly edge is exactly the crack polyline; the stroke centered on it covers ±22 — good.
+
+Now spots: generate with |sx| between 70 and 380:
+for(let i=0;i<22;i++){
+  const side=i%2===0?1:-1;
+  const sx=side*(70+H.R(i*2+1)*310);
+  const sy2=(H.R(i*2+2)*2-1)*360;
+  const rr=11+H.R(i*3+13)*19;
+  spots.push([sx,sy2,rr,H.R(i+40)>0.5]);
+}
+Check within circle: sx up to 380, |sy| up to 360 → dist up to sqrt(380²+360²)=523 > 430 ✗. Need roundness: keep if sx²+sy2² < 385². Some skipped → fewer spots. Deterministic. Or clamp: if outside, pull sy2 toward 0: sy2 = sy2*sqrt(max(0,(385²-sx²)))/385... let me do: const maxSy=Math.sqrt(Math.max(0,385*385-sx*sx)); const sy2=(H.R(i*2+2)*2-1)*maxSy; → always inside ✓. 
+
+Similarly holes: dist 95..390 from center, radius up to 15 → max extent 405 < 430 ✓. But holes near the seam (|x|<gap/2 region) — when closed they're hidden; when open they're in the gap — but a hole at x=+30 with the gap spanning crack(y)±... hole visible in gap ✓ fine, holes are on the inner layer, always correct. But a hole partially covered by a half edge — fine, it's behind.
+
+Wait, one thing: holes at dist ≥95 avoid the center where '?' is. '?' at (540,880) = lens (0, -15)... roughly center. Holes start at 95 away ✓.
+
+Also: should the inner layer have holes at all, or should it be a mystery glow? Director: "Make the 'hidden reason' visually distinct inside the shell." Distinct = clearly different from outer brown. Cream + holes is distinct and sets up next scene. Plus '?'. Good.
+
+Now, the top/bottom of the gap: at the gap top (y=-430 area) and bottom, the halves' arc ends — the inner circle r=445 shows behind ✓.
+
+Let me now also reconsider the cam: A.cam('push',p,0.5) — pushes in throughout. With the lens at (540,895) r=425 and push zoom, edges might crop... The cam push presumably scales up around center gradually (maybe 1→1.15). Lens bottom 1320 * 1.15 around center 960? If cam zooms about canvas center (540,960): bottom 1320 → 960+(1320-960)*1.15=1374 — offscreen bottom, but that's cropping, not "content outside y 260..1340" in scene coords. The rule likely refers to scene coordinates. Previous attempt had lens bottom 880+430=1310 with same cam. I'll keep lens bottom ≤1330: center 895, r=425 → 1320 ✓.
+
+Hmm, wait: actually let me reconsider lens r. Content designed for r=430 (crack spans ±430, arcs at 430). If lens r=425, content slightly cropped at edges — fine (crack endpoints at ±430 get clipped 5px — invisible issue since crack reaches the lens edge... the crack endpoints at (0,±430) would be right at the rim; with r=425 the endpoints clip — the crack runs edge to edge, good look actually).
+
+Let me set lens r=425, center (540,895). Top 470, bottom 1320 ✓.
+
+Egg final: eggY=1219, s=4.2 → top 455, bottom 1236. Lens covers 470..1320 — egg top 15px pokes above lens top at x near 540? Egg top at (540,455) — the egg's topmost point. Lens top at (540,470). So a 15px sliver of egg top visible above the lens — actually that's GOOD for connection: you still see a bit of egg + the from-marker maybe. Hmm, but the ring is gone by then. A 15px sliver might look like an artifact. Let me instead make egg final top exactly under the lens: eggY=1235 → top=1235-739=496 (under lens top 470 ✓ covered), bottom=1252 ✓. Egg center=(496+1252)/2=874 — near 850 ✓. And at start: eggY=1150, s=2.8, top=1150-493=657 ✓.
+
+Wait, recompute: 176*4.2=739.2. eggY=1235: top=495.8, bottom=1235+16.8=1251.8 ✓ <1340. Center 873.8. OK.
+
+Hmm, but with cam push, the label at 350... fine.
+
+Also the egg bob ±14: bottom max 1266 ✓.
+
+Now, ring position: ringY=eggY-130*eggS. At grow done: 1235-546=689. Ring r~105: spans 584..794, x 435..645. Egg at that height: center 874, dy=689-874=-185, half-width=277*sqrt(1-(185/378.6)²)... egg half-height=180*4.2/2=378, half-width=132*4.2/2=277.2. (185/378)²=0.2396 → sqrt(0.7604)=0.872 → 241.7. Ring within ±241? Ring x extent 105 < 241 ✓ on shell.
+
+Connector line: from (540, ringY) to (540, 482). At p .55: ringY=689. Line 689→482. Lens top edge at zoomIn z: 895-425z. At z=0.49: edge=487 — line fully covered when z≥0.49, i.e., p≈.68. connK fades .72–.8. Between .68 and .72 the line is under the lens already. Fine — actually the line gets covered bottom-up? No: lens grows from center (540,895) outward — covers the line's BOTTOM first (line bottom 689 is closer to 895). At z where edge=689: z=(895-689)/425=0.485. Hmm same as before — edge rises from 895 to 470 as z goes 0→1; the line spans 482..689; the lens covers y > 895-425z... wait the lens covers the DISC around (540,895) radius 425z: covers y in [895-425z, 895+425z] at x=540. The line portion y in that range is covered. At z=0.3: covers 767..1023 — line covered below 767? Line top 482..689 — not covered yet (689<767). Hmm: 895-425*0.3=767.5 — lens covers y≥767.5 at x=540. Line spans 482..689 — entirely ABOVE 767 → not covered ✗. At z=0.5: covers 682..1108 — line covered from 682 down... line bottom is 689 → tiny bit covered. At z=0.7: covers 597..1193 — line covered 597..689 (bottom part), visible 482..597. At z=0.9: covers 512..1278 — visible 482..512. At z=1: covers 470..1320 — line fully covered ✓. So the line shrinks from the bottom up as the lens grows — exactly the tether effect I wanted ✓. And connK fade .72–.8 handles the tail (at p=.72, z=T.ease(T.seg(.72,.55,.8))=T.ease(0.68)≈0.83 → covers 532..1258; line visible 482..532 partially; fading out). 
+
+But wait — the lens might animate POSITION from `from` to (x,y) as well (if from is the start anchor). Then coverage differs, but roughly similar. OK.
+
+Also the line color '#6b4423' width 10 — over the egg shell (brown '#a9743f'-ish? the egg thing's actual colors unknown — brown egg presumably, since speckled brown shell). A dark brown line on brown egg — visible enough. Maybe use '#4a2c12' darker. OK.
+
+Hmm, actually — wait. Is the egg brown? The narration says shell में, and the zoom shows "brown speckled surface" — the egg is brown-speckled. The 'egg' thing at scale — its appearance is library-defined; likely a brownish egg. The ring color '#fff8e6' cream — visible on brown ✓.
+
+Now the mark '?' position: (540, 880) — lens center is (540,895); '?' slightly above center. In the gap ✓.
+
+Let me reconsider markK timing: openK=T.back(T.seg(p,.88,1)). At p=.92: seg=0.307, T.back(0.307)≈? back overshoots: back(k) typically = 1+2.7*(k-1)³+1.7*(k-1)²... at k=0.307: c3=c1+1=2.70158, c2=c1*c1... f(k)=1+c3*(k-1)³+c1*(k-1)² with c1=1.70158: (k-1)=-0.693: (k-1)³=-0.333, (k-1)²=0.480: f=1+2.70158*(-0.333)+1.70158*0.480=1-0.899+0.817=0.918? That doesn't seem like overshoot from below... Actually back easeOut: f(0.307)≈0.92 — rises fast then overshoots above 1 around k≈0.8? f(0.9): (k-1)=-0.1: 1+2.70158*(-0.001)+1.70158*0.01=1+0.0143=1.014. Hmm overshoot peaks ~1.1 around k=0.75? f(0.75): (-0.25)³=-0.0156*2.70158=-0.0422; (-0.25)²=0.0625*1.70158=0.1063; f=1.064. f(0.5): (-0.5)³=-0.125*2.70158=-0.3377; 0.25*1.70158=0.4254; f=1.0877. So max ~1.09 around k=0.5-0.6. OK so openK: at p=.88→0, rises fast, overshoots to ~1.09 at p≈.94, settles to 1 at p=1. Nice pop.
+
+markK=T.back(A.step(p,.9,1)): at p=.95, k=0.5→1.088. Good pop.
+
+Hmm, but at p=.9, openK=T.back(0.167)=1+2.70158*(-0.833)³+1.70158*(0.833)²=1-1.563+1.180=0.617?? Wait that's a fast rise: at seg=0.167, openK=0.62. Hmm T.back rises very fast early. At p=.89: seg=0.083: (k-1)=-0.917: 1+2.70158*(-0.771)+1.70158*0.841=1-2.083+1.431=0.348. At p=.88: 0. So the shell bursts open quickly between .88 and .92 — dramatic crack-burst. With crack line having grown .78–.88. Good drama. Maybe slightly too fast? openK seg .88–.98 with hold: T.seg(p,.88,.98) then clamp — at p>.98 stays 1 (T.seg clamps presumably). Let me use T.seg(p,.88,.98) so the last 2% settles. And markK A.step(p,.9,1).
+
+Hmm, T.back overshoot on openK means halves separate to 95*1.09=103.5 then settle 95 — subtle wobble ✓.
+
+Now let me also verify crackK timing vs zoomIn: zoom completes at .8; crack grows .78–.88 (starts just before zoom completes — crack begins while lens finishing — fine, or start at .8). Use T.seg(p,.8,.9). openK .9–.98. markK .9–1. Hmm openK and markK overlap — '?' pops as shell opens ✓.
+
+Wait, I earlier said markK .92 — let me do markK=T.back(A.step(p,.91,1)).
+
+Label timing: labelK=T.ease(T.seg(p,.1,.28)) — appears early, persists. ✓ (1 label, ≤2 allowed).
+
+Now count lines. Let me write the final code carefully.
+
+```js
+const T=H.T;
+const grow=T.ease(T.seg(p,.05,.4));
+const bob=Math.sin(t*1.8)*14;
+const eggS=H.lerp(2.8,4.2,grow);
+const eggY=H.lerp(1150,1235,grow)+bob;
+const ringY=eggY-130*eggS;
+const ringK=T.ease(A.step(p,.42,.52))*(1-T.ease(A.step(p,.6,.7)));
+const ringR=105+10*Math.sin(t*6);
+const zoomIn=T.ease(T.seg(p,.55,.8));
+const connK=T.ease(A.step(p,.55,.62))*(1-T.ease(A.step(p,.72,.8)));
+const crackK=T.ease(T.seg(p,.8,.9));
+const openK=T.back(T.seg(p,.9,.98));
+const markK=T.back(A.step(p,.91,1));
+const labelK=T.ease(T.seg(p,.1,.28));
+const crack=[];
+for(let i=0;i<9;i++){
+  const yy=-430+107.5*i;
+  const side=i%2===1?-1:1;
+  const amp=(i===0||i===8)?0:20+H.R(i+7)*20;
+  crack.push([side*amp,yy]);
+}
+const leftHalf=crack.concat([[-215,372],[-372,215],[-430,0],[-372,-215],[-215,-372]]);
+const rightHalf=crack.concat([[215,372],[372,215],[430,0],[372,-215],[215,-372]]);
+const spots=[];
+for(let i=0;i<22;i++){
+  const side=i%2===0?1:-1;
+  const sx=side*(70+H.R(i*2+1)*310);
+  const maxSy=Math.sqrt(Math.max(0,148225-sx*sx));
+  const sy2=(H.R(i*2+2)*2-1)*maxSy;
+  spots.push([sx,sy2,11+H.R(i*3+13)*19,H.R(i+40)>0.5]);
+}
+const holes=[];
+for(let i=0;i<15;i++){
+  const ang=H.R(i*2+101)*6.283;
+  const dist=95+Math.sqrt(H.R(i*2+102))*290;
+  holes.push([Math.cos(ang)*dist,Math.sin(ang)*dist,7+H.R(i+130)*8]);
+}
+const drawShell=()=>{
+  H.ellipse(0,0,445,445,'#efe0c2');
+  for(let i=0;i<holes.length;i++){
+    const hl=holes[i];
+    H.ellipse(hl[0],hl[1],hl[2],hl[2],'#d9c096');
+    H.ellipse(hl[0],hl[1],hl[2]*.45,hl[2]*.45,'#c2a274');
+  }
+  const off=95*openK;
+  const dy=14*openK;
+  H.poly(leftHalf.map(pt=>[pt[0]-off,pt[1]-dy]),'#a9743f');
+  H.poly(rightHalf.map(pt=>[pt[0]+off,pt[1]+dy]),'#a9743f');
+  for(let i=0;i<8;i++){
+    H.line(crack[i][0]-off,crack[i][1]-dy,crack[i+1][0]-off,crack[i+1][1]-dy,'#c99a5e',40);
+    H.line(crack[i][0]+off,crack[i][1]+dy,crack[i+1][0]+off,crack[i+1][1]+dy,'#c99a5e',40);
+  }
+  for(let i=0;i<spots.length;i++){
+    const sp=spots[i];
+    const sgn=sp[0]>=0?1:-1;
+    H.ellipse(sp[0]+sgn*off,sp[1]+sgn*dy,sp[2],sp[2]*.8,sp[3]?'#8a5a2b':'#c99a5e');
+  }
+  const prog=crackK*8;
+  for(let i=0;i<8;i++){
+    if(prog>i){
+      const k2=H.clamp(prog-i,0,1);
+      H.line(crack[i][0],crack[i][1],H.lerp(crack[i][0],crack[i+1][0],k2),H.lerp(crack[i][1],crack[i+1][1],k2),'#4a2c12',14);
+    }
+  }
+};
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('egg',540,eggY,eggS);
+if(connK>0.02)H.line(540,ringY,540,482,'#4a2c12',10*connK);
+if(ringK>0)A.fx('ring',{x:540,y:ringY,radius:ringR,k:ringK,color:'#fff8e6'});
+A.fx('zoom',{from:[540,ringY],x:540,y:895,r:425,k:zoomIn,draw:drawShell});
+if(markK>0)A.fx('mark',{text:'?',x:540,y:880,color:'#5b3413',k:markK});
+T.label('shell का राज़',540,350,labelK);
+```
+
+Wait — issue: the edge strokes ('#c99a5e' width 40) are drawn AFTER the halves but BEFORE spots. The edge stroke extends ±20 perpendicular from the crack line. Spots start at |sx|≥70. Crack amp up to 40. Edge stroke outer reach: crack x + 20 → up to 60. Spots at 70 ✓ no overlap conflict. But spots with r up to 30 at sx=70: extends inward to 40 — overlapping the edge stroke region (edge stroke reaches 60 at bulges)... spot drawn AFTER edge stroke → spot on top, might overlap the light edge band. Minor. Bump spots to |sx|≥80: sx=side*(80+H.R*300). Edge reach max 60, spot inner reach 80-30=50 — still slight overlap at bulges (60 vs 50). Reduce crack amp: 16+H.R*18 → max 34; edge reach 54; spots at 80-30=50 — 4px overlap worst case. Negligible. Or reduce spot max r to 26: 11+H.R*15. inner reach 80-26=54 = edge reach 54. OK fine, tiny overlaps are invisible anyway since both are browns. Don't over-engineer. I'll use amp 18+H.R(i+7)*18 (max 36), spots 80+H.R*300, r 11+H.R*17 (max 28).
+
+Hmm wait, also: when closed (openK=0), the edge strokes (width 40, light '#c99a5e') along the seam + dark crack line (width 14) on top → a light band ~40px wide with dark crack line — looks like a highlighted crack zone ✓ good, this also solves the "bare band" since it looks intentional.
+
+But careful: the edge strokes when closed are drawn at the seam — they're drawn over BOTH halves' territory (stroke ±20 across seam) ✓ fine.
+
+When open: left edge stroke at crack-off, right at crack+off, each ±20 → light bands on each half's edge, gap between them: gap between stroke inner edges = 2*off - 2*20 - (crack variation)... at off=95: inner edges at crack±(95-20)=crack±75 → gap 150 wide minus crack bulge effects ✓ cream shows with holes ✓.
+
+Now — the dark crack line: drawn only up to crackK progress; once open (openK>0), should the dark line still show? It's drawn at the UNOFFSET seam position (crack[i] without off) — when halves open, the dark line would float in the middle of the gap ✗! Fix: draw the dark crack line only when openK is small, or offset it with the halves... Actually once open, the edges have the light bands; the dark line should disappear or split. Simplest: draw dark line with alpha... no alpha. Draw dark line only if openK<0.05? Then it vanishes instantly as halves move — acceptable since the opening motion draws the eye. Or: draw the dark line split: left portion of it on left half edge (at crack-off), right on right half — i.e., draw two dark lines width 8 along each half's edge inner side? Actually the light edge band already defines the edges. Let me draw the dark crack line only while openK===0... but crackK completes at .9 exactly when openK starts — so dark line completes then immediately halves move. Transition: draw dark line at reduced width as openK grows: width 14*(1-openK) — shrinks away ✓ smooth. And when openK>0, also draw thin dark lines (width 6) along the inner side of each light band for edge definition: at crack±(off) with... hmm, keep it simple: dark crack line width 14*(1-openK) at center; plus when openK>0, dark edge lines width 7 along each half's crack edge (offset with halves) to give the broken edges depth:
+
+for(let i=0;i<8;i++){
+  H.line(crack[i][0]-off,crack[i][1]-dy,crack[i+1][0]-off,crack[i+1][1]-dy,'#c99a5e',40);
+  H.line(crack[i][0]+off,...,'#c99a5e',40);
+}
+then dark edges:
+if(openK>0){ for i: H.line(left edge, '#6b4423', 8); H.line(right edge,...) }
+Hmm, that's more lines of code. Alternatively skip dark edges when open — the light band against brown half already gives an edge. The light band (#c99a5e) vs half (#a9743f) — decent contrast, edge visible. And against cream gap — visible. OK skip extra dark edges. Just the shrinking center crack line.
+
+Actually wait, when openK>0 the center dark line shrinks (width→0 at openK=1) while floating at seam center — during the opening (openK .0→1 over .1s of p... p .9–.98) the dark line at width 14*(1-openK) sits at the seam center between the separating halves — it reads as the crack "dust" — fine for 0.08 of p. OK.
+
+Hmm, actually simpler: draw the dark crack line offset by half? No — keep as is, it's fine.
+
+Now, another check: the zoom draw when zoomIn is small — if the fx scales content, everything scales together ✓. If the fx instead reveals with a growing circular clip without scaling content, content is full-size from start, revealed by growing circle — also fine.
+
+The `from:[540,ringY]` — ringY bobs; if fx animates lens from `from` to (x,y), the start point bobs slightly — fine.
+
+Now, potential problem: the fx('zoom') draws even when k=0? If it draws the lens at r=0 or skips — presumably skips at k=0. Previous attempt passed k=zoomIn which is 0 until .6 — and director didn't complain about a stray circle early. ✓.
+
+Also the ring fx: {radius, k} — radius is the ring radius; k the animation. I pass radius=ringR (pulsing) ✓.
+
+Check label: T.label('shell का राज़',540,350,labelK) — 3 words, size ≥48 handled by label presumably. Position x=540 within 80..1000 ✓, y=350 within 260..1340 ✓, not on face (no people) ✓, not on the egg (egg top 496 at end; label ~350±40 → up to 390 <496 ✓... wait at end egg top is 496 but lens top is 470; label bottom 390 < 470 ✓).
+
+Hmm wait, actually at end, is anything at y 350? No — clear ✓.
+
+Check mark '?' at (540,880): inside lens ✓, inside y bounds ✓.
+
+Now — "No decoration made of random circles, lines or rectangles": my speckles/holes are meaningful (shell speckles
+
+22:44:07 #66 REJECTED | scene 4 rewrite: code must be 100 to 12000 characters
+22:44:07 [parallel] rejected: 3 | code must be 100 to 12000 characters
+22:44:07 [parallel] 3 | z-ai/glm-5.3-flash
+22:44:07 #71 sent | scene 4 rewrite | nvidia | key 1 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #71 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+----- #71 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('microview',{time:'day'})
+A.thing('egg',x,y,scale)  single egg | at scale 1 it is 132x172px, reaching 176px above and -4px below the given y
+A.fx('zoom',{..})  round magnified view of a detail; {from:[x,y],x,y,r,k,draw:()=>{}} draw uses 0,0 as centre
+A.fx('ring',{..})  pulsing highlight ring round x,y; {radius,k}
+A.fx('mark',{..})  big ? or ! popping; {text,x,y,color}
+
+SCENE 4 of 12
+Narration: इसका reason छिपा है — अंडे के shell में।
+Viewer must understand: The reason is hidden in the egg's shell
+What happens: The floating egg fills the frame against a microscopic backdrop; a pulsing ring highlights its shell, the view zooms deeper into the brown speckled surface, and a question mark pops.
+Labels: ["shell का राज़"]
+Before it: Comparison: one egg lies at the bottom, another floats on the surface
+After it: Shell is not sealed — thousands of tiny holes like a sponge
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 5 of 10. Problems: Make the egg shape clearly visible in the first frame, not just a dot; Show the shell cracking or opening in the final frame to reveal the hidden reason; Add visual connection between the egg and the brown substance; Make the 'hidden reason' visually distinct inside the shell. Keep what works and fix these:
+const T=H.T;
+const come=T.ease(T.seg(p,.05,.42));
+const bob=Math.sin(t*1.8)*14;
+const eggY=H.lerp(1520,1240,come)+bob;
+const eggS=H.lerp(1.1,4.5,come);
+const ringIn=T.ease(A.step(p,.45,.58));
+const zoomIn=T.ease(A.step(p,.6,.88));
+const ringK=H.clamp(ringIn-A.step(p,.6,.72),0,1);
+const ringR=150+12*Math.sin(t*6);
+const markK=T.back(A.step(p,.88,1));
+const labelK=T.ease(T.seg(p,.12,.32));
+const drawShell=()=>{
+  H.ellipse(0,0,660,660,'#a9743f');
+  H.ellipse(-160,-180,150,90,'#b9834a',-.4);
+  for(let i=0;i<26;i++){
+    const ang=H.R(i*2+1)*6.283;
+    const dist=H.R(i*2+2)*560;
+    const sx=Math.cos(ang)*dist;
+    const sy=Math.sin(ang)*dist;
+    const sr=10+H.R(i*3+13)*26;
+    H.ellipse(sx,sy,sr,sr*.75,H.R(i+40)>.5?'#8a5a2b':'#c99a5e',ang);
+  }
+};
+A.bg('microview',{time:'day'});
+A.cam('push',p,.5);
+A.thing('egg',540,eggY,eggS);
+A.fx('ring',{x:540,y:600,radius:ringR,k:ringK,color:'#fff8e6'});
+A.fx('zoom',{from:[540,600],x:540,y:880,r:430,k:zoomIn,draw:drawShell});
+A.fx('mark',{text:'?',x:845,y:430,color:'#7a3b12',k:markK});
+T.label('shell का राज़',540,360,labelK);
+
+The last answer was rejected: code must be 100 to 12000 characters. Fix that and give the full answer again.
+
+22:48:08 #68 ended | HTTP 200 | 477.5 s | 24 reply characters | finish: length | FLAG: CUT OFF at the size limit
+HTTP status: 200 | seconds: 477.5 | first output after (s): 39.4 | finish reason: length | reply headers: {'X-Request-Id': '17f44bd2-f49e-4a15-87c7-2a195a057095'}
+----- #68 REPLY -----
+=== SCENE 11 ===
+const T
+----- #68 THINKING -----
+Let me analyze the requirements:
+
+Scene 11 of 12: Hindi reel about egg freshness test. The verdict: egg standing upright on the bottom = old — boil and use it.
+
+Problems from director:
+1. Make the egg clearly stand upright on the bowl's bottom in the final frame, not floating in the middle.
+2. Add a visible water surface line so the egg's position relative to the bottom is clear.
+3. Remove the small pot and steam in the final frame to reduce clutter and focus on the egg.
+4. Show the egg transitioning from floating (start) to standing upright (end) to convey the change over time.
+
+The bowl: K.bowl(x,y,scale,t) centred at x,y, about 400px at scale 1, wide clear glass bowl seen from side, half full of pale blue water with a visible waterline, big enough that egg inside can be watched sinking or floating.
+
+So at scale 1.5, bowl is ~600px. Bowl centred at (540, 900). The bowl is 400px at scale 1 — probably 400px wide? Let's think: "wide clear glass bowl seen from the side, half full of pale blue water with a visible waterline". So the bowl is 400px (width probably) at scale 1. Height maybe ~250-300px? Half full of water.
+
+The egg: at scale 1 it is 132x172px, reaching 176px above and -4px below the given y. So A.thing('egg',x,y,scale) — y is the bottom-ish (actually 4px below y). So egg bottom at y.
+
+The egg needs to stand upright on its tip at the bottom of the bowl. The bowl is centred at (540,900) at scale 1.5 → 600px wide, so height maybe 1.5 * ~280 = 420px? Bowl bottom would be around 900 + 210 = 1110? Hmm, we don't know exact bowl geometry. Let's estimate: a bowl seen from the side, 400px wide, maybe 260px tall. Centred at (540,900) means it spans y from 900-130=770 to 900+130=1030 at scale 1. At scale 1.5: 600 wide, 390 tall, spans 705 to 1095. Half full of water → waterline around y=900.
+
+Egg at scale 1.1 (from previous code) is 145x189. Egg bottom at y. For egg to stand on bowl bottom: bowl bottom interior around y ≈ 1080 (leaving glass thickness). Egg bottom should be ~1085.
+
+Waterline: bowl half full, so waterline at ~900 (centre). Egg standing upright: egg height 189, top at 1085-189 = 896, so egg top just at waterline. That's nice — egg stands on bottom, tip at bottom, top just below/at water surface. Actually for "standing upright on the bottom", the egg should be mostly submerged but standing on the bottom. Hmm, but wait — actually the physics: old egg stands upright (tip down) on the bottom. So egg bottom (tip) at bowl bottom.
+
+But the director said "not floating in the middle" — the previous code had eggY from 820 to 1055 with bowl at (540,900,1.5). If bowl bottom interior is around 1080, egg at 1055 is floating slightly above bottom. Fix: egg final Y ≈ 1080.
+
+Also "Show the egg transitioning from floating (start) to standing upright (end)". So start: egg floating near the waterline (upright or tilted?), then it sinks and settles upright on the bottom with a tip-stand. Actually the previous scene (verdict 1) had egg lying flat = fresh. This scene: egg settles upright standing on its tip. The narration: "जो पानी में खड़ा हो जाए, वो पुराना है" — the one that stands in water is old.
+
+So beats:
+1. Egg floats (maybe tilted, near surface) — actually for the transition, maybe the egg starts floating (bobbing at waterline) then sinks down and rotates to stand upright on its tip at the bottom.
+2. Egg sinks and rotates to vertical, tip touching bottom.
+3. Tag pops: "पुराना — उबालो".
+4. Maybe cooker appears briefly mid-scene but disappears at end? Director said "Remove the small pot and steam in the final frame". So we could show the cooker earlier (as a hint to boil) and have it leave, OR just not show it at all. The scene description says "a steaming pressure cooker appears at the side hinting to boil it first." But the director says remove it in the final frame to reduce clutter. So show cooker appearing mid-scene (maybe sliding in from side during the sink), then sliding out before the tag/end. Or show it small and have it exit. Hmm.
+
+Actually, the tag text is "पुराना — उबालो" (old — boil). The cooker hints boiling. To keep the "boil" idea without clutter at the end, we can have the cooker slide in from the left around the time the tag appears, then slide back out. But the tag is at the end... Alternatively, cooker appears during the middle beat and exits before final. Let me think about timing:
+
+- p 0.0–0.35: egg floats at waterline, bobbing with t. Maybe slightly tilted.
+- p 0.3–0.6: egg sinks and rotates to upright, tip lands on bowl bottom with a small back overshoot.
+- p 0.55–0.75: cooker slides in from left at ground level, steam visible (K/A.thing('cooker') includes steam), hinting "उबालो".
+- p 0.8–1.0: cooker slides back out; tag pops "पुराना — उबालो" over the egg.
+
+Hmm, but tag should stay in final frame (it's the verdict label). The cooker exits. That satisfies "remove the small pot and steam in the final frame".
+
+Alternatively, cooker appears early-mid and leaves. Let's do: cooker slides in at p .55–.7, stays till .82, slides out by .95. Tag pops at .78–.9.
+
+Actually wait — the tag with pointer to the egg. Tag at y=400 with to:[540,860] pointing to egg. Keep that.
+
+Water surface line: The bowl helper K.bowl already draws "a visible waterline" per its description: "half full of pale blue water with a visible waterline". So the waterline is drawn by K.bowl. But director said "Add a visible water surface line so the egg's position relative to the bottom is clear." Maybe K.bowl's waterline exists but wasn't clear enough, or maybe we should emphasize it. We can't redraw what K.bowl draws ("Never redraw by hand something they draw"). But we could add a subtle highlight? Hmm — "Never redraw by hand something they draw." K.bowl draws the waterline. So we shouldn't draw our own water line. But the director asks to add a visible water surface line...
+
+Maybe the issue is that the egg floating in the middle made it ambiguous. The fix: position the egg so its relation to the bottom is clear — egg tip touching the bottom. And maybe we can add a small "dip" ripple or a marker? Actually we could draw a subtle horizontal line as a "depth marker"? That would be redrawing the waterline. Hmm.
+
+Alternative: use T.label or a small tag "तली" (bottom)? No, labels limited to at most 2 labels, 1-3 words. We have "पुराना — उबालो" as one label. Could add a second small label like "पानी की सतह"? That's clutter.
+
+Better approach: draw the waterline ourselves? The rule says never redraw by hand something the library calls draw. K.bowl draws a waterline. So drawing another line would be a duplicate. But the director explicitly asked "Add a visible water surface line". Perhaps the earlier attempt's bowl at scale 1.5 centred at (540,900) — the waterline is drawn by K.bowl but maybe it's subtle. Since we can't redraw, the best we can do is position the egg clearly relative to bottom and waterline: egg starts floating with its top above the waterline (clearly at the surface), then sinks to stand on the bottom (tip at bottom, below waterline). The contrast makes both references clear.
+
+Hmm, but maybe we can add a small fx ripple at the water surface when the egg sinks? A.fx options unknown; there's 'tag', 'flow' in examples. Maybe 'ripple'? Risky. The available fx names aren't enumerated. The example used 'flow' with from/to. I could use A.fx('ripple',...) but if it doesn't exist, it might error or do nothing. Safer to stick with 'tag' only, maybe 'flow' for a downward arrow showing sinking? Actually a T.arrow from the floating egg down to the bottom could show the motion. T.arrow(x1,y1,x2,y2,k,color,width) — draws an arrow with progress k. That's a clean way to show "sinks down". But is an arrow decoration? It conveys cause→change, that's fine and used in the library.
+
+Actually, let me reconsider: the transition floating→standing. Start: egg floating upright-ish at the waterline (bobbing). Then it slowly tilts and sinks, tip touching bottom, ending standing on its tip. The rotation from tilted to vertical with T.back gives a nice settle.
+
+Wait — physically, an old egg stands on its tip? Actually in the float test, an old egg stands upright on the bottom (blunt end up, tip down? or stands tilted?). Commonly: fresh egg lies flat; older egg stands vertically (narrow end down); bad egg floats. The scene says "settles upright, standing on its tip at the bottom". So tip down, standing vertically.
+
+The egg sprite: 132x172 at scale 1, reaching 176px above and -4px below given y. So it's taller than wide — drawn as an upright egg by default? 132 wide, 172 tall. So default orientation is vertical (standing). Reaching 176 above y (a bit more than 172 due to rounding/outline) and -4 below.
+
+For floating start: egg could be tilted (rotated ~1.2 rad) floating near surface, like it's drifting. Then it rights itself and sinks. Actually the previous attempt had rot from 1.25 to 0 — starting tilted, ending vertical. And eggY from 820 to 1055. Director says final should be standing ON the bottom, not floating in the middle. So final eggY should place the tip at the bowl's bottom interior.
+
+Bowl geometry: K.bowl centred at (x,y), 400px at scale 1. "wide clear glass bowl seen from the side, half full of pale blue water". A side-view bowl: width 400, height maybe ~240–280. Let's guess height ≈ 260 at scale 1 (top rim to bottom). Half full → waterline at centre height? If bowl centred at y=900 at scale 1.5, and total height ~ 260*1.5 = 390, bowl spans 900±195 → 705 to 1095. Bottom interior ≈ 1095 - glass thickness (~10*1.5=15) ≈ 1080. Waterline: half full → around y = 900 (centre). Hmm, "half full" — water fills half the bowl's height, so waterline at 900 (the vertical centre) if bowl is centred. That's convenient.
+
+Egg at scale 1.1: height ≈ 189. Standing on bottom: egg bottom y ≈ 1080. Top ≈ 891 — just above the waterline at 900? Slightly. Hmm, that means the egg tip stands on the bottom and the top pokes just above the waterline. That's fine and actually makes both references visible: tip clearly on bottom, top near surface.
+
+But wait — an old egg standing on the bottom is fully submerged typically. If the top pokes out, it might look like floating. Let me reconsider bowl height. Maybe the bowl is 400 wide and ~300 tall? Then at 1.5: 450 tall, spans 675–1125, bottom interior ~1110, waterline ~900. Egg bottom at 1105, top at 916 — just below waterline. Good.
+
+I don't know exact geometry. Risky. Let me pick scale 1.4 and centre (540, 880)? Let's compute with assumptions.
+
+Actually, since K.bowl is "about 400px at scale 1" — that's probably the width. Typical bowl aspect: width 400, height ~250 (side view of a wide bowl). Let me assume height ≈ 250–280.
+
+To be safe, let me place the bowl lower and bigger: K.bowl(540, 950, 1.6). Width 640, height ~400-450. Spans y 750–1150 (if height 250*1.6=400). Bottom interior ≈ 1150-20 = 1130. Waterline ≈ 950 (centre). Egg at scale 1.15: height ~198. Standing: bottom at 1125, top at 927 — below waterline 950. 
+
+But everything must stay inside y 260..1340. Bowl bottom 1150 fine.
+
+Hmm, but I'm guessing the bowl's height. If the bowl is actually shorter (e.g., 400 wide, 220 tall), at 1.6 → 352 tall, spans 774–1126, bottom interior ~1105. Egg bottom at 1125 would poke through the glass. Risky.
+
+Alternative approach: make the egg's final position derived from bowl params so it lands "at the bottom" as best we can estimate. Since we can't know exactly, choose conservative: bowl centred at (540, 920), scale 1.5. Assume bowl half-height ~ 190–210 at 1.5 (i.e., bowl height 250–280 at scale 1). Bottom interior ≈ 920 + 195 - 15 ≈ 1100. Egg bottom at ~1095. If the bowl is a bit taller, egg floats slightly above bottom again — the exact problem the director flagged. If a bit shorter, egg clips into glass slightly — less noticeable? Hmm.
+
+Actually wait. Let me reconsider. The director's complaint: "egg clearly stand upright on the bowl's bottom in the final frame, not floating in the middle". Previous: bowl(540,900,1.5), egg final y=1055. If bowl bottom interior is ~1080–1100, egg at 1055 floats 25–45px above bottom — visible gap. So the fix: egg final y ≈ 1080–1095. The previous attempt presumably had the bowl drawn and the egg 25-45px above the interior bottom. So bottom interior is likely around 1080–1100 for bowl(540,900,1.5). Let me set bowl(540,910,1.5) and egg final y = 1092? Hmm.
+
+Let me think again: bowl 400px at scale 1 — if that's the diameter/width, and it's a bowl (hemispherical-ish side view), height might be ~200–240. At 1.5: 300–360 tall. Centred at 900: spans 720–1080 (if 360) or 750–1050 (if 300). Bottom interior ≈ 1050–1080 minus glass ≈ 1035–1065. Previous egg final 1055 might have been roughly at the bottom already?? But director says it looked floating in the middle. Hmm, maybe the bowl is taller.
+
+Alternatively "about 400px" might refer to overall size (height?). If height 400 at scale 1 → 600 at 1.5, spans 600–1200 centred at 900. Bottom interior ~1180. Egg at 1055 = way floating in the middle. That matches the director's complaint better! A bowl 600px tall and maybe 500-600 wide? "Wide clear glass bowl" — 400px might be height? Hmm, "about 400px at scale 1: wide clear glass bowl" — ambiguous.
+
+Given the complaint "floating in the middle", with egg final y=1055 and bowl centred 900 scale 1.5: if bowl spans 600–1200, middle is 900; egg centred around 1055-95=960... roughly middle-ish. So likely the bowl is big: ~600px tall at 1.5 (400 at scale 1 height). Width maybe similar or wider.
+
+Let me design with bowl(540, 900, 1.5) kept (it worked compositionally), and assume bowl spans roughly y 620–1180 (height ~560–600), interior bottom ≈ 1160, waterline ≈ 900 (half full → centre). Egg standing: bottom at ~1155, top at 1155-195 ≈ 960 — below waterline 900? No wait, 960 > 900 means top is below the waterline (y grows downward). Top at 960 is 60px below the surface. Good — fully submerged, standing on bottom.
+
+Floating start: egg bobbing at the surface: egg centre near waterline 900, so bottom at ~985, top at ~790 (above water). With tilt.
+
+Hmm, but if my bowl-height assumption is wrong the other way (bowl only 300 tall at 1.5, spans 750–1050), then egg bottom at 1155 would be below the bowl — terrible. Which assumption is safer?
+
+The director said the egg was "floating in the middle" at eggY=1055 (egg occupying ~960–1055). For that to read as "in the middle" of the bowl (not near the bottom), the bowl's bottom must be well below 1055 — say interior bottom ≥ 1120. So bowl spans at least down to ~1130. With centre 900, bowl half-height ≥ 230 → bowl height ≥ 460 at scale 1.5 → ≥ 307 at scale 1. And waterline "half full" would be around (620+1180)/2 = 900 if height 560. OK.
+
+So: bowl height at scale 1 is somewhere ≥ ~310. "About 400px" — likely height 400, width maybe 460–500? A wide bowl: width > height. Let's say width ~460, height ~400 at scale 1. At 1.5: 690 wide, 600 tall. Centred (540,900): spans x 195–885, y 600–1200. Interior bottom ≈ 1200 - 20 ≈ 1180. Waterline at 900.
+
+Egg final: bottom at ~1172 (tip on interior bottom). Top at ~977. Fully submerged (waterline 900). 
+
+But hold on — everything must stay inside y 260..1340: bowl bottom 1200 OK.
+
+Hmm wait, but the scene rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The bowl at 690x600 fits. Good.
+
+But there's uncertainty. Let me hedge: place egg final bottom at ~1165. If interior bottom is 1180, egg floats 15px — barely noticeable, and with the tip nearly touching it reads as standing. If interior bottom is 1150, egg sinks 15px into glass — the glass thickness might absorb it. Hmm.
+
+Alternatively, reduce risk by making the egg bigger relative to the bowl so it clearly spans from bottom to near-surface: egg scale 1.3 → height 224. Bottom at 1165, top at 941. 
+
+Actually, you know, let me think about what's most robust: The key visual is the egg's tip touching the bottom. Even if my estimate is off by 20px, the composition still reads. The previous attempt's gap was likely ~100+px. I'll aim for egg bottom ≈ 1160 with bowl(540,900,1.5).
+
+Hmm, wait. Let me reconsider the bowl size once more. "K.bowl(x,y,scale,t) centred at x,y, about 400px at scale 1: wide clear glass bowl seen from the side, half full of pale blue water with a visible waterline, big enough that an egg inside can be watched sinking or floating."
+
+"big enough that an egg inside can be watched sinking or floating" — egg is 132x172 at scale 1. For the egg to float and sink visibly inside, the bowl's water depth should be ≥ ~2 egg heights? Not necessarily, but the bowl should be comfortably bigger than the egg. If bowl is 400 wide × 400 tall at scale 1, at 1.5 → 600×600. Egg at 1.2 → 158×206. Water depth 300 (half of 600). Egg 206 tall fits well.
+
+I'll commit: bowl(540, 900, 1.5) → spans ~y 600–1200, waterline ~900, interior bottom ~1175.
+
+Egg final: tip at y ≈ 1168. Egg scale 1.2: height ~206 (reaching ~211 above y). Top ≈ 957. Below waterline by 57px. Good.
+
+Egg start (floating): bobbing at surface. Egg centre around waterline: bottom at ~975, top at ~769 (above water by 131). Tilted ~0.5 rad? Actually floating eggs float tilted or sideways at the surface. Let's start tilted at ~1.1 rad (nearly horizontal, like the fresh egg from the previous scene but at the surface), then rotate to 0 (vertical) while sinking. That shows: floating → sinking → standing upright. 
+
+Wait, but the previous scene (verdict 1) had the egg lying flat on the bottom = fresh. This scene starts with floating. A tilted/horizontal float at the surface is distinct from lying on the bottom. Good.
+
+Timing beats:
+- Beat 1 (p 0–0.3): egg floats at surface, bobbing with t (idle motion). Maybe small tilt wobble.
+- Beat 2 (p 0.3–0.62): egg sinks: y from float position to bottom; rotation from tilted to 0 with T.back for the settle pop. Maybe a tiny squash? No, keep simple.
+- Beat 3 (p 0.55–0.8): cooker slides in from left at ground (y 1290), steam hinting "उबालो". Then slides back out p 0.86–0.98 so the final frame is clean (director: remove pot and steam in final frame).
+- Beat 4 (p 0.72–0.88): tag pops: "पुराना — उबालो" at top, pointing to egg.
+
+Wait, but if the cooker slides out at the same time as the tag pops, the viewer sees cooker → it leaves → tag remains. The message "उबालो" is in the tag text anyway. Good.
+
+Hmm, actually should the cooker appear at all? The scene description says it should ("a steaming pressure cooker appears at the side hinting to boil it first"), and the director only said remove it from the FINAL frame. So yes: appear mid-scene, exit before the end. 
+
+Coocker at scale 1 is 276x268, reaching 272 above y. At ground 1290, scale 0.9 → 249 tall, top at 1041. It sits at x from left: slides from -200 to 170 (previous used cx final 170, scale .75). At x=170 with width ~207 (276*0.75), spans x 66–273. Bowl spans x 195–885 (if 690 wide). Overlap slightly with bowl left edge. Hmm. Maybe scale 0.8 and final x 150. Bowl left edge ~195. Cooker at 150 spans ~40–260. Overlaps bowl edge by 65px. The bowl is drawn... order matters: draw bowl first, then cooker → cooker in front. Slight overlap OK, or place cooker further left: x=120, spans 10–230. Still overlaps a bit. The bowl is wide (690). Maybe scale 0.7: width 193, at x=110 spans 14–207. Fine — slight overlap with bowl's lower-left is acceptable since bowl bottom is curved (narrow at bottom). Actually a bowl is narrow at the bottom! At y~1100 (cooker top area), the bowl's glass is near its centre x. So overlap is minimal. Good.
+
+Actually, wait: should the cooker be at ground y=1290? Rule: "People and objects stand on the ground near y=1290 or are clearly floating." Yes, cooker at 1290.
+
+But hold on — the bowl bottom is at ~1200, and the cooker at ground 1290 with height ~190 (scale .7 → 268*.7=188, top at 1102). The bowl would appear to float above the ground? The bowl is the main subject, centred at 900 — it's "clearly floating" / it's a tabletop composition. Hmm, the rule says objects stand on ground near 1290 OR are clearly floating. The bowl centred at (540,900) is clearly a floating/table composition — previous attempt did the same and director didn't complain about that. Keep.
+
+Actually, maybe add a subtle table? No — no extra decoration. The chalkboard bg + bowl is fine. Previous attempt scored issues only on the listed items.
+
+Now the water surface line: K.bowl draws a visible waterline. The director asked to "add a visible water surface line so the egg's position relative to the bottom is clear". Since K.bowl already draws it, maybe the issue was that with the egg floating in the middle, the waterline wasn't salient. To emphasize without redrawing: I could add a small fx or arrow showing the sink path from surface to bottom — that makes the surface and bottom references explicit. T.arrow(540, 780, 540, 1140, k, color, width) — a downward arrow during the sink beat. That shows motion from near-surface to bottom. Is that "decoration made of random lines"? No — it conveys the change (cause→change). Arrows are part of the vocabulary (T.arrow exists). 
+
+Hmm, but an arrow over the bowl might clutter. Alternatively, a ripple at the surface when the egg submerges? A.fx names unknown beyond 'tag' and 'flow'. I'll use T.arrow — it's explicitly available and safe.
+
+Actually, let me reconsider: maybe a better "water surface" emphasis: when the egg sinks below the surface, draw a small ellipse ripple at the waterline at the egg's x? That's hand-drawing water — K.bowl draws water; a ripple is arguably an fx, not a redraw. But risky and could look like random decoration. The arrow is cleaner: from the floating egg position down to the standing position, drawn progressively during the sink. Then it can fade? T.arrow with k — after k=1 it stays. Maybe keep it only during the sink: draw arrow with k = seg(p,.32,.5), and it could remain — a static arrow pointing down at the egg... might read as "this egg sank". Acceptable. Or I can make it disappear by... T.arrow probably doesn't support fade. I could just let it persist; it points from surface to the egg — reinforces "it went DOWN to the bottom". Actually that's helpful for the verdict: standing on the bottom.
+
+Hmm, but the director wanted less clutter in the final frame (removed pot/steam). An arrow might also clutter. Let me make the arrow only during the sink beat and then have it gone. Can I? T.arrow(x1,y1,x2,y2,k,color,width) — k is progress. If I pass k=0 after the sink... k=0 might draw nothing (a dot?). Probably draws nothing or a point. Risky. Alternative: wrap in T.at with scale? No.
+
+Alternative: skip the arrow; instead, show the transition clearly through the egg's motion itself (float → sink → tip-stand with T.back overshoot). The egg starting at the surface (top above waterline) and ending with tip on the bottom inherently shows both references. Plus the bobbing idle motion at the start makes "floating" obvious.
+
+Actually — here's a cleaner idea for the waterline emphasis: the tag pointer. The tag "पुराना — उबालो" points to the egg at the bottom. Fine.
+
+Let me also consider adding a second label? "तली पर खड़ा" (standing on the bottom)? That's 2 words... "खड़ा है" hmm. The given Labels list is ["पुराना — उबालो"]. Only one label needed. At most 2 labels allowed but the scene spec gives one. I'll use just the one.
+
+Wait, actually — maybe two labels could help the silent viewer: "तैरता अंडा"? No — keep to the spec's label. The spec says Labels: ["पुराना — उबालो"]. One label.
+
+Now, the "cause, then change, in 2 or 3 timed beats":
+- Beat 1: egg floats (cause: it's old → it floats/stands... hmm actually the cause here is the egg's age; the test shows it). The visual story: egg floats at surface → sinks and stands on tip → verdict tag + boil hint.
+- Actually wait: an old egg STANDS on the bottom, it doesn't float. A spoiled egg floats. So why does this scene start with the egg floating? The director said: "Show the egg transitioning from floating (start) to standing upright (end) to convey the change over time." Hmm — physically, when you drop an old egg in water, it may first bob/sink slowly and then settle upright. The director wants float→stand transition. OK, follow the director: start floating (maybe it settles down), end standing on tip.
+
+So: egg starts floating at the surface (bobbing), then slowly sinks while rotating upright, tip touches bottom with a slight overshoot settle (T.back), stands. Then tag + cooker hint.
+
+Idle motion with t: bobbing at the start (y += sin(t*3)*8 while floating), and after settling, a very subtle sway? Once standing on its tip, it should be still (maybe a tiny wobble right after landing). I can add a small wobble: rot += sin(t*10)*0.06*(1-settledK) — decaying wobble after landing. Nice touch.
+
+Let me now write the code.
+
+Variables:
+```js
+const T=H.T;
+const floatK=T.ease(T.seg(p,0,.18));
+const sink=T.ease(T.seg(p,.3,.6));
+const right=T.back(T.seg(p,.42,.66));
+const wobble=Math.sin(t*9)*.05*(1-T.seg(p,.66,.85));
+const tagK=T.back(T.seg(p,.7,.86));
+const cookIn=T.ease(T.seg(p,.5,.64));
+const cookOut=T.ease(T.seg(p,.84,.97));
+```
+
+Wait — no Math.random, no while loops. Math.sin is fine (t-based idle). Math functions allowed? The rules say no Math.random. Math.sin should be fine. But maybe use H.lerp etc. Math.sin is standard; the example scene doesn't use it but idle motion "with t" implies sin(t*...) is expected.
+
+Positions:
+- Bowl: K.bowl(540, 900, 1.5, t). Keep same as before (it "worked").
+- Waterline ≈ 900. Surface float: egg centre at ~880 → egg bottom at ~985 (scale 1.2, half-height ~103... wait egg height 172*1.2=206, half 103). Egg bottom at 880+103=983, top at 777. Top above waterline by 123. Bobbing: y += Math.sin(t*2.6)*10.
+
+Hmm wait, actually let me reconsider: floating egg — usually it floats with part above water. Egg centre slightly above waterline. Let eggY float = 870 + bob.
+
+- Final: tip on bottom. Interior bottom ≈ 1175. Egg bottom final = 1168. Let me define eggBottomY = H.lerp(985, 1168, sink) plus bob term that fades out as it sinks: bob = Math.sin(t*2.6)*10*(1-sink).
+
+Actually cleaner: 
+```js
+const bob=Math.sin(t*2.4)*9*(1-sink);
+const eggY=H.lerp(975,1168,sink)+bob;
+```
+Wait, eggY is the egg's bottom anchor (A.thing('egg',x,y) → y is bottom, reaching 176 above and -4 below). So eggY from 975 (floating: bottom at 975, top at 975-211=764, above waterline 900 by 136 — clearly floating) to 1168 (tip on bottom ~1175, top at 957).
+
+Hmm, top at 957 vs waterline 900: top is 57px below surface. Good — fully submerged at the end, standing on the bottom. Clear contrast: start poking out of the water, end fully under, tip on bottom.
+
+Rotation: start tilted 1.15 rad (nearly horizontal), end 0 (vertical). rot = H.lerp(1.15, 0, right). With T.back overshoot, rot overshoots slightly past 0 (negative ~ -0.05) then settles — a nice tip-stand wobble. Plus decaying wobble term.
+
+But wait — when the egg is tilted 1.15 rad and floating, its anchor y is the bottom of the unrotated sprite; rotation happens around the anchor presumably (T.at rotates the group around the given origin). With T.at(540, eggY, 1.2, rot, ...) the egg rotates around its bottom point. A tilted egg rotating around its bottom point... at rot=1.15, the egg extends up-left. Hmm, the visual centre shifts. It's fine — floating tilted egg near the surface.
+
+Actually, maybe better: rotate around the egg's centre for the float, but T.at rotates around the anchor point (x,y passed to T.at). I pass T.at(540, eggY, ...) — rotation around (540, eggY) = egg's bottom centre. At rot 1.15, egg body swings to the side, its bottom stays at (540, eggY). For a floating egg, that means the "bottom" point is at the water and the body tilts sideways above water. Looks like an egg lying tilted at the surface. Acceptable.
+
+Hmm, alternatively I can offset: during float, anchor at the egg's centre: T.at(540, eggY - 100, ...)? Complicates. Keep simple: rotation around bottom point is fine, and as rot→0 it becomes exact.
+
+Actually, let me reconsider the float pose: maybe a gentler tilt like 0.9 rad. And the bob. OK.
+
+The sink: as it sinks, it also rotates upright. Sink seg .3–.6, right seg .42–.66 — rotation finishes slightly after the descent, with the back overshoot giving the "settle onto tip" pop. 
+
+Coocker: slides in from left during p .5–.64 (while the egg is settling — the "उबालो" hint appears as the verdict forms), stays, slides out p .84–.97. cx = H.lerp(-220, 140, cookIn) - H.lerp(0, 400, cookOut)? Let me compute: 
+```js
+const cx=H.lerp(-220,140,cookIn)*(1-cookOut) ... 
+```
+Hmm, cleaner: cx = H.lerp(-220, 140, cookIn) then subtract exit: cx -= 500*cookOut. At cookOut=1: 140-500 = -360, off-screen. But between, it moves left smoothly. Fine:
+```js
+const cx=H.lerp(-220,140,cookIn)-440*cookOut;
+```
+At p≥.97: cx = 140-440 = -300. Cooker width ~193 (scale .7), spans -396..-203 — off-screen. Good.
+
+Cooker scale: 0.7 → 193x188, at ground 1290, top at 1102. x=140: spans 44–237. Bowl left edge at 540-345=195 (if 690 wide). Slight overlap at the bowl's lower-left curve region — the bowl at y~1100 is narrow (near bottom), glass around x 350-730? Actually a bowl side view: at height near bottom, the glass walls are around the centre. The bowl's widest point is at the top (rim). At y=1100 (near bottom), the bowl's glass is maybe x 380–700. So the cooker at x 44–237 doesn't overlap the glass at all. 
+
+Wait, is the bowl 690 wide? I assumed width ~460 at scale 1 → 690. If width is 400 at scale 1 → 600 wide, spans 240–840. Still fine.
+
+Draw order: bg, cam, bowl, egg (inside T.at), cooker, tag. Cooker drawn after bowl → in front; it's at the side, fine. Should the cooker be behind the bowl? It doesn't overlap meaningfully. OK.
+
+Tag: A.fx('tag',{text:'पुराना — उबालो',x:540,y:400,k:tagK,color:'#FFD93D',to:[540,980]}). Pointer to the egg's final position (egg centre ~ (540, 1060)? egg spans 957–1168, centre ~1062). Point to [540,1000] — upper part of the egg. Previous pointed to [540,860] when egg was higher. Now egg is lower: point to [540,1010].
+
+Tag at y=400 — inside 260..1340. Size: default tag size? The example used default. Text "पुराना — उबालो" — that's like 2 words with a dash. Label rule: 1–3 words, size 48+. The tag fx presumably renders at a good size. The example scene used a tag with default styling. Keep default (no size param shown in the API for tag; it has {text,x,y,k,color,to}). Fine.
+
+Also A.cam('push',p,.5) — keep.
+
+Now, is there anything showing "cause then change"? The narration: "जो पानी में खड़ा हो जाए, वो पुराना है — उबालकर इस्तेमाल कीजिए。" (One that stands in water is old — boil and use it.) Visual: egg stands in water (change observed) → verdict "पुराना" → action "उबालो" (cooker hint). Beats: float/sink/stand → tag → cooker. The cooker appears while the egg settles and leaves before the end; the tag carries the verdict. Good.
+
+Hmm, one concern: the cooker exiting might look odd (why would it leave?). But director explicitly wants it gone in the final frame. Slide-out is the way. Alternatively, fade out? No fade API for things. Slide out is fine — it "leaves to boil the egg" narratively. Actually cute: the cooker slides in (hint: boil), then slides off (going to boil). Fine.
+
+Let me also double check the "water surface line" fix. K.bowl draws a visible waterline. With the egg starting above the waterline and ending below it, the waterline is clearly visible between them. Additionally, I could add a tiny fx at the moment the egg submerges... Let me check available fx: only 'tag' documented in calls, 'flow' in example. I'll not risk unknown fx names. 
+
+Hmm, but the director's note "Add a visible water surface line" — if K.bowl's waterline is subtle, maybe I should draw a subtle highlight line at the waterline myself? Rule: "Never redraw by hand something they draw." K.bowl draws the waterline → I must not redraw it. So the compliant fix is composition: make the waterline's role obvious via the egg crossing it. I'll trust K.bowl's waterline ("with a visible waterline" is in its spec). Also, the arrow idea: T.arrow from the floating egg down to the bottom — this draws a line from surface to bottom, making both references explicit. Let me include it during the sink beat only... but it persists after k=1. Hmm.
+
+Option: draw the arrow with k = T.seg(p,.3,.48) — it grows during the sink. After that it stays as a static downward arrow next to the egg. In the final frame: bowl + standing egg + a downward arrow + tag. The director wanted less clutter but the main complaint was the pot/steam. An arrow might be OK but could also be flagged as clutter/decoration. 
+
+Alternative: make the arrow only span the sink and then... I can't remove it. Unless I use T.at with scale to shrink it to 0? T.at(x,y,scale,rot,fn) — scale 0 might break or draw nothing. Hacky.
+
+Decision: skip the arrow. The egg's own trajectory (surface → bottom) plus the waterline tells the story. Actually — wait, one more idea: A.fx('flow',{from:[540,790],to:[540,1120],k:A.step(p,.3,.55)}) — the example used 'flow' with from/to/k. A flow fx along the sink path, appearing during the sink. Does 'flow' persist after k=1? In the example, flow was used with k:A.step(p,.45,.9) — likely a moving particle/arrow that animates along the path; after k=1 it probably ends/disappears (a flow animation typically completes). That's plausible but uncertain. 'flow' from surface to bottom would nicely show the sinking direction AND mark the surface start point. Risk: unknown rendering. The example shows it's a legit call. I'll include it — it directly addresses "show the change" and marks the water surface. Hmm, but if 'flow' persists as a static arrow, final frame has bowl+egg+flow+tag — still focused. I think it's acceptable either way.
+
+Hmm, actually, let me reconsider. The director's fixes are specific. Adding 'flow' is my initiative; it could help ("show the egg transitioning") but could also add clutter. The transition itself is shown by the egg's motion. I'll include a subtle flow only during the sink window... I can't control its lifetime beyond k. Let me look at the example: A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)}); — k goes 0→1 over that window and presumably the flow draws progressively (like T.arrow). After p=.9, k stays 1 → likely a complete arrow/flow line remains. In that example's final frame, the flow line remains and that scene scored well (it's given as a good example). So a persistent flow line is acceptable in final frames.
+
+OK here's my plan — but actually, hmm, do I want a line crossing the bowl in the final frame? The verdict frame should be: bowl, egg standing on tip, tag with pointer. Clean. The flow line from surface to egg would add an element. The director asked to REDUCE clutter. I'll skip flow. Final answer: no arrow, no flow. The motion + waterline + tip-on-bottom does it.
+
+Hmm, wait — but then how do I "add a visible water surface line"? Let me re-read: "Add a visible water surface line so the egg's position relative to the bottom is clear." The intent: the viewer must clearly see the egg is at the BOTTOM (below water), not mid-water. If K.bowl already draws the waterline, the fix is really about the egg's position. But maybe the previous attempt's bowl rendering had a faint waterline... I can't redraw it. 
+
+Compromise: I can draw a subtle line ONLY if it's not what K.bowl draws... it IS the waterline. No.
+
+Alternative: use T.label? No.
+
+OK here's another thought — what if I make the waterline region unambiguous by having the egg's final top sit clearly below where the waterline is, and the float start clearly above it, and add small ripple marks at the surface at the start (while floating)? Ripples = hand-drawn water decoration. Risky per "No decoration made of random circles, lines or rectangles."
+
+I'll trust K.bowl's built-in visible waterline (it's in the spec: "with a visible waterline"). The composition fix (egg crossing from above the line to the bottom) satisfies the intent. Also, I can slightly lower the waterline emphasis by... no. Done deliberating.
+
+Actually, hold on, one more consideration about bowl geometry. What if K.bowl's "about 400px" means the bowl is 400px TALL at scale 1 (600 at 1.5) — my assumption. What if it's 400 WIDE and only ~250 tall (375 at 1.5)? Then bowl spans 712–1087, interior bottom ~1070, waterline ~900. Egg final bottom 1168 → egg pokes through the bottom by ~100px. Disaster.
+
+Which is more likely? The spec says "wide clear glass bowl seen from the side, half full of pale blue water... big enough that an egg inside can be watched sinking or floating". Egg is 132x172. For the egg to float AND sink inside visibly, water depth should be > egg height at least: water depth = half bowl height > 172 → bowl height > 344 at scale 1. So bowl height ≥ ~350. "About 400px" as height makes sense (400 tall, maybe 440-480 wide). So at 1.5: height ~600, spans 600–1200, water depth 300, interior bottom ~1180. Egg (206 tall) fits: floats at top, sinks to bottom with 94px clearance. This all coheres. The previous attempt's egg at 1055 (bottom) = 125px above interior bottom → "floating in the middle". ✓ Consistent with the director's complaint.
+
+So final egg bottom: 1172. Let me also double check egg top at final: 1172 - 211 (176*1.2) = 961. Waterline 900. Submerged by 61px. ✓.
+
+Float start: egg bottom 975 → top 764. Above waterline by 136. ✓ Bobbing ±9.
+
+Wait, actually, should the floating egg be tilted? If tilted ~1.1 rad around its bottom point at (540, 975), the egg body extends sideways-up from that point. The visual mass centre moves left/right depending on rotation sign. rot=1.15 rad ≈ 66°. The egg would look like it's lying diagonally, its bottom-anchor at the water surface. Top of the egg would be at roughly (540 - sin(1.15)*211*?, ...). Hmm, rotating around the anchor: a point at (0,-211) relative to anchor rotates to (211*sin(1.15)... let me compute: rotation by angle θ (clockwise positive in canvas? typically positive = clockwise in canvas coordinate system with y down). Point (0,-211) rotated by θ: (0*cosθ - (-211)*sinθ, 0*sinθ + (-211)*cosθ) = (211 sinθ, -211 cosθ). With θ=1.15: (211*0.912, -211*0.408) = (192, -86). So the egg tip points right-up; egg spans from anchor (540,975) to (732, 889). Hmm, that puts most of the egg to the RIGHT of centre and higher. The egg would look like it floats tilted with its bottom-left at the surface. Eh.
+
+Maybe better: rotate around the egg's centre for a natural float. I can do that by anchoring T.at at the egg's centre: T.at(540, eggY-105, scale, rot, ()=>
+A.thing('egg',0,105,1))? No wait — if I translate the group to the centre and draw the egg at offset (0, +105) so its bottom is at eggY... rotation around the group origin (the centre). Then at rot=0 the egg is exactly as before (bottom at eggY). At rot=1.15, the egg rotates about its centre — a natural floating tilt. 
+
+Hmm, but then the "standing on tip" overshoot rotation also happens around the centre, not the tip. For the settle, rotating around the tip would look like pivoting on the tip (nice!). Rotating around the centre looks like the egg rights itself in place — also fine, and the final position is identical.
+
+Trade-off: pivot-on-tip during the final settle is more physical. But during float, centre-rotation looks better. Compromise: keep rotation around the bottom anchor (pivot at tip). The float tilt with pivot at the bottom point: the egg floats with one end at the surface line... Actually you know what, floating eggs often tilt with one end up — pivot at the lower end is plausible visually. And the bob moves the whole thing. I'll keep the simple version: T.at(540, eggY, 1.2, rot, ...) with rot from 1.1 → 0.
+
+Hmm, wait, actually let me reconsider the float tilt direction and magnitude. rot=1.1 rad: egg leans right by 63°. With bob, it sways. As sink starts, rot→0. I think it reads fine.
+
+Actually, maybe start less tilted: 0.85 rad (~49°) — a clearly tilted floating egg. Then it rights up as it sinks. And add a slow rocking: rot += Math.sin(t*1.8)*0.12*(1-sink) — floating eggs rock gently. Nice idle motion with t. Total start rot ≈ 0.85±0.12.
+
+Then the landing wobble: after right completes (p .66), a decaying oscillation: Math.sin(t*14)*0.05*(T.seg(p,.66,.7))*(1-T.seg(p,.7,.95))? Hmm, getting complicated. Simpler: wobble = Math.sin(t*10)*0.04*(1-T.seg(p,.62,.9)) — active during float+sink (harmless, adds life) and decays to 0 by p=.9 so the final stand is still. Actually during float I already have rocking; combining is fine — the wobble term decays to zero, final rot = 0 exactly. Good: final frame egg perfectly vertical.
+
+Wait, but at the end rot must be exactly 0 for "standing upright". right = T.back(T.seg(p,.42,.66)) → at p≥.66, right=1 (T.back overshoots mid-way but ends at 1). rot = H.lerp(0.85,0,right) + wobble where wobble→0 by p=.9. Final rot=0. ✓
+
+Egg x: 540 always? Maybe a tiny drift: egg starts at x=505 (floating slightly off-centre) and drifts to 540 as it sinks? Subtle. Let's do x = H.lerp(500,540,sink). Adds naturalness. Actually the tag pointer points to [540,1010] — final egg x is 540. ✓
+
+Now the cooker timing: appears p .5–.64 (egg still settling until .66), out p .84–.97. Tag pops p .7–.86. So sequence: egg stands (0.66) → cooker in (by .64, slightly before) → tag (.7-.86) → cooker leaves (.84-.97). Hmm, cooker starts entering at .5 while the egg is mid-sink — the "उबालो" idea arrives as the verdict forms. Good.
+
+Actually, maybe the cooker should come in a bit earlier and the tag later, so beats are distinct:
+- .30–.60: sink
+- .42–.66: rotate upright (settle)
+- .52–.66: cooker slides in
+- .70–.86: tag pops
+- .86–.98: cooker slides out
+Final frame: bowl + standing egg + tag. Clean. ✓
+
+Line count: aim ~25-35 lines. Declare every variable. No comments.
+
+Let me also handle A.bg and A.cam order: A.bg first, then A.cam. ✓ (Example does bg then cam.)
+
+One more check: "Everything stays inside y 260..1340." Bowl spans ~600–1200 ✓. Egg top at float: 764-? with bob up: 975-9(bob)-211 = 755 ✓ (>260). Tag at 400 ✓. Cooker at ground 1290, top 1102 ✓.
+
+"At most two supporting items, smaller, not covering it": cooker only (one supporting item). Tag is an fx label, not an item. ✓
+
+Labels: one tag, text "पुराना — उबालो" — contains a dash; word count ~2. Inside x 80..1000: tag at x=540 ✓ (tag width unknown but centred, text ~14 chars at ~48-56px → ~500px wide → spans 290-790 ✓).
+
+Size 48+: tag default presumably large enough (the example relied on default). Keep.
+
+Now write it:
+
+```js
+=== SCENE 11 ===
+const T=H.T;
+const sink=T.ease(T.seg(p,.3,.6));
+const right=T.back(T.seg(p,.42,.66));
+const rock=Math.sin(t*1.8)*.12*(1-sink);
+const wobble=Math.sin(t*10)*.04*(1-T.seg(p,.62,.92));
+const bob=Math.sin(t*2.4)*9*(1-sink);
+const eggY=H.lerp(975,1172,sink)+bob;
+const eggX=H.lerp(500,540,sink);
+const rot=H.lerp(.85,0,right)+rock+wobble;
+const tagK=T.back(T.seg(p,.7,.86));
+const cookIn=T.ease(T.seg(p,.52,.66));
+const cookOut=T.ease(T.seg(p,.86,.98));
+const cx=H.lerp(-220,140,cookIn)-440*cookOut;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,900,1.5,t);
+T.at(eggX,eggY,1.2,rot,()=>A.thing('egg',0,0,1));
+T.at(cx,1290,.7,0,()=>A.thing('cooker',0,0,1));
+A.fx('tag',{text:'पुराना — उबालो',x:540,y:400,k:tagK,color:'#FFD93D',to:[540,1010]});
+=== END ===
+```
+
+Wait — the tag pointer to:[540,1010]: the egg's final centre is around (540, 1065). Pointer to the egg's upper area [540,1000]. But during the tag pop (p .7–.86), the egg is already final. ✓
+
+Hmm, one thing: the tag at y=400 with pointer down to 1010 — a long pointer line across the bowl's upper area. The previous attempt had to:[540,860]. Fine.
+
+But wait — the tag is at y=400, and the bowl rim is at ~600-620. The pointer crosses the rim into the bowl. OK.
+
+Should the tag be higher, like y=380? Inside 260..1340 ✓. Keep 400.
+
+Now — "Show the egg transitioning from floating (start)": at p=0, the egg is already floating (no entrance). The scene starts mid-test (the egg was dropped in the previous scene presumably). At p=0: egg floating, rocking. Good — first frame shows floating egg. ✓
+
+Hmm, is the egg visible at p=0 above the water? eggY=975+bob, top ≈ 764. Bowl rim at ~600. So the egg is inside the bowl, poking above the waterline at 900. ✓ 
+
+Wait, actually — is the waterline at 900? Bowl centred at 900, "half full" → waterline at the vertical centre = 900. ✓ assumed.
+
+One more consideration — the egg scale: 1.2 → 158 wide, 206 tall. Bowl interior width ~600+ → plenty of room. The egg is the main subject along with the bowl; bowl is the stage. Main subject LARGE: the bowl is ~690x600 ✓ (500-800px). Egg 206 — it's the actor inside. Fine, matches the previous attempt's approach (scale 1.1) which wasn't flagged for size.
+
+Let me reconsider `rock`: at p=0, rot = .85 + rock(±.12) + wobble(±.04) → .69–1.01. Nice rocking float. As sink→1, rock→0. ✓
+
+`wobble` decays by p=.92. During the settle (.62-.92) it adds a tiny vibration — like the egg settling on its tip. ✓
+
+Double-check T.back usage: T.back(k) with k from T.seg — at k=1 returns 1 (overshoot happens mid-transition). ✓ used in prior attempt.
+
+Check "No while loops, no Math.random" ✓. "Declare every variable" — all consts declared ✓. "20 to 50 lines" — I have ~19 lines. Hmm! "20 to 50 lines". Let me count: the code above has 18 lines. Need ≥20. I can split some declarations or add a couple of meaningful elements. Options:
+- Add a second small label? Not needed.
+- Add the flow fx during sink (adds a line and reinforces surface→bottom). Earlier I decided against... but it does help "show the change" and marks the water surface. Hmm. Let me reconsider: A.fx('flow',{from:[eggX? no, fixed],to:...}). Use fixed coords: from [540,800] to [540,1120], k=A.step(p,.3,.55). It shows the sink path. In the final frame it remains as a subtle downward flow mark... 
+
+Actually, you know what — maybe better than flow: I could add a second tag/label "तली पर" (on the bottom)? That's a second label (allowed: at most 2). It would explicitly say "standing on the bottom". Hmm: labels "पुराना — उबालो" (verdict) and maybe "पानी में खड़ा" (standing in water — from the narration). The narration's key phrase: "जो पानी में खड़ा हो जाए" — "पानी में खड़ा" as a label near the egg when it lands! That's 2-3 words ("पानी में खड़ा" = 3 words). It directly teaches the silent viewer: standing in water = old. Then the verdict tag "पुराना — उबालो".
+
+So: label 1: T.label or fx tag "पानी में खड़ा" popping near the egg when it settles (p .66-.8), positioned to the side (e.g., x 830, y 950) — not on the egg, not overlapping the main tag at (540,400). Then it could stay. Two labels total ✓. Both inside x 80..1000: "पानी में खड़ा" at x=820 — text width ~3 words * ~30px*? At size 48, "पानी में खड़ा" ≈ 250px wide → spans 695–945 ✓.
+
+Hmm, but T.label(text,x,y,k,color,background) — a label helper. Or A.fx('tag',...). The scene's Labels list only includes ["पुराना — उबालो"]. Adding a second label not in the list — allowed? "At most 2 labels" is the rule; the Labels list is what the scene "should" have. The previous attempt used only the one. The director didn't ask for more labels. Adding "पानी में खड़ा" reinforces the narration for silent viewing ("Viewer must understand: Verdict 2: egg standing upright on the bottom is old"). I think it helps and is within rules. But it also adds clutter near the bowl... Position it at (840, 760)? That's right of the bowl rim area. Hmm, bowl spans x 195–885 at its widest (rim ~600-620 height). At y=760, the bowl glass is at maybe x 260–820. A label at (860,740) would sit just outside the glass. Risky overlap.
+
+Alternative: put it below the bowl? y ~1250 — but ground/cooker area. At (540, 1255)? Under the bowl, above ground. "पानी में खड़ा" under the bowl pointing at the scene... The tag pointer already points at the egg. Hmm.
+
+Actually, simpler: keep ONE label (as spec'd) and reach 20 lines by splitting expressions and adding the sink flow. Let me count again what a natural, slightly more verbose version looks like:
+
+```js
+=== SCENE 11 ===
+const T=H.T;
+const sink=T.ease(T.seg(p,.3,.6));
+const right=T.back(T.seg(p,.42,.66));
+const floatFade=1-sink;
+const rock=Math.sin(t*1.8)*.12*floatFade;
+const wobble=Math.sin(t*10)*.04*(1-T.seg(p,.62,.92));
+const bob=Math.sin(t*2.4)*9*floatFade;
+const eggY=H.lerp(975,1172,sink)+bob;
+const eggX=H.lerp(500,540,sink);
+const rot=H.lerp(.85,0,right)+rock+wobble;
+const tagK=T.back(T.seg(p,.7,.86));
+const cookIn=T.ease(T.seg(p,.52,.66));
+const cookOut=T.ease(T.seg(p,.86,.98));
+const cx=H.lerp(-220,140,cookIn)-440*cookOut;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,.5);
+K.bowl(540,900,1.5,t);
+T.at(eggX,eggY,1.2,rot,()=>A.thing('egg',0,0,1));
+T.at(cx,1290,.7,0,()=>A.thing('cooker',0,0,1));
+A.fx('flow',{from:[540,790],to:[540,1120],k:A.step(p,.3,.56)});
+A.fx('tag',{text:'पुराना — उबालो',x:540,y:400,k:tagK,color:'#FFD93D',to:[540,1010]});
+=== END ===
+```
+
+That's 21 lines. Hmm, the flow: from [540,790] (just below the floating egg's top? the floating egg spans 764–975) to [540,1120] (near the bottom). It draws during the sink. It marks the surface start and the bottom end — directly addressing "water surface line... so the egg's position relative to the bottom is clear". Actually hmm, 'flow' is likely an animated dashed flow or arrow. In the good example it went from the person to the brain — a directional cue. Here from surface to bottom = "it sank". I think it's good and it stays within the given vocabulary.
+
+But does it clutter the final frame? A vertical flow line through the egg from surface to bottom. The egg stands at 961–1172; the flow ends at 1120 — inside the egg's span. The line would overlap the egg. Hmm. Maybe end the flow at the egg's top: to:[540,980]? Then it points at the egg from the surface. from:[540,780] to:[540,960]. It shows "from above the water down to the egg". Actually the flow should show the egg's travel: from the float position (centre ~870) to the bottom (centre ~1065). Overlapping the egg is inevitable if it tracks the egg.
+
+Alternative: no flow; instead add the second label. Ugh, decisions.
+
+Let me think about what maximizes the director score:
+1. Egg standing on bottom in final frame — fixed via eggY final 1172.
+2. Visible water surface line — K.bowl provides it; the egg crossing it makes it salient. Flow adds a marker at the surface.
+3. No pot/steam in final frame — cooker exits by .98. ✓
+4. Float→stand transition — ✓.
+
+A flow line overlapping the egg in the final frame could be seen as clutter. But it also explicitly connects surface→bottom. Hmm. In the good example, the flow persisted in the final frame too (from person to brain) and it scored as a good scene. I'll keep the flow but make it end at the waterline-to-egg-top region: from:[540,770] to:[540,950]. Wait, that region: 770 is above waterline (900) — near the floating egg's top; 950 is just below the waterline, above the final egg top (961). So the flow spans the surface crossing. It reads as "sank down through the water". In the final frame it's a vertical cue above the egg connecting to the surface. I think that's actually helpful, not clutter — it shows the egg is BELOW the surface line.
+
+Hmm, but honestly, a cleaner choice: make the flow track the egg's sink and END when the egg lands... it can't end (k stays 1). 
+
+Alternative: use T.arrow with k and accept persistence — same thing.
+
+OK let me just decide: include the flow from [540,780] to [540,1100], k=A.step(p,.3,.56). It overlaps the final egg (961-1172) in its lower part. The flow is drawn BEFORE... wait, draw order: if I draw flow after the egg, it's on top of the egg — bad. Draw flow BEFORE the egg → behind the egg. Then in the final frame, the flow's lower part is hidden behind the egg, appearing to go from the surface down to the egg. That's clean! Draw order: bowl, flow, egg, cooker, tag. The flow behind the egg: visible portion from 780 to ~960 (egg top), i.e., from above the waterline down to the egg. 
+
+Wait, but during the sink, the flow draws progressively while the egg moves down — the flow (behind the egg) shows the path. Nice.
+
+Hmm, one concern: is 'flow' drawn as an arrow with a head at `to`? If so, the head at 1100 is behind the egg — hidden. The visible part is a line from the surface to the egg. 
+
+Also color for flow? The example didn't specify color. Default fine. Maybe specify a blue-ish? Leave default.
+
+Actually — wait. Let me reconsider whether 'flow' might render as moving particles along the path continuously (a "flow" animation). Either way it's behind the egg and marks the path. Fine.
+
+Hmm, actually, let me simplify and reduce risk: drop 'flow', and instead reach 20+ lines with the second label "पानी में खड़ा" placed at the moment the egg stands, at (835, 900)? Position check: bowl rim at y~600-620 spans x 195-885. At y=900 (waterline), the glass walls are at maybe x 240–840 (bowl narrows downward). A label at (860,900) would overlap the glass wall region. Outside the bowl at (900,900)? x span of text ~250 → 775–1025 — exceeds 1000 limit. Hmm. At (870, 480)? Above the bowl, right side — but the main tag is at (540,400) spanning ~290-790. "पानी में खड़ा" at (860,480): spans ~735-985 — overlaps the main tag's right edge (790)? Close. Risky "never on each other".
+
+OK, the second label is spatially awkward. Drop it. Keep ONE label + flow. 
+
+Alternatively reach 20 lines by restructuring naturally — e.g., separate the egg's draw into a small named function? "Declare every variable" — I can add a couple of descriptive intermediate variables. But padding for line count with junk variables is ugly. The flow fx is genuinely useful. Final: include flow.
+
+Let me also double check the flow's `from` y: floating egg top at ~764 (with bob up: 755). Flow from 780 starts just under the floating egg's top — inside the egg's float position. Since flow is behind the egg, at the start of the sink the flow emerges from behind the sinking egg. 
+
+Hmm wait, actually during the float phase (p<.3) the flow k=0 → not drawn. The flow appears only as the egg starts sinking. ✓
+
+Now, A.step(p,.3,.56) = 0..1 between those p values (linear presumably). ✓ matches sink window (.3-.6). Good.
+
+Also — should the flow be at x=540 while the egg drifts from 500 to 540? The egg starts at 500, flow at 540. Slight mismatch; the flow marks the general sink path at centre. The egg converges to 540. Acceptable. Or set flow from [505,780] to [540,1100]? A slanted flow — weird. Keep vertical at 540. Or shift the whole egg path to x=540 constant? The drift adds life. Keep drift; flow at 540 is fine since the egg ends at 540.
+
+Hmm, actually — wait. If the egg floats at x=500 tilted, then sinks to 540... the flow at 540 from y 780: during early sink the egg is at x~505-520, left of the flow. Minor. Fine.
+
+Now, the cooker: does it overlap the tag pointer? Tag pointer from (540,400) to (540,1010) — vertical line at x=540. Cooker at cx≤140 + width/2 ~ 237 max. No overlap. ✓
+
+Cooker steam: A.thing('cooker') includes steam per spec ("pressure cooker with steam"). It appears .52-.66 and leaves .86-.98. In the final frame (p=1): cx = 140-440 = -300 → off-screen (cooker half-width ~96 → spans -396..-204). ✓ No steam in final frame. ✓
+
+But wait — at p between .86 and .98 the cooker slides out while the tag is fully popped (.86). The final beat: tag + standing egg + flow + bowl. ✓
+
+Also check: does the cooker sliding out look like it's leaving through the bowl? It moves left from 140 to -300, passing behind... it's drawn after the bowl → in front. At cx=0, cooker spans -96..96 — left of the bowl's glass (bowl at y~1100-1290 region: the bowl bottom is at 1200, below 1200 there's no bowl). The cooker occupies y 1102–1290. The bowl's lowest glass is at ~1180-1200 near x 450-630. The cooker at x≤237 never touches the bowl glass. ✓
+
+Now the ground: the cooker stands at 1290 ✓. The bowl floats centred at 900 — "clearly floating"? It's a bowl on... nothing. The previous attempt had the same and wasn't flagged. Chalkboard bg — it's a diagram-style scene; the bowl is a drawn vessel. Fine.
+
+Hmm, actually — one more thought about the bowl position. Rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Bowl at (540,900) — near enough (previous attempt used 900, not flagged). Keep.
+
+Egg final: is it "clearly standing on its tip"? rot=0 exactly, egg is vertical, tip (bottom) at 1172, interior bottom ~1175-1180. There might be a tiny 3-8px gap — imperceptible. If the interior bottom is at 1160, the egg sinks 12px into the glass — the egg's "-4px below" tolerance and glass thickness absorb it. I'm fairly confident.
+
+Hmm, wait, let me reconsider the bowl interior bottom estimate once more. If bowl height at scale 1 = 400 → at 1.5 = 600 → spans 600..1200. Glass thickness maybe ~12px scaled → interior bottom ~1185. Egg tip at 1172 → 13px above interior bottom. Visible? 13px at this scale is ~1% of screen height — essentially touching. But to be safer, push to 1178? Then if interior is 1185, gap 7px; if interior is 1160, sink 18px. I'll use 1174. Meh. Let me think about which error is worse: a visible gap (director's complaint #1) vs slight sink into glass (barely noticeable, glass has thickness and the egg's bottom is rounded... actually the egg's tip is at the bottom). A slight overlap into the glass bottom reads as "standing ON the bottom" through the glass. A gap reads as floating. Bias toward touching: eggY final = 1180. If interior bottom is 1185 → 5px gap, perfect. If 1160 → 20px into glass — the glass bottom line would cross the egg tip slightly; still reads as standing on the bottom (like the tip resting on the inner surface, drawing order: egg drawn after bowl → egg in front of the glass line — the tip would cover part of the glass line; looks like it's resting at the bottom). OK, 1178.
+
+Hmm, hold on, also the waterline: if the bowl is 600 tall and half full, waterline at 900. Egg final top at 1178-211 = 967 → 67px below waterline ✓ submerged.
+
+And the float start: eggY 975 → top 764, bottom 975. Waterline 900: bottom is 75px below the surface, top 136 above. The egg is half-submerged, tilted, rocking. ✓ clearly floating.
+
+Let me finalize numbers:
+- floatY bottom = 975, finalY = 1178.
+- eggX: 500 → 540.
+- rot start .85.
+
+One more: the tag pointer to:[540,1010] — egg final spans 967–1178, so 1010 is inside the egg's upper part. ✓
+
+Tag y=400: the tag box maybe ~90px tall → spans 355-445 ✓ inside 260..1340.
+
+Cam push: A.cam('push',p,.5) — slow push in over the scene. ✓
+
+Let me also think: should there be any motion for the bowl/water with t? K.bowl takes t — probably animates the water shimmer internally. ✓ pass t.
+
+Line count final:
+
+1 const T=H.T;
+2 const sink=T.ease(T.seg(p,.3,.6));
+3 const right=T.back(T.seg(p,.42,.66));
+4 const floatFade=1-sink;
+5 const rock=Math.sin(t*1.8)*.12*floatFade;
+6 const wobble=Math.sin(t*10)*.04*(1-T.seg(p,.62,.92));
+7 const bob=Math.sin(t*2.4)*9*floatFade;
+8 const eggY=H.lerp(975,1178,sink)+bob;
+9 const eggX=H.lerp(500,540,sink);
+10 const rot=H.lerp(.85,0,right)+rock+wobble;
+11 const tagK=T.back(T.seg(p,.7,.86));
+12 const cookIn=T.ease(T.seg(p,.52,.66));
+13 const cookOut=T.ease(T.seg(p,.86,.98));
+14 const cx=H.lerp(-220,140,cookIn)-440*cookOut;
+15 A.bg('chalkboard',{time:'day'});
+16 A.cam('push',p,.5);
+17 K.bowl(540,900,1.5,t);
+18 A.fx('flow',{from:[540,780],to:[540,1100],k:A.step(p,.3,.56)});
+19 T.at(eggX,eggY,1.2,rot,()=>A.thing('egg',0,0,1));
+20 T.at(cx,1290,.7,0,()=>A.thing('cooker',0,0,1));
+21 A.fx('tag',{text:'पुराना — उबालो',x:540,y:400,k:tagK,color:'#FFD93D',to:[540,1010]});
+
+21 lines ✓ (20-50). 
+
+Wait — flow drawn before the egg but after the bowl: the flow is inside the bowl's water region — drawn over the water, behind the egg. ✓
+
+Hmm, one thing: flow from [540,780] — at p=.3, the egg is at eggY≈975 (just starting to sink), tilted at x≈500. The flow appears at x=540 from y780 downward. It's beside/behind the egg. As the egg sinks through, the flow's full path is revealed. OK.
+
+Actually, hmm, should the flow start where the egg IS (around 870 centre) rather than 780? The floating egg's centre ~870. A flow from 780 (above the egg's centre, near its top) to 1100 (near the bottom). It suggests downward motion through the whole water column. I'll adjust: from [540,800] to [540,1110]. Fine either way. Keep 780→1100? Let me pick from:[540,790],to:[540,1110].
+
+Also reconsider: does 'flow' accept {from,to,k}? Yes, per the example. ✓
+
+Double-check no H.glow, no random decoration. ✓
+
+Check the tag color '#FFD93D' (yellow) — matches "yellow tag pops over it" from the scene description. ✓
+
+Check narration coverage: "जो पानी में खड़ा हो जाए" (stands in water → old) — shown by the egg standing + tag "पुराना". "उबालकर इस्तेमाल कीजिए" (boil and use) — cooker hint + "उबालो" in tag. ✓
+
+One more scan of the rules: "Small idle motion with t" ✓ (rock, bob, wobble). "2 or 3 timed beats with T.seg and T.ease" ✓ (float→sink→stand; cooker; tag). "Never redraw by hand something they draw" ✓ (only library calls). "At most 2 labels" ✓ (1). "size 48 or more" — tag default; the previous attempt used the same and wasn't flagged for size. ✓ "inside x 80..1000" — tag at 540 ✓. "Everything stays inside y 260..1340" ✓. "People and objects stand on the ground near y=1290 or are clearly floating" — cooker at 1290 ✓; bowl/egg clearly floating (water vessel) ✓.
+
+Wait, one potential issue: the egg at p=0 — the scene begins with the egg already floating. The previous scene ended with the fresh egg lying on the bottom. Scene continuity: this scene starts with "the egg" floating — presumably a new egg dropped in. Fine.
+
+Also the transition float→stand: physically the old egg doesn't float first... but the director explicitly requested it. Follow the director.
+
+Hmm, actually let me re-read the director note: "Show the egg transitioning from floating (start) to standing upright (end) to convey the change over time." Yes — exactly what I have.
+
+One more consideration on `right` timing: sink ends .6, right ends .66 — the egg lands (y final at .6) then finishes righting with overshoot until .66, plus wobble decaying to .92. The tip "plants" and vibrates briefly. 
+
+Also, should there be a tiny bounce at landing (eggY overshoot)? sink uses T.ease (smooth). The rotation overshoot (T.back) provides the pop. Could add a tiny y-overshoot: landK=T.back(T.seg(p,.3,.6)) instead of T.ease for sink? T.back on the descent would overshoot the y past 1178 (deeper) then come back — that would push the tip through the glass briefly. Bad. Keep T.ease for y, T.back for rotation. ✓
+
+Actually wait, T.back overshoot on rot: rot goes .85→0 with overshoot to slightly negative (~-0.04 rad * overshoot amount). T.back typically overshoots ~10-20%. rot ≈ -0.1 briefly — the egg tilts slightly past vertical the other way then settles. That's the tip-stand wobble. And it's around the tip anchor (bottom point) — pivoting on the tip! Perfect physicality.
+
+Hmm wait, actually the rotation is around (eggX, eggY) which is the egg's bottom anchor — yes, pivot at the tip. During the final righting, the egg pivots on its tip to vertical. 
+
+But during the sink, the egg is rotating around its bottom point while descending — the body swings upright as it falls. Looks like the egg tilting upright while sinking. ✓ natural.
+
+Now the float: pivot at the bottom point at (500,975), tilted .85 rad — the egg's body extends up-right from that point (rotating (0,-211) by .85: (211*sin.85, -211*cos.85) = (158, -139) → top at (658, 836)). Hmm, so the floating egg leans right, spanning x 500–658, y 836–975 area. The bowl centre is 540 — the egg is right-of-centre while floating, converging to centre. OK, and the flow at x=540... the egg floats at 500-658, the flow at 540 starts under/behind it. Fine.
+
+Hmm, actually with positive rot in canvas (clockwise), a point above the anchor (0,-211) rotates to... canvas rotation matrix for angle θ (clockwise when y is down): (x', y') = (x cosθ - y sinθ, x sinθ + y cosθ). For (0,-211): x' = -(-211) sinθ = 211 sinθ? Wait: x' = 0*cosθ - (-211)*sinθ = 211 sinθ. y' = 0*sinθ + (-211)*cosθ = -211 cosθ. So top point moves RIGHT and up-ish (less high). With θ=.85: (158, -139). So the egg leans to the right, top at (500+158, 975-139) = (658, 836). The egg looks tilted ~49° leaning right. Fine.
+
+Should it lean left instead (toward centre from 500)? Whatever — fine.
+
+Bob: eggY oscillates ±9 — the float bobs. ✓
+
+I think the code is solid. Let me also double check `A.step` exists — yes: "A.step(p,a,b) = 0..1". ✓
+
+Also `H.clamp` unused, fine. No unused lib requirements.
+
+Wait, "Declare every variable" — T, sink, right, floatFade, rock, wobble, bob, eggY, eggX, rot, tagK, cookIn, cookOut, cx — all declared. ✓
+
+No comments ✓. No while loops ✓. No Math.random ✓ (Math.sin allowed — it's not random; and idle motion "with t" requires it).
+
+Hmm, is Math.sin okay given "No decoration made of random circles..."? Yes, sin is deterministic idle motion.
+
+One last look at the tag pointer: to:[540,1010]. During the tag pop (p .7+), the egg is final at x=540, spanning 967–1178. Pointer tip at 1010 lands on the egg. ✓
+
+Also — the flow line and the tag pointer both vertical at x=540: the pointer goes from the tag (400) down to 1010; the flow from 790 to 1110. They overlap between 790–1010! Two parallel overlapping vertical lines — messy. Hmm! The tag pointer is drawn by the tag fx (probably a line/curve from the tag to the target). The flow is at the same x. They'd stack.
+
+Fix: offset the flow to x=470 (left of centre) or make the tag pointer target offset. Better: move the flow to the egg's sink path but at x=480? The egg floats at 500 and sinks to 540 — its path is a slight diagonal. A flow at x=490 from 800 to 1100 would sit left of the pointer line (540). 50px apart — still visually close but distinguishable. Hmm.
+
+Alternatively, drop the flow (again!). Or move the tag pointer target to the egg's side: to:[600,1040]? The pointer would come diagonally. The tag is at (540,400) directly above; a pointer to [600,1040] is nearly vertical anyway.
+
+Or: move the tag to the left top: x=300, y=380, pointer to the egg [540,1010] — diagonal pointer from upper-left to the egg. Then the flow at x=540 doesn't collide with the pointer (which travels diagonally, crossing x=540 only near the end). Tag at x=300: text "पुराना — उबालो" ~450-500px wide at default size → spans ~50-550. Inside x 80..1000? The label text must be inside 80..1000 — spans from ~50? Risky. Tag boxes usually have padding; the text itself maybe 420px → 90-510. Hmm, borderline.
+
+Keep the tag at 540 and drop the flow? Or offset the flow to x=460?
+
+Actually — simpler: the flow doesn't need to be at the egg's x. Its job: mark the surface and the sink direction. Put it at x=620 (right of the egg): from [620,800] to [620,1100]. It sits in the water to the right, showing "down" direction, clear of the pointer (540) by 80px. Hmm, but a flow line not attached to the egg is odd.
+
+Alternative: accept the overlap — the pointer is likely a short arrow/curve near the tag... Actually A.fx('tag') with to: — "optional pointer to {to:[x,y]}" — probably a line from the tag box to the target point. It would run 400→1010 at x≈540. The flow 790→1110 at x=540 — overlapping segment 790-1010. Two lines on top of each other = bad.
+
+Decision: move the flow to x=430 (left side): from [430,800] to [430,1100]. The egg floats at 500 (left-of-centre) — the flow at 430 is near the float position, then the egg moves right-away from it. Eh.
+
+OR: get rid of the pointer: tag without `to` — "optional pointer". Then no pointer line; the tag floats above the bowl at (540,400), clearly labeling the scene. The previous attempt had the pointer; removing it reduces clutter (director likes less clutter). Then the flow at x=540 is the only vertical line. Hmm, but the pointer helps connect the tag to the egg. With the tag centred directly above the bowl and the egg centred below, the association is obvious without a pointer.
+
+Hmm, but the director's earlier version had the pointer and didn't complain about it. Removing it is a change not requested... but "Keep what works and fix these" — the pointer isn't flagged. Keep the pointer, drop the flow? But then line count drops to 20... exactly 20. Let me recount without flow:
+
+Lines 1-14 (vars) + 15 bg + 16 cam + 17 bowl + 18 egg + 19 cooker + 20 tag = 20 lines. Exactly 20 — within "20 to 50". ✓
+
+But I wanted the flow for the surface emphasis... Let me weigh: director fix #2: "Add a visible water surface line so the egg's position relative to the bottom is clear." K.bowl draws the waterline (spec guarantees). The egg crossing it makes it clear. The flow is my addition; risk of overlapping the pointer. 
+
+Alternative that satisfies both: keep the pointer but target the egg's top-left, and put the flow at x=540... pointer from tag (540,400) to [540,1010] is vertical — direct overlap with flow. What if the tag is at (540,400) and pointer to [620,1030]? The pointer line from (540,~445) to (620,1030) — a slight diagonal, mostly at x 540-620. The flow at x=540 from 790-1110 — the pointer at y=790 is at x≈570. 30px apart. Still close.
+
+What if the flow is SHORT, just marking the surface crossing: from [540,860] to [540,960] — a short segment at the waterline showing the egg passing through? That's basically re-marking the waterline... which K.bowl draws. Redundant.
+
+OK final decision: DROP the flow. The waterline from K.bowl + the egg's surface-to-bottom journey + the tip touching the bottom satisfies fix #2's intent. 20 lines exactly.
+
+Hmm, wait — but is 20 lines exactly OK? "20 to 50 lines" — inclusive presumably. 20 is fine. But let me add a little more value instead of padding. What about a tiny second beat: after the egg lands, two small "bubble" fx? No — unknown fx, and random decoration.
+
+What about making the egg's landing more emphatic with a tag "खड़ा है!"? Second label... spatial issue discussed. Actually — what about placing the second label BELOW, at (540, 1250)? "पानी में खड़ा" — under the bowl. The bowl bottom is at ~1200; ground at 1290. A label at (540,1258) sits between the bowl bottom and the ground line — like a caption under the diagram. Chalkboard aesthetic supports captions. The cooker is at x≤237 during .52-.98 — the label at 540 (spans ~415-665) doesn't overlap the cooker. The main tag at (540,400) — far away. ✓ 
+
+Timing: pops when the egg lands: k=T.back(T.seg(p,.62,.78)). It stays. Two labels: "पानी में खड़ा" (caption) + "पुराना — उबालो" (verdict). Both 1-3 words ✓. This directly teaches "standing in water" → verdict. I like it for silent comprehension.
+
+Use A.fx('tag',...) or T.label? T.label(text,x,y,k,color,background) — a label with background, probably smaller caption style. The main verdict uses the yellow tag. The caption could be T.label with chalk-white on dark. T.label signature: (text,x,y,k,color,background). I don't know default colors; pass color:'#FFFFFF', background:'#2E4053'? Hmm, unknown semantics — background might be a boolean or color. The example didn't use T.label. Risk. Use A.fx('tag',{text,x,y,k,color}) again — known-good shape. Two yellow tags might compete... give the caption a different color: '#A8E6CF' (pale green)? Or white '#FFFFFF'. Chalkboard → white chalk. Use '#FFFFFF'.
+
+Hmm wait, but the scene spec says Labels: ["पुराना — उबालो"] — adding "पानी में खड़ा" is an extra label not in the spec. Rules allow at most 2. The spec's list might be "the labels for this scene" (exhaustive?). "Labels: [...]" — I read it as the labels to use. Adding one more is a deviation... but the rules explicitly permit up to 2, and the comprehension goal ("Viewer must understand: Verdict 2: egg standing upright on the bottom is old") is served. The previous attempt used only the spec label. Hmm.
+
+Risk assessment: adding a second label could be seen as clutter (director wants focus) or as clarity. The director's complaints were specific; adding an unrequested label near the bowl... The caption "पानी में खड़ा" at (540,1258) is below the bowl — out of the way, reinforces the key phrase. I'll include it — it strengthens silent comprehension of "खड़ा" (standing), which is THE verdict cue, and the final frame remains focused on the bowl+egg with two text elements (one verdict up top, one caption below). Actually hmm, hmm. Let me think about the final frame composition:
+
+- Bowl with egg standing on tip (centre)
+- Yellow tag top: "पुराना — उबालो" with pointer to egg
+- White caption below bowl: "पानी में खड़ा"
+
+That's a clean, readable diagram. I think it scores well. But wait — "पानी में खड़ा" — should it be "पानी में खड़ा है"? 3 words max: "पानी में खड़ा" = 3 words ✓.
+
+Hmm, actually, maybe better placement: to the RIGHT of the egg inside the water? No — on the water/glass. Below the bowl is cleanest.
+
+Wait, one more check: the caption at (540,1258) and the cooker at cx up to 140 (spans to ~237) — no overlap ✓. The ground: objects stand near 1290 — the caption is a label, not an object; y 1258 is inside 260..1340 ✓.
+
+Now line count: 21 lines with the caption. 
+
+Also — hmm, the caption pops at .62-.78, the main tag at .7-.86. Slight stagger ✓.
+

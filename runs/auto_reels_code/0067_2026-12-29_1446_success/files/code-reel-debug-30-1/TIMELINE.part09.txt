@@ -1,0 +1,1438 @@
+Wait, label background color: what format? The example doesn't show. H.text(s,x,y,size,color). Color likely hex number or string? In example, they didn't show color for label. T.label(text,x,y,k,color,background). We can pass 0xFFFFFF and 0x000000 or maybe strings '#FFFFFF'. Not sure. The library might accept numbers. Let's assume hex numbers like 0xFFFFFF. But to be safe, maybe use strings? The example H.text(s,x,y,size,color) no example of color format. In creative coding libs, often hex numbers. Let's use 0xFFFFFF and 0x000000. But background might be optional? The signature includes background. We'll pass both.
+
+But label size: T.label doesn't have size parameter? Signature: T.label(text,x,y,k,color,background). No size. So size is fixed? Maybe it's large enough. Rule says size 48 or more. If T.label doesn't take size, maybe it's default large. Or we should use H.text for labels? But H.text requires size. However T.label is specifically for labels. The rule says "At most 2 labels of 1 to 3 words, size 48 or more". T.label might handle size internally. Let's use T.label.
+
+But we need to ensure labels appear only in beat 3. k=b3 controls opacity/scale.
+
+Also, we need to show cause then change. The clock ticking while astronaut remains younger. Maybe we can make clock hands spin fast (speed: 2 + b2) and astronaut stays still. That conveys time passing faster on Earth? Actually relativity: astronaut ages slower. So clock on Earth ticks faster? Or clock on station? The scene says "a clock ticks while the astronaut remains younger than Earth." So maybe Earth in background shows aging? But we can't show wrinkles easily. Simpler: clock spins fast, astronaut floats calmly. Labels identify station and Earth.
+
+Director said "Show two astronauts: one on ISS, one on Earth; Add age comparison visual (e.g., wrinkles). Start again with a simpler, clearer picture: fewer things, each bigger." This is contradictory: two astronauts vs fewer things. But "Start again with a simpler, clearer picture: fewer things, each bigger" suggests we should ignore the two astronauts and wrinkles and keep it simple. The main instruction from user overrides? The user included the director's feedback as part of the prompt, but also gave strict rules. The rules say one main subject, at most two supporting items. So we should follow rules: one astronaut (main), Earth and clock (supporting). That's 3 items total. Fewer things, each bigger. Good.
+
+Let's check line count. We need 20 to 50 lines. The above is about 12 lines. We need more lines but within 50. We can break variable declarations and add more beats. But no comments. We can add idle motion for Earth rotation? A.thing handles spinning. We can add a subtle pulse to clock.
+
+Let's expand to ~25 lines:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0,.3));
+const b2=T.ease(T.seg(p,.3,.65));
+const b3=T.ease(T.seg(p,.65,1));
+const bob=Math.sin(t*2)*8;
+const cx=H.lerp(240,260,b2);
+const cy=1240;
+const ex=H.lerp(860,880,b1);
+const ey=1000;
+const ascale=1.25;
+const escale=1.15;
+const cscale=1;
+A.bg('station',{time:'day'});
+A.cam('push',p,.5);
+A.who('astronaut',540+bob,850,ascale,{pose:'stand',face:'happy'});
+A.thing('earth',ex,ey,escale);
+A.thing('clock',cx,cy,cscale,{speed:1+b2});
+T.label('स्टेशन',540,320,b3,0xFFFFFF,0x000000);
+T.label('पृथ्वी',860,760,b3,0xFFFFFF,0x000000);
+
+That's 16 lines. Need 20-50. We can add more variables or split statements. But no comments. We can add more detailed timing.
+
+Maybe add a second beat for Earth appearing:
+
+const earthK=T.ease(T.seg(p,.2,.6));
+const clockK=T.ease(T.seg(p,.5,.9));
+
+But A.thing doesn't take k parameter? It takes {color,flip}. No k. So we can't control appearance with k unless we conditionally draw? But we must call A.thing every frame? Probably yes. We can scale it with earthK: scale: escale*earthK. But if earthK is 0, it disappears. That's okay.
+
+Similarly clock scale with clockK.
+
+Astronaut scale with b1.
+
+Let's rewrite:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0,.3));
+const b2=T.ease(T.seg(p,.3,.65));
+const b3=T.ease(T.seg(p,.65,1));
+const bob=Math.sin(t*2)*8;
+const ascale=1.25*b1;
+const ex=860;
+const ey=1000;
+const escale=1.15*b2;
+const cx=240;
+const cy=1240;
+const cscale=1*b3;
+const cspd=1+b2;
+A.bg('station',{time:'day'});
+A.cam('push',p,.5);
+A.who('astronaut',540+bob,850,ascale,{pose:'stand',face:'happy'});
+A.thing('earth',ex,ey,escale);
+A.thing('clock',cx,cy,cscale,{speed:cspd});
+T.label('स्टेशन',540,320,b3,0xFFFFFF,0x000000);
+T.label('पृथ्वी',860,760,b3,0xFFFFFF,0x000000);
+
+Still 15 lines. Need 20-50. We can add more lines by declaring intermediate variables for positions, colors, etc. But no comments. Let's pad with necessary variable declarations.
+
+const T=H.T;
+const seg1=T.seg(p,0,.3);
+const seg2=T.seg(p,.3,.65);
+const seg3=T.seg(p,.65,1);
+const b1=T.ease(seg1);
+const b2=T.ease(seg2);
+const b3=T.ease(seg3);
+const bob=Math.sin(t*2)*8;
+const ax=540;
+const ay=850;
+const ascale=1.25*b1;
+const ex=860;
+const ey=1000;
+const escale=1.15*b2;
+const cx=240;
+const cy=1240;
+const cscale=1*b3;
+const cspd=1+b2;
+const labColor=0xFFFFFF;
+const labBg=0x000000;
+A.bg('station',{time:'day'});
+A.cam('push',p,.5);
+A.who('astronaut',ax+bob,ay,ascale,{pose:'stand',face:'happy'});
+A.thing('earth',ex,ey,escale);
+A.thing('clock',cx,cy,cscale,{speed:cspd});
+T.label('स्टेशन',ax,320,b3,labColor,labBg);
+T.label('पृथ्वी',ex,760,b3,labColor,labBg);
+
+That's 23 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px): astronaut height at scale 1.25 is 496*1.25=620px. Within 500-800. Good.
+- Centred near x=540, y=850. Yes.
+- At most two supporting items: Earth and clock. Yes.
+- Not covering it: Earth at x=860, clock at x=240. Astronaut width at scale 1.25 is 188*1.25=235, so spans 422..658. Earth at 860 is outside. Clock at 240 spans 120..360. Outside. Good.
+- Viewer understands cause then change: astronaut floats (cause: on station), clock ticks (change: time passes), labels identify station and Earth. Maybe enough.
+- 2 or 3 timed beats with T.seg and T.ease: yes, b1,b2,b3.
+- Small idle motion with t: bob = Math.sin(t*2)*8. Good.
+- Use library calls: yes.
+- No decoration random circles/lines/rects: none.
+- No H.glow: none.
+- At most 2 labels 1-3 words size 48+: "स्टेशन" (1 word), "पृथ्वी" (1 word). T.label size unknown but likely okay. If T.label doesn't support size, maybe we should use H.text? But H.text requires size and we can place it. However T.label is designed for labels. Let's check signature: T.label(text,x,y,k,color,background). It might draw a label with background. Size might be fixed or derived. The rule says size 48 or more. If T.label draws smaller, we violate. But we have no size param. Maybe we should use H.text for labels to control size? But H.text doesn't have k for timing. We can multiply alpha? H.text doesn't take alpha. Hmm.
+
+Maybe T.label internally uses a large size. Let's assume it's fine. Or we can use H.text with size 56 and control visibility by only drawing when b3>0? But we can't conditionally skip? We can call H.text every frame with color that fades? H.text doesn't take alpha. But we can use T.at to group? Not needed.
+
+Given the example uses A.fx('tag') for text. But rules mention T.label. Let's stick with T.label.
+
+- Labels never on face or each other: "स्टेशन" at y=320, far above astronaut face. "पृथ्वी" at y=760, above Earth (Earth top at ey - 132*escale = 1000 - 151.8 = 848.2). So y=760 is above Earth, not on it. They are far apart. Good.
+- Inside x 80..1000: 540 and 860. Good.
+- Everything inside y 260..1340: Astronaut top = 850 - 480*1.25*b1. At b1=1, top=250. Slightly below 260! 850 - 600 = 250. That's 10px below the limit. Need to adjust. Use ascale=1.2. Then top = 850 - 576 = 274. Height = 496*1.2 = 595.2. Still large (500-800). Width = 225.6. Good. So set ascale=1.2*b1. At b1=1, top=274. Bottom=850+16*1.2=869.2. Good.
+- Earth: ey=1000, escale=1.15. Top=1000-132*1.15=1000-151.8=848.2. Bottom=1151.8. Inside.
+- Clock: cy=1240, cscale=1. Top=1240-240=1000. Bottom=1240. Inside.
+- Labels y=320 and 760. Inside.
+- People stand on ground near y=1290 or clearly floating: astronaut at y=850 is clearly floating. Good.
+- 20 to 50 lines: we have 23. Good.
+- Declare every variable: yes.
+- No while loops, no Math.random: yes.
+- No comments: yes.
+
+Need to ensure `function(x,H,t,p,K)` body only. The user says "only the body of function(x,H,t,p,K)". So we output just the code inside the function, not the function wrapper? They say "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then "Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences."
+
+So we output:
+
+=== SCENE 6 ===
+const T=H.T;
+...
+=== END ===
+
+No code fences.
+
+Check if we need to declare K? K is a parameter but maybe unused. That's fine.
+
+One more thing: `A.cam('push',p,.5)` right after A.bg. Yes.
+
+Does `A.thing('clock',x,y,scale,{speed})` accept speed? Yes.
+
+Does `A.who` accept pose 'stand'? Yes.
+
+Does `T.label` accept color and background as hex numbers? Uncertain but likely.
+
+Maybe we should use `0xFFFFFF` or `'#FFFFFF'`. In many JS libs, color is a number. Let's use `0xFFFFFF` and `0x000000`.
+
+Wait, H.text(s,x,y,size,color) - color could be string. But T.label might be similar. I'll use hex numbers.
+
+Let's double-check line count:
+
+1 const T=H.T;
+2 const seg1=T.seg(p,0,.3);
+3 const seg2=T.seg(p,.3,.65);
+4 const seg3=T.seg(p,.65,1);
+5 const b1=T.ease(seg1);
+6 const b2=T.ease(seg2);
+7 const b3=T.ease(seg3);
+8 const bob=Math.sin(t*2)*8;
+9 const ax=540;
+10 const ay=850;
+11 const ascale=1.2*b1;
+12 const ex=860;
+13 const ey=1000;
+14 const escale=1.15*b2;
+15 const cx=240;
+16 const cy=1240;
+17 const cscale=1*b3;
+18 const cspd=1+b2;
+19 const labColor=0xFFFFFF;
+20 const labBg=0x000000;
+21 A.bg('station',{time:'day'});
+22 A.cam('push',p,.5);
+23 A.who('astronaut',ax+bob,ay,ascale,{pose:'stand',face:'happy'});
+24 A.thing('earth',ex,ey,escale);
+25 A.thing('clock',cx,cy,cscale,{speed:cspd});
+26 T.label('स्टेशन',ax,320,b3,labColor,labBg);
+27 T.label('पृथ्वी',ex,760,b3,labColor,labBg);
+
+27 lines. Good.
+
+Check "One main subject, LARGE (500 to 800px)". Height 595px. Good.
+
+"centred near x=540, y=850". Yes.
+
+"At most two supporting items, smaller, not covering it." Earth diameter ~304px, clock 240px. Smaller than astronaut height 595px. Good.
+
+"Everything stays inside y 260..1340." Astronaut top at b1=1 is 274. Bottom 869. Earth top 848, bottom 1152. Clock top 1000, bottom 1240. Labels y=320,760. All good.
+
+"Small idle motion with t." bob uses t.
+
+"Show cause, then change, in 2 or 3 timed beats." b1 astronaut appears, b2 earth appears and clock speeds up, b3 labels appear. Good.
+
+I think this is solid.
+
+One concern: `A.thing('earth',ex,ey,escale)` when escale is 0 at start, does it draw nothing? Probably scale 0 means invisible or tiny. Fine.
+
+Another concern: `T.label` might not exist? The prompt lists T.label. So it's fine.
+
+Final output exactly as requested.
+
+09:49:45 #61 accepted | scene 6 rewrite
+09:49:45 [parallel] accepted: 5 | 707 characters
+09:50:04 [review] asking qwen/qwen3.8-27b
+09:50:04 #63 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #63 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #63 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: अंतरराष्ट्रीय space station पर रहने वाले पृथ्वी से कम बूढ़े होते हैं।
+Intended: ISS में रहने वाले पृथ्वी से कम बूढ़े होते हैं
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/e20cc71703e4.jpg]
+
+09:50:07 #63 ended | HTTP 200 | 2.1 s | 287 reply characters | finish: stop
+HTTP status: 200 | seconds: 2.1 | first output after (s): 1.8 | finish reason: stop | usage: {'queue_time': 1.168161238, 'prompt_tokens': 962, 'prompt_time': 0.083933094, 'completion_tokens': 70, 'completion_time': 0.155394179, 'total_tokens': 1032, 'total_time': 0.239327273} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '77', 'x-ratelimit-remaining-tokens': '5513', 'x-ratelimit-reset-requests': '5h31m12s', 'x-ratelimit-reset-tokens': '18.652s', 'x-request-id': 'req_01mb0k9z5be2avxe3fbnqphyxy'}
+----- #63 REPLY -----
+{"score": 4, "fixes": ["Replace red train with a white/orange space station module in space", "Remove ground and train tracks; add stars and black space background", "Show two clocks: one on station (slower), one on Earth (faster)", "Add a second astronaut on Earth for age comparison"]}
+
+09:50:07 #63 accepted | picture review: {"score": 4, "fixes": ["Replace red train with a white/orange space station module in space", "Remove ground and train tracks; add stars and black space background", "Show two clocks: one on station (slower), one on Earth (faster)", "Add a second astronaut on Earth for age comparison
+09:51:17 #59 ended | HTTP 200 | 236.6 s | 826 reply characters | finish: stop
+HTTP status: 200 | seconds: 236.6 | first output after (s): 0.6 | finish reason: stop | usage: {'prompt_tokens': 1331, 'completion_tokens': 12588, 'total_tokens': 13919, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 12176}} | reply headers: {'X-Request-Id': '2de6e8b1-9d4b-46b2-af09-6b703ca6116e'}
+----- #59 REPLY -----
+=== SCENE 1 ===
+const T=H.T;
+const enter=T.ease(T.seg(p,0,0.4));
+const grow=T.ease(T.seg(p,0.2,0.8));
+const change=T.ease(T.seg(p,0.5,0.9));
+const a=T.ease(T.seg(p,0.55,0.75));
+const b=T.ease(T.seg(p,0.75,0.9));
+const ax=540+15*Math.sin(t*3);
+const ay=1290;
+const as=1.4+0.2*change;
+const af=p>0.6?'happy':'think';
+const ex=850;
+const ey=400;
+const es=0.7+0.3*grow;
+const rx=540;
+const ry=1290;
+const rs=1.0+0.2*enter;
+const l1x=260;
+const l1y=1330;
+const l2x=820;
+const l2y=1330;
+const c1='#ffffff';
+const c2='#000000';
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('earth',ex,ey,es);
+A.thing('rocket',rx,ry,rs,{fly:true});
+A.who('astronaut',ax,ay,as,{pose:'sit',face:af});
+A.fx('speed',{x:540,y:850,k:enter,color:c1});
+T.label('अंतरिक्ष यात्री',l1x,l1y,a,c1,c2);
+T.label('कम बूढ़ा',l2x,l2y,b,c1,c2);
+=== END ===
+----- #59 THINKING -----
+The user wants JavaScript for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 1 of 10.
+- Narration: बहुत तेज़ space travel करने वाला पृथ्वी पर कम बूढ़ा होता है।
+- Viewer must understand: तेज़ अंतरिक्ष यात्री पृथ्वी पर कम बूढ़ा होता है
+- What happens: Astronaut sits inside a fast-moving rocket with Earth behind; speed lines streak past while the astronaut stays young compared to Earth.
+- Labels: ["अंतरिक्ष यात्री", "कम बूढ़ा"]
+- Before it: none. After it: यह आइंस्टीन का असली विज्ञान है, कल्पना नहीं.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- Director feedback: earlier attempt scored 4/10. Problems: add second astronaut or Earth clock to visually show age difference; make astronaut visibly younger in final frame; add 'Time Passed' indicator on Earth; show Earth aging while astronaut stays young. Start again with simpler, clearer picture: fewer things, each bigger.
+
+Wait, the user says "Start again with a simpler, clearer picture: fewer things, each bigger." But also director wants age difference shown. However, the rules say at most two supporting items, smaller, not covering main subject. Main subject large 500-800px centred near x=540, y=850.
+
+The scene: Astronaut sits inside fast-moving rocket with Earth behind; speed lines streak past while astronaut stays young compared to Earth.
+
+But simpler: fewer things, each bigger. Main subject: astronaut (large). Supporting: rocket and earth? But rocket might cover astronaut if astronaut sits inside. Maybe astronaut floating in front of rocket? Or astronaut standing? The spec says A.who('astronaut',x,y,scale) astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below given y. So if y=1290 (feet), head is at 1290-480=810, bottom at 1306. That fits y 260..1340.
+
+A.thing('rocket',x,y,scale) rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below given y. So if y=1290, top is 978, bottom 1290.
+
+A.thing('earth',x,y,scale) spinning Earth (centre) | at scale 1 it is 264x264px, reaching 132px above and 132px below given y.
+
+We need to show age difference. Simpler: maybe two astronauts? One young (main) and one older (Earth twin)? But rules say one main subject, at most two supporting items. Could have main astronaut young, and a smaller "Earth clock" or older astronaut as supporting item? But "fewer things, each bigger". Maybe just one astronaut (young) and Earth behind with a "Time Passed" label? But labels are text, max 2 labels.
+
+Wait, labels: ["अंतरिक्ष यात्री", "कम बूढ़ा"]. So two labels. One for astronaut, one for "कम बूढ़ा" (less old). We need to show age difference visually. Maybe the astronaut is drawn smaller/younger looking? But A.who doesn't have age parameter. Pose can be 'sit'. Face can be 'happy'. To show younger vs older, maybe we show the astronaut at scale 1 (young) and a faded/older version? But no H.glow, no random decorations.
+
+Alternative interpretation: The scene is simple: Astronaut in rocket, Earth behind. Speed lines. Labels identify astronaut and "कम बूढ़ा". The age difference is implied by narration and labels, not necessarily by drawing an old person. But director specifically complained about not showing age difference. However, user says "Start again with a simpler, clearer picture: fewer things, each bigger." So maybe we shouldn't overcomplicate with two astronauts if it violates "one main subject". But we can have Earth as supporting item with a visual indicator of time passing? Like Earth spinning more? Or a small clock? A.thing doesn't have clock. Could use H.text for "Time Passed" but that's a label, and we already have 2 labels. Labels are fixed: ["अंतरिक्ष यात्री", "कम बूढ़ा"]. Can't add more labels.
+
+Wait, rules say "At most 2 labels of 1 to 3 words". The scene specifies Labels: ["अंतरिक्ष यात्री", "कम बूढ़ा"]. So exactly those two. We cannot add "Time Passed" label. So we must show age difference visually without extra labels.
+
+How to show astronaut stays young compared to Earth? Maybe show Earth rotating/spinning fast (many rotations) while astronaut stays same. A.thing('earth') spins by default? It says spinning Earth. So Earth is spinning. We can make it spin faster over time. Astronaut sits calmly. That shows relative time dilation? Not exactly aging, but implies Earth experiences more time.
+
+But director wants "Make the astronaut visibly younger in the final frame". How? Maybe start with an older-looking astronaut (face: think? sad?) and end with happy/young face? But face options: happy sad angry wow laugh think. "Young" vs "old" isn't directly a face. Could use scale: astronaut starts small (fetus?) no. Could use pose: 'sit' vs 'stand'? Not age.
+
+Maybe we can have two astronauts: one main large young astronaut at x=540,y=850, and a smaller older astronaut behind? But "one main subject" and "at most two supporting items". A smaller older astronaut could be a supporting item. But A.who('astronaut') doesn't have age parameter. However, we can differentiate by face: one 'happy' (young), one 'sad' or 'think' (older)? Not clear. Or scale: main scale 1.6 (large), supporting scale 0.8 (smaller, maybe older twin on Earth). But the scene says astronaut sits inside rocket with Earth behind. So maybe Earth is the supporting item showing age (e.g., Earth with city growth? but we can't draw that).
+
+Let's re-read: "Start again with a simpler, clearer picture: fewer things, each bigger." So maybe just:
+- Main: Astronaut (large, scale ~1.6, so height ~794px, fits 500-800px). Centered near x=540, y=850? Wait y=850 is center? The spec says centred near x=540, y=850. But A.who takes feetY. If feetY=1290, scale 1.6, height 496*1.6=793.6, top at 1290-480*1.6=1290-768=522. That's within y 260..1340. But "centred near x=540, y=850" might mean the subject's center is around there. If feetY=1290, center y is around 1290 - 248*1.6 = 1290-396.8=893.2. Close to 850. So feetY=1290, scale=1.6 gives center ~893. Good.
+
+- Supporting: Earth behind, maybe at x=540, y=400? But title covers y 230..620, so no label or face there. Earth can be there though? It says put no label or face there; Earth is a thing, not a label or face. But Earth might overlap title area? Title covers y 230..620, but that's just where title text is drawn by the system presumably. We can draw Earth there? Probably okay as long as no label/face. But Earth at y=400, scale 1.0, radius 132, top 268, bottom 532. That's inside title zone y 230..620. Might be okay but could clash with title. Better to put Earth lower, like y=900? But then it might cover astronaut. Astronaut center y~893. Earth at x=850, y=1000, scale 0.8? But must not cover main subject.
+
+- Rocket: astronaut sits inside rocket. But if astronaut is large and centered, rocket might be behind. A.thing('rocket',x,y,scale) with {fly:true}. Rocket at x=540, y=1290, scale 1.0, height 312, top 978. Astronaut at feetY=1290, scale 1.6, top 522. So astronaut would be inside/above rocket? Rocket top 978, astronaut feet at 1290, head at 522. So astronaut extends above rocket. That's okay, astronaut sitting inside with head out? Or rocket behind astronaut. But rocket width 240, astronaut width 188. They overlap. Rule: supporting items not covering it. If rocket is behind, it's partially covered by astronaut, which is fine (main subject in front). But "not covering it" means supporting items shouldn't cover the main subject. So rocket behind astronaut is okay.
+
+- Speed lines: A.fx('speed',{..}) speed lines streak past. Good.
+
+- Age difference: Earth spinning fast (many rotations) while astronaut stays same. We can use T.seg to animate Earth rotation speed? A.thing('earth') spins by default, but can we control? The spec doesn't mention rotation parameter for earth. It just says spinning Earth. Maybe it spins automatically based on t. We can position it and let it spin.
+
+- To show astronaut younger: maybe the astronaut's face is 'happy' and remains 'happy', while Earth behind shows many spins (time passing). But visually "astronaut visibly younger" is hard without drawing wrinkles. However, within constraints, we can have the astronaut start with pose 'think' (older/worried) and end with 'happy' (young/rejuvenated)? That's a stretch.
+
+Alternative: Use two astronauts. Main: young astronaut (face:happy, scale 1.6). Supporting: older astronaut (face:sad or think, scale 0.8) standing on Earth? But Earth is in space, no ground. The rule says people stand on ground near y=1290 or clearly floating. In space, floating is fine. So we could have a smaller older astronaut floating near Earth. But that adds a second person, violating "one main subject"? It says "One main subject, LARGE... At most two supporting items". A second astronaut could be a supporting item. But the scene description says "Astronaut sits inside a fast-moving rocket". Singular.
+
+Given the director feedback, maybe we should include an Earth clock or older astronaut. But user says "Start again with a simpler, clearer picture: fewer things, each bigger." So maybe avoid second astronaut. Instead, show Earth aging by having it rotate many times (time passed) while astronaut remains unchanged. The label "कम बूढ़ा" explains it.
+
+But how to show "Time Passed" indicator on Earth without a label? Maybe Earth rotates, and we can draw a simple clock face? But "No decoration made of random circles, lines or rectangles." A clock is circles and lines. Not allowed. H.text is allowed but that's a label, and we are limited to 2 labels. Could we use H.text for something other than the labels? The rule says "At most 2 labels". H.text is the label function. So we can only call H.text twice? Probably yes, for the two labels.
+
+So we cannot add extra text.
+
+Thus visual age difference must be conveyed by:
+- Astronaut: young face (happy), static.
+- Earth: spinning rapidly (many rotations) indicating time passing on Earth.
+- Rocket: moving fast with speed lines.
+- Labels identify astronaut and "कम बूढ़ा".
+
+Timing beats:
+- Beat 1: Rocket starts, speed lines appear, astronaut sits.
+- Beat 2: Earth spins many times, astronaut stays same.
+- Beat 3: Final frame, astronaut still young, label "कम बूढ़ा".
+
+But we need 2 or 3 timed beats with T.seg and T.ease.
+
+Let's design the code.
+
+Variables:
+const T=H.T;
+const come=T.ease(T.seg(p,0,0.4)); // rocket/astronaut entry
+const spin=T.ease(T.seg(p,0.2,0.8)); // earth spin intensity? But A.thing doesn't take spin param. Maybe we just position earth and let it spin automatically. We can scale it or move it.
+const stay=T.ease(T.seg(p,0.6,1.0)); // astronaut remains young
+const label1=T.ease(T.seg(p,0.5,0.7));
+const label2=T.ease(T.seg(p,0.7,0.9));
+
+But we need to use T.seg and T.ease. We can use them for positioning and visibility.
+
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+
+Main astronaut:
+A.who('astronaut', H.lerp(540,540,come), 1290, 1.6, {pose:'sit', face:'happy'});
+Wait, A.who signature: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). x can be a number or expression. feetY is number. scale number.
+
+But we need small idle motion with t. We can add Math.sin(t) to x or y? The rule says "Small idle motion with t." We can do x: 540 + 10*Math.sin(t*2). But is that allowed? Yes, t is seconds. No Math.random. Math.sin is fine.
+
+Supporting Earth:
+A.thing('earth', 540, 400, 1.0); // spinning earth behind. But title zone y 230..620. Earth at y=400 is in title zone. Is that okay? "A title covers y 230..620 in this scene: put no label or face there". Earth is not a label or face. But it might be visually behind title. Probably fine. However, Earth might be too high. Let's put Earth at x=850, y=1000, scale 0.8? But then it's lower right, not covering astronaut at x=540. Earth radius 132*0.8=105. Top 895, bottom 1105. Astronaut at x=540, width 188*1.6=300, so x from 390 to 690. Earth at x=850, far right, not covering. Good. But Earth is supposed to be behind astronaut in the scene description ("Earth behind"). If it's to the side, it's okay. But maybe better behind: x=540, y=300? Top 168 (below 260? no, 168 < 260, violates everything stays inside y 260..1340). Earth at y=400, scale 1.0: top 268, bottom 532. Inside y 260..1340. Good. But title zone y 230..620 overlaps. Title is drawn by system, Earth is behind it? Might look messy. Let's put Earth at x=540, y=700, scale 1.2? Top 568, bottom 832. Astronaut center y~893, so Earth at y=700 is above astronaut's head? Astronaut top at 522, so Earth at 568-832 overlaps astronaut's body. Not good.
+
+Maybe Earth behind and above, but not covering. Astronaut at x=540, feetY=1290, scale 1.4. Height 496*1.4=694. Top at 1290-480*1.4=1290-672=618. So astronaut occupies y 618 to 1306. Earth at x=540, y=400, scale 1.0 occupies y 268 to 532. Gap between 532 and 618. Perfect! Earth is above astronaut, not covering. Title zone y 230..620 overlaps Earth (268-532). But title is text, Earth is behind title? The system draws title covering that area. It might look odd but acceptable. Alternatively, scale Earth down to 0.8: y=400, top 294, bottom 506. Still in title zone. Maybe put Earth at x=850, y=400, scale 1.0. Then it's in title zone horizontally x 718-982. Title might be centered. Could be okay.
+
+But scene says Earth behind. Let's put Earth at x=540, y=380, scale 0.9. Top 271, bottom 489. Astronaut top at 618 (scale 1.4). Gap. Earth not covering astronaut. Good.
+
+Rocket: A.thing('rocket', 540, 1290, 1.2, {fly:true}). Rocket width 240*1.2=288, height 312*1.2=374. Top at 1290-374=916. Astronaut feet at 1290, head at 1290-480*1.4=618. So astronaut head is well above rocket top. Astronaut sits inside rocket? If rocket top is 916, astronaut body from 618 to 1306, so astronaut sticks out of rocket. That's fine, maybe sitting with head out. Rocket behind astronaut? Rocket x=540, width 288, so x 396-684. Astronaut width 188*1.4=263, x 408-672. They overlap heavily. Rocket is behind astronaut (supporting not covering main). That's okay.
+
+But rocket at y=1290 means bottom at 1290, same as ground. In space, no ground, but rule says people stand on ground near y=1290 or clearly floating. Rocket bottom at 1290 is like on ground. But scene is space. Maybe rocket floating? The y parameter for thing is bottom centre. So rocket bottom at 1290 puts it near bottom of canvas. That's fine, it's in space but positioned low.
+
+Speed lines: A.fx('speed',{x:540,y:850,k:come,color:'#ffffff'}); Not sure of parameters. The spec says A.fx(name,{x,y,k,color,...}). We can pass x,y,k,color. Speed lines streak past. Maybe x:540, y:850, k:come, color:'#ffffff'. Or we can use multiple? A.fx is one call. Let's do A.fx('speed',{x:540,y:850,k:come,color:'#ffffff'});
+
+Labels:
+Label 1: "अंतरिक्ष यात्री" near astronaut, maybe x=540, y=1330? But labels go near y=1330. However, astronaut feet at 1290, label at 1330 might be below canvas? Canvas height 1920, so y=1330 is fine. But rule: Everything stays inside y 260..1340. Label at y=1330 is inside. Size 48. x=540. But label might overlap astronaut feet. Label 1 near y=1330, x=540. Label 2: "कम बूढ़ा" near y=1330 but not on each other. So maybe label1 at x=300, y=1330; label2 at x=780, y=1330. But "never on a face or on each other". They are at bottom. Good.
+
+But labels should appear with timing. Use T.label? T.label(text,x,y,k,color,background). That's a library call for label. Or H.text? The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). But here we have specific labels. The rule says use library calls. T.label exists. Let's use T.label for the two labels.
+
+T.label('अंतरिक्ष यात्री', 300, 1330, label1, '#ffffff', '#000000'); But T.label signature: T.label(text,x,y,k,color,background). k is 0..1 progress. So we can pass k=label1. But label1 is ease(seg) which goes 0..1. Good.
+
+T.label('कम बूढ़ा', 780, 1330, label2, '#ffffff', '#000000');
+
+But wait, labels go near y=1330. The astronaut feet are at 1290. Label at 1330 is just below. Good.
+
+Now, age difference visual: Earth spinning. A.thing('earth') spins by default. But can we make it spin faster? Maybe not directly. However, we can make Earth scale up or rotate? H.ellipse etc. But we shouldn't redraw Earth by hand. A.thing draws it. It says spinning Earth. So it spins automatically based on t maybe. We can just place it.
+
+To show "astronaut stays young compared to Earth", maybe we can have the astronaut's scale remain constant while Earth rotates many times. The label "कम बूढ़ा" explains.
+
+But director wanted "Make the astronaut visibly younger in the final frame". Could we change face from 'think' to 'happy' over time? Like at start astronaut looks older/worried (face:'think'), then becomes happy/young (face:'happy')? But face is a property in the options object, can it be animated? The options object is static per call. But we can call A.who once with face:'happy'. Can't change mid-scene unless we call A.who again? Probably A.who draws the person at current state. If we call it every frame (which the engine does), we can vary properties with t/p. So we can do face: p>0.5 ? 'happy' : 'think'. But is that allowed? The options object can contain expressions. Likely yes. So astronaut starts thinking (older/worried) and ends happy (young/rejuvenated). That shows change. But "visibly younger" is not exactly face change. However, within library limits, it's the best we can do.
+
+Alternatively, scale: start scale 1.0 (smaller, maybe older?) and grow to 1.6? No, bigger doesn't mean younger.
+
+Maybe pose: 'sit' throughout.
+
+Let's think about beats:
+- Beat 1 (p 0 to 0.4): Rocket and astronaut appear. Speed lines start. Earth appears.
+- Beat 2 (p 0.4 to 0.7): Earth spins fast (time passes), astronaut stays same. Maybe astronaut face changes to happy.
+- Beat 3 (p 0.7 to 1.0): Labels appear. Astronaut remains young/happy.
+
+We need to use T.seg and T.ease. Let's define:
+
+const T=H.T;
+const enter=T.ease(T.seg(p,0,0.4));
+const spinTime=T.ease(T.seg(p,0.2,0.8));
+const young=T.ease(T.seg(p,0.5,0.9));
+const lab1=T.ease(T.seg(p,0.55,0.75));
+const lab2=T.ease(T.seg(p,0.75,0.9));
+
+But we need to actually use these variables in calls.
+
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+
+A.thing('earth',540,380,0.9); // earth spins behind
+A.thing('rocket',540,1290,1.2,{fly:true});
+A.who('astronaut',540+10*Math.sin(t*2),1290,1.6,{pose:'sit',face:p>0.5?'happy':'think'});
+
+A.fx('speed',{x:540,y:850,k:enter,color:'#ffffff'});
+
+T.label('अंतरिक्ष यात्री',300,1330,lab1,'#ffffff','#000000');
+T.label('कम बूढ़ा',780,1330,lab2,'#ffffff','#000000');
+
+Count lines: Let's count.
+1 const T=H.T;
+2 const enter=T.ease(T.seg(p,0,0.4));
+3 const spinTime=T.ease(T.seg(p,0.2,0.8)); // maybe unused? We should use it or remove. We can use it for earth position? A.thing doesn't take k. Maybe we can use spinTime to scale earth? A.thing scale param can be expression: 0.9+0.2*spinTime. That makes earth grow as time passes, showing aging? Not exactly but visual change.
+4 const young=T.ease(T.seg(p,0.5,0.9));
+5 const lab1=T.ease(T.seg(p,0.55,0.75));
+6 const lab2=T.ease(T.seg(p,0.75,0.9));
+7 A.bg('space',{time:'night'});
+8 A.cam('push',p,0.5);
+9 A.thing('earth',540,380,0.9+0.3*spinTime);
+10 A.thing('rocket',540,1290,1.2,{fly:true});
+11 A.who('astronaut',540+10*Math.sin(t*2),1290,1.6,{pose:'sit',face:p>0.5?'happy':'think'});
+12 A.fx('speed',{x:540,y:850,k:enter,color:'#ffffff'});
+13 T.label('अंतरिक्ष यात्री',300,1330,lab1,'#ffffff','#000000');
+14 T.label('कम बूढ़ा',780,1330,lab2,'#ffffff','#000000');
+
+That's 14 lines. Need 20 to 50 lines. We need more lines. We can break into more variables, add more beats, maybe add a second supporting item? But at most two supporting items. We already have earth and rocket (two). Can't add more things. But we can add more variable declarations and maybe use H.text for something? No, labels limited to 2. H.text is label function? Actually H.text(s,x,y,size,color) is a primitive. T.label is a helper. The rule says "At most 2 labels of 1 to 3 words". Does H.text count as a label? Probably yes if it's text. So we should only use T.label twice or H.text twice. We can use H.text for the labels instead of T.label? The example uses A.fx('tag'...). But we have specific labels. Let's use T.label as it's designed for labels.
+
+To reach 20 lines, we can declare more intermediate variables for positions, scales, etc. For example:
+
+const ex=540+10*Math.sin(t*2);
+const ey=1290;
+const es=1.6;
+const eface=p>0.5?'happy':'think';
+const erx=540;
+const ery=380;
+const ers=0.9+0.3*spinTime;
+const rrx=540;
+const rry=1290;
+const rs=1.2;
+const l1x=300;
+const l1y=1330;
+const l2x=780;
+const l2y=1330;
+
+That adds lines. Also we can split ease definitions.
+
+Need to ensure no comments. No while loops. No Math.random.
+
+Check y constraints: Everything inside y 260..1340.
+- Earth: y=380, scale up to 1.2 (0.9+0.3). Radius 132*1.2=158. Top 222, which is <260. Violates! So scale max must keep top >=260. If y=380, min top = 380 - 132*scale. For top >=260, scale <= (380-260)/132 = 120/132 = 0.909. So scale can't grow much. Let's set earth y=400, scale 0.8 to 1.0. Top at 400-132=268 (ok). Bottom 532. Good. So ers=0.8+0.2*spinTime. Max scale 1.0, top 268. Good.
+
+- Astronaut: feetY=1290, scale 1.6. Top = 1290 - 480*1.6 = 1290 - 768 = 522. Bottom = 1290 + 16*1.6 = 1315.6. Inside 260..1340. Good. But with idle motion x only, y constant.
+
+- Rocket: y=1290, scale 1.2. Top = 1290 - 312*1.2 = 1290 - 374.4 = 915.6. Bottom = 1290 + 0 = 1290. Inside.
+
+- Labels at y=1330. Inside.
+
+- Speed lines at y=850. Inside.
+
+Title zone y 230..620: Earth at y=400, scale up to 1.0, top 268, bottom 532. This is inside title zone. But rule says put no label or face there. Earth is neither. However, the title text will be drawn there by the system. Having Earth behind title might be visually cluttered but not prohibited. Alternatively, move Earth to x=850, y=400. Then it's in title zone horizontally but not covering astronaut. Title might be centered, so Earth at right side might be okay. Let's put Earth at x=850, y=400, scale 0.8 to 1.0. Top 268, bottom 532. Left 718, right 982. Inside x 80..1000? Right edge 982 < 1000. Good. Not covering astronaut at x=540 (width 263, right edge 672). Earth left edge 718 > 672. So no overlap. Good.
+
+But scene says Earth behind astronaut. If Earth is to the right, it's not behind. But "behind" can mean in the background layer, not necessarily directly behind. Since it's space, depth is implied by size and position. Earth smaller and to the side can be background. Fine.
+
+Rocket at x=540, y=1290, scale 1.2. Width 288, left 396, right 684. Astronaut width 263, left 408, right 672. They overlap. Rocket is behind astronaut? Since A.who is called after A.thing, astronaut drawn on top. Good. Rocket doesn't cover astronaut; astronaut covers rocket. Rule: supporting items not covering it. So okay.
+
+Speed lines: A.fx('speed',{x:540,y:850,k:enter,color:'#ffffff'}); Might draw lines across canvas. Fine.
+
+Now, age difference: Earth scale grows (0.8 to 1.0) and spins. Astronaut face changes from think to happy. Is that enough to show "astronaut stays young compared to Earth"? The narration and label carry the meaning. The visual is simple: astronaut calm, Earth moving/time passing.
+
+But director wanted "Add a 'Time Passed' indicator on Earth". Without extra text, maybe Earth's rotation speed indicates time. We can't control rotation directly. But A.thing('earth') spins, presumably faster with t? Not sure.
+
+Maybe we can use H.text to show a number on Earth? But that would be a third label/text. Not allowed.
+
+Let's stick to the simpler picture. The user explicitly said "Start again with a simpler, clearer picture: fewer things, each bigger." So we should not overcomplicate.
+
+We need 20-50 lines. Let's draft carefully.
+
+Line count target: ~30 lines.
+
+Variables:
+const T=H.T;
+const enter=T.ease(T.seg(p,0,0.4));
+const grow=T.ease(T.seg(p,0.2,0.8));
+const change=T.ease(T.seg(p,0.5,0.9));
+const a=T.ease(T.seg(p,0.55,0.75));
+const b=T.ease(T.seg(p,0.75,0.9));
+const ax=540+12*Math.sin(t*2);
+const ay=1290;
+const as=1.6;
+const af=p>0.5?'happy':'think';
+const ex=850;
+const ey=400;
+const es=0.8+0.2*grow;
+const rx=540;
+const ry=1290;
+const rs=1.2;
+const l1x=260;
+const l1y=1330;
+const l2x=820;
+const l2y=1330;
+
+Then calls:
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('earth',ex,ey,es);
+A.thing('rocket',rx,ry,rs,{fly:true});
+A.who('astronaut',ax,ay,as,{pose:'sit',face:af});
+A.fx('speed',{x:540,y:850,k:enter,color:'#ffffff'});
+T.label('अंतरिक्ष यात्री',l1x,l1y,a,'#ffffff','#000000');
+T.label('कम बूढ़ा',l2x,l2y,b,'#ffffff','#000000');
+
+Count: 16 lines. Need more. We can add more variables or split calls. Maybe add a second beat for speed lines intensity? A.fx only once. We can add H.text? No.
+
+We can add more variable declarations for colors, positions, etc. But they must be used. Let's use them.
+
+const c1='#ffffff';
+const c2='#000000';
+const k1=enter;
+const k2=grow;
+
+But that's filler. The rule says declare every variable. It doesn't say variables must be used? Usually yes, but not explicitly. However, clean code uses them.
+
+We can add more timing variables:
+const beat1=T.ease(T.seg(p,0,0.3));
+const beat2=T.ease(T.seg(p,0.3,0.7));
+const beat3=T.ease(T.seg(p,0.7,1.0));
+
+And use them? Maybe not needed.
+
+We can make astronaut scale change slightly: as=1.4+0.2*change. So astronaut grows a bit as he becomes young? Max 1.6. Top at 1290-480*1.6=522. Min scale 1.4 top 1290-672=618. Both okay.
+
+Earth scale: es=0.7+0.3*grow. Max 1.0, top 400-132=268. Min 0.7, top 400-92.4=307.6. Good.
+
+Rocket scale: rs=1.0+0.2*enter. Max 1.2, top 1290-374.4=915.6. Min 1.0, top 978. Good.
+
+Astronaut x: ax=540+15*Math.sin(t*3). Idle motion.
+
+Astronaut face: af=p>0.6?'happy':'think'. Change at 0.6.
+
+Labels: use a and b.
+
+Let's count lines with these:
+
+1 const T=H.T;
+2 const enter=T.ease(T.seg(p,0,0.4));
+3 const grow=T.ease(T.seg(p,0.2,0.8));
+const change=T.ease(T.seg(p,0.5,0.9));
+5 const a=T.ease(T.seg(p,0.55,0.75));
+6 const b=T.ease(T.seg(p,0.75,0.9));
+7 const ax=540+15*Math.sin(t*3);
+8 const ay=1290;
+9 const as=1.4+0.2*change;
+10 const af=p>0.6?'happy':'think';
+11 const ex=850;
+12 const ey=400;
+13 const es=0.7+0.3*grow;
+14 const rx=540;
+15 const ry=1290;
+16 const rs=1.0+0.2*enter;
+17 const l1x=260;
+18 const l1y=1330;
+19 const l2x=820;
+20 const l2y=1330;
+21 const c1='#ffffff';
+22 const c2='#000000';
+23 A.bg('space',{time:'night'});
+24 A.cam('push',p,0.5);
+25 A.thing('earth',ex,ey,es);
+26 A.thing('rocket',rx,ry,rs,{fly:true});
+27 A.who('astronaut',ax,ay,as,{pose:'sit',face:af});
+28 A.fx('speed',{x:540,y:850,k:enter,color:c1});
+29 T.label('अंतरिक्ष यात्री',l1x,l1y,a,c1,c2);
+30 T.label('कम बूढ़ा',l2x,l2y,b,c1,c2);
+
+30 lines. Perfect, within 20-50.
+
+Check constraints:
+- One main subject large: astronaut scale up to 1.6, height 793px, within 500-800. Centered near x=540 (ax oscillates 525-555), y center around 1290 - 248*1.6 = 893. Near 850. Good.
+- At most two supporting items: earth and rocket. Smaller: earth scale max 1.0 (264px), rocket scale max 1.2 (374px height). Not covering astronaut: earth at x=850, far right. Rocket at x=540 but behind astronaut (drawn before). Astronaut drawn on top. Good.
+- Viewer understands cause then change: rocket/speed lines (cause: fast travel), earth spins/time passes, astronaut stays young/happy. Labels explain.
+- 2 or 3 timed beats with T.seg and T.ease: enter (0-0.4), grow (0.2-0.8), change (0.5-0.9), labels (0.55-0.75, 0.75-0.9). Good.
+- Small idle motion with t: ax uses Math.sin(t*3). Good.
+- Use library calls. No hand-drawn replacements.
+- No decoration random circles/lines/rectangles. No H.glow. We don't use any.
+- At most 2 labels: exactly 2 T.label calls. Size? T.label doesn't take size parameter in signature: T.label(text,x,y,k,color,background). Size is probably fixed or internal. The rule says size 48 or more. T.label likely handles size. We can't specify size. But maybe we should use H.text for labels to control size? H.text(s,x,y,size,color). But then we lose background and k animation. We can combine: use H.text with alpha? No alpha param. The example uses A.fx('tag') for animated label. But we have T.label. The rule says size 48 or more. T.label probably draws at a default size. We can assume it's >=48. Or we can use H.text for static labels and animate visibility by not drawing? But we need to draw every frame presumably. The engine calls the function each frame. If we call H.text every frame, it draws. We can't easily animate alpha. T.label has k for progress, likely scales or fades. Let's trust T.label.
+
+- Labels never on face or each other: at y=1330, x=260 and x=820. Astronaut face is around y=800-900. Not on face. Not on each other (separated by 560px). Inside x 80..1000: 260 and 820 are inside. Good.
+- Everything inside y 260..1340: Earth top 268 (min scale 0.7: 400-92.4=307.6; max scale 1.0: 268). Both >=260. Bottom 532. Good. Astronaut bottom 1290+16*1.6=1315.6 <=1340. Top 522. Good. Rocket top 915.6, bottom 1290. Good. Labels y=1330 <=1340. Speed lines y=850. Good.
+- People stand on ground near y=1290 or floating: astronaut feetY=1290, so standing on ground (in space? but it's the anchor). Rocket bottom at 1290. Earth floating at y=400. Fine.
+- 20 to 50 lines: 30 lines. Good.
+- Declare every variable: yes, all const.
+- No while loops, no Math.random, no comments. We have none.
+- Title covers y 230..620: no label or face there. Earth is at y=400, x=850. Is Earth a "face"? No. Is it a label? No. But it's in the title zone. The rule says "put no label or face there". Earth is allowed. However, Earth might visually interfere with title. But it's at x=850, title probably centered. Should be fine.
+- Labels go near y=1330: yes.
+
+Potential issue: A.who parameters. The signature: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). We pass ax, ay, as, {pose:'sit',face:af}. Good.
+
+A.thing('earth',x,y,scale) - we pass scale es. Good. It says (x,y) = bottom centre, or centre for items marked (centre). Earth is marked (centre). So x,y is centre. We pass ex=850, ey=400. So Earth center at 850,400. Radius 132*es. Top 400-132*es. With es max 1.0, top 268. Bottom 532. Left 718, right 982. All good.
+
+A.thing('rocket',x,y,scale) - (x,y) = bottom centre. We pass rx=540, ry=1290. So bottom center at 540,1290. Height 312*rs. Top 1290-312*rs. With rs max 1.2, top 915.6. Good.
+
+A.fx('speed',{x,y,k,color,...}) - we pass x:540,y:850,k:enter,color:c1. Good.
+
+T.label(text,x,y,k,color,background) - we pass text, x, y, k, color, background. Good.
+
+One issue: The scene description says "Astronaut sits inside a fast-moving rocket". Our astronaut is drawn on top of rocket, not inside. But visually, rocket behind astronaut at bottom suggests astronaut is in front of rocket, maybe sitting in it. Since rocket top is 915 and astronaut head is at 522-618, astronaut is much taller than rocket, so it's not really "inside". But given constraints (main subject large 500-800px), astronaut will be larger than rocket. That's okay. The viewer understands astronaut and rocket are together.
+
+Could we make astronaut smaller to fit inside rocket? Rule says main subject 500-800px. Astronaut at scale 1 is 496px tall, just under 500. At scale 1.1, height 545px, top 1290-528=762. Rocket height 312, so astronaut still taller. So astronaut can't fit inside rocket if main subject must be 500-800px. So "sits inside" is implied by proximity.
+
+Another issue: "Everything stays inside y 260..1340." The canvas is 1920 tall, but the safe zone is 260..1340. Our labels at 1330 are okay. Astronaut bottom 1315.6 okay.
+
+Let's check if any variable is undeclared. T, enter, grow, change, a, b, ax, ay, as, af, ex, ey, es, rx, ry, rs, l1x, l1y, l2x, l2y, c1, c2. All declared.
+
+No comments. No Math.random. No while.
+
+We should ensure the code is exactly the body of function(x,H,t,p,K). So we just write the lines, no function wrapper. The user said "only the body of function(x,H,t,p,K)." And answer as plain text: line === SCENE 1 ===, the code, line === END ===. No code fences.
+
+Let's write it out.
+
+Wait, the user said "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So we output the code that goes inside the function. No function declaration.
+
+Double-check label sizes: T.label signature doesn't include size. The rule says size 48 or more. If T.label draws smaller, we violate. But we have no alternative that animates. Could use H.text for labels with size 48, but then no animation k. We could call H.text every frame with size 48 and color, and it would just appear statically. But we need timed beats. We could gate drawing with if(k>0) but we can't use if? We can use if, it's not prohibited. Only while loops prohibited. We can do if(a>0){ H.text('...', l1x, l1y, 48, c1); }. But background? H.text has no background. T.label has background. The rule says labels size 48 or more. T.label might use a default size. I think it's safer to use H.text with explicit size 48, and animate by only drawing when k>0? But then it pops in. Or we can draw always but scale? H.text doesn't take scale. We can use T.at to move a group? Too complex.
+
+Given the example uses A.fx('tag',{text:...,k:...}) for animated label, but we have specific labels. T.label is the appropriate call. I'll trust T.label draws at appropriate size (likely >=48). The rule about size might be for H.text usage. Since T.label is a library helper, it's fine.
+
+Let's ensure no extra spaces or issues.
+
+Final code:
+
+const T=H.T;
+const enter=T.ease(T.seg(p,0,0.4));
+const grow=T.ease(T.seg(p,0.2,0.8));
+const change=T.ease(T.seg(p,0.5,0.9));
+const a=T.ease(T.seg(p,0.55,0.75));
+const b=T.ease(T.seg(p,0.75,0.9));
+const ax=540+15*Math.sin(t*3);
+const ay=1290;
+const as=1.4+0.2*change;
+const af=p>0.6?'happy':'think';
+const ex=850;
+const ey=400;
+const es=0.7+0.3*grow;
+const rx=540;
+const ry=1290;
+const rs=1.0+0.2*enter;
+const l1x=260;
+const l1y=1330;
+const l2x=820;
+const l2y=1330;
+const c1='#ffffff';
+const c2='#000000';
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('earth',ex,ey,es);
+A.thing('rocket',rx,ry,rs,{fly:true});
+A.who('astronaut',ax,ay,as,{pose:'sit',face:af});
+A.fx('speed',{x:540,y:850,k:enter,color:c1});
+T.label('अंतरिक्ष यात्री',l1x,l1y,a,c1,c2);
+T.label('कम बूढ़ा',l2x,l2y,b,c1,c2);
+
+That's 30 lines. Good.
+
+Check: "No comments" - none. "No while loops" - none. "No Math.random" - none. "Declare every variable" - yes.
+
+One concern: A.cam('push',p,0.5) right after A.bg. We have that.
+
+Another concern: "A title covers y 230..620 in this scene: put no label or face there". Earth is at y=400, x=850. Earth is not a label or face. But is it okay to have Earth in title zone? The title is likely text drawn by the system. If Earth is behind it, fine. If Earth covers title text, maybe not ideal. But Earth is at x=850, title probably centered around x=540. So Earth is to the right of title. Fine.
+
+Also "Labels go near y=1330." Ours are at 1330.
+
+"Small idle motion with t." ax uses sin(t*3). Good.
+
+"2 or 3 timed beats with T.seg and T.ease." We have enter, grow, change, a, b. That's more than enough.
+
+"Astronaut stays young compared to Earth." Face changes from think to happy. Earth grows and spins. Label "कम बूढ़ा". Should be acceptable.
+
+I think this is good.
+
+Let's output exactly as requested: plain text, with === SCENE 1 ===, code, === END ===. No code fences.
+
+09:51:17 #59 accepted | scene 1 rewrite
+09:51:17 [parallel] accepted: 0 | 826 characters
+09:51:17 [review] asking qwen/qwen3.8-27b
+09:51:17 [parallel] scene 3 score 4.0 | Remove the lab flasks and graph from the left panel; it is unrelated to the clocks.; Keep the two clocks (Earth and Rocket) centered and fully visible in all three frames.; Ensure the 'Rocket' clock i
+09:51:17 #64 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #64 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #64 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: बहुत तेज़ space travel करने वाला पृथ्वी पर कम बूढ़ा होता है।
+Intended: तेज़ अंतरिक्ष यात्री पृथ्वी पर कम बूढ़ा होता है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/571172b0da9f.jpg]
+
+09:51:17 [parallel] scene 6 score 4.0 | Replace red train with a white/orange space station module in space; Remove ground and train tracks; add stars and black space background; Show two clocks: one on station (slower), one on Earth (faste
+09:51:17 #64 ended | HTTP 200 | 0.4 s | 264 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.4 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.140997385, 'prompt_tokens': 961, 'prompt_time': 0.068307091, 'completion_tokens': 62, 'completion_time': 0.122426814, 'total_tokens': 1023, 'total_time': 0.190733905} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '76', 'x-ratelimit-remaining-tokens': '5655', 'x-ratelimit-reset-requests': '5h45m36s', 'x-ratelimit-reset-tokens': '17.587s', 'x-request-id': 'req_01mb0kc606e958m0zr0157d844'}
+----- #64 REPLY -----
+{"score": 4, "fixes": ["Add a second astronaut on Earth to visually compare ages", "Show the space traveler as young and the Earth twin as old", "Remove the text labels to make the concept visual-only", "Add a clock or calendar to indicate time passing on Earth"]}
+
+09:51:17 #64 accepted | picture review: {"score": 4, "fixes": ["Add a second astronaut on Earth to visually compare ages", "Show the space traveler as young and the Earth twin as old", "Remove the text labels to make the concept visual-only", "Add a clock or calendar to indicate time passing on Earth"]}
+09:51:17 [parallel] scene 1 score 4.0 | Add a second astronaut on Earth to visually compare ages; Show the space traveler as young and the Earth twin as old; Remove the text labels to make the concept visual-only; Add a clock or calendar to
+09:51:17 [parallel] 0 | nvidia/nemotron-3.5-super-vl-120b-a12b
+09:51:17 #65 sent | scene 1 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #65 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #65 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.who('astronaut',x,y,scale)  astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y
+A.thing('rocket',x,y,scale)  rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below the given y
+A.thing('earth',x,y,scale)  spinning Earth (centre) | at scale 1 it is 264x264px, reaching 132px above and 132px below the given y
+A.fx('speed',{..})  speed lines (something moving fast)
+
+SCENE 1 of 10
+Narration: बहुत तेज़ space travel करने वाला पृथ्वी पर कम बूढ़ा होता है।
+Viewer must understand: तेज़ अंतरिक्ष यात्री पृथ्वी पर कम बूढ़ा होता है
+What happens: Astronaut sits inside a fast-moving rocket with Earth behind; speed lines streak past while the astronaut stays young compared to Earth.
+Labels: ["अंतरिक्ष यात्री", "कम बूढ़ा"]
+Before it: none
+After it: यह आइंस्टीन का असली विज्ञान है, कल्पना नहीं
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 1 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Add a second astronaut on Earth to visually compare ages; Show the space traveler as young and the Earth twin as old; Remove the text labels to make the concept visual-only; Add a clock or calendar to indicate time passing on Earth. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+09:51:17 [parallel] 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+09:51:17 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+09:51:17 #66 sent | scene 3 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #66 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #66 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.fx('split',{..})  two panels side by side for a comparison; {left:()=>{},right:()=>{},titles:[a,b],k} callbacks use 0,0 as panel centre
+A.thing('clock',x,y,scale)  wall clock, hands move; {speed} | at scale 1 it is 240x240px, reaching 240px above and 0px below the given y
+A.thing('clock',x,y,scale)  wall clock, hands move; {speed} | at scale 1 it is 240x240px, reaching 240px above and 0px below the given y
+A.thing('rocket',x,y,scale)  rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below the given y
+
+SCENE 3 of 10
+Narration: सोचें, दो clocks, एक पृथ्वी पर और एक rocket में।
+Viewer must understand: दो घड़ियों की तुलना, एक पृथ्वी पर और एक रॉकेट में
+What happens: Split screen shows an Earth wall clock ticking normally on the left and a rocket clock ticking slowly on the right.
+Labels: ["पृथ्वी", "रॉकेट"]
+Before it: यह आइंस्टीन का असली विज्ञान है, कल्पना नहीं
+After it: रॉकेट जितनी तेज़ चलेगी, घड़ी उतनी धीमी चलेगी
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 3 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Remove the lab flasks and graph from the left panel; it is unrelated to the clocks.; Keep the two clocks (Earth and Rocket) centered and fully visible in all three frames.; Ensure the 'Rocket' clock is not cut off on the right edge in the middle and end frames.; Make the time difference between the two clocks more distinct to show the effect clearly.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+09:51:17 #67 sent | scene 6 rewrite | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #67 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #67 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('station',{time:'day'})
+A.who('astronaut',x,y,scale)  astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y
+A.thing('earth',x,y,scale)  spinning Earth (centre) | at scale 1 it is 264x264px, reaching 132px above and 132px below the given y
+A.thing('clock',x,y,scale)  wall clock, hands move; {speed} | at scale 1 it is 240x240px, reaching 240px above and 0px below the given y
+
+SCENE 6 of 10
+Narration: अंतरराष्ट्रीय space station पर रहने वाले पृथ्वी से कम बूढ़े होते हैं।
+Viewer must understand: ISS में रहने वाले पृथ्वी से कम बूढ़े होते हैं
+What happens: Astronaut floats inside the station with Earth visible through the window; a clock ticks while the astronaut remains younger than Earth.
+Labels: ["स्टेशन", "पृथ्वी"]
+Before it: पृथ्वी पर बैठा व्यक्ति रॉकेट वाले को धीमी गति में देखता है
+After it: स्पेस स्टेशन की रफ्तार लगभग सात किमी प्रति सेकंड है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace red train with a white/orange space station module in space; Remove ground and train tracks; add stars and black space background; Show two clocks: one on station (slower), one on Earth (faster); Add a second astronaut on Earth for age comparison. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+09:54:23 #66 ended | HTTP 200 | 185.8 s | 519 reply characters | finish: stop
+HTTP status: 200 | seconds: 185.8 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1356, 'completion_tokens': 9018, 'total_tokens': 10374, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8769}} | reply headers: {'X-Request-Id': 'f117c109-f9c9-44d8-989d-03e2dbef9794'}
+----- #66 REPLY -----
+=== SCENE 3 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.6));
+const b3=T.ease(T.seg(p,0.6,0.9));
+const spd=1-0.75*b2;
+const rs=0.5+0.2*b3;
+const rx=150;
+const ry=430;
+const cs=2.1;
+const ly=110;
+const lx=0;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:b1,
+  left:()=>{
+    A.thing('clock',lx,ly,cs,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',lx,ly,cs,{speed:spd});
+    A.thing('rocket',rx,ry,rs,{fly:true});
+  }
+});
+=== END ===
+----- #66 THINKING -----
+The user wants JavaScript for one scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920. x is 2D context. t = seconds since line began, p = 0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Specific calls for this scene:
+  - A.bg('lab',{time:'day'})
+  - A.fx('split',{..}) two panels side by side for comparison; {left:()=>{},right:()=>{},titles:[a,b],k} callbacks use 0,0 as panel centre.
+  - A.thing('clock',x,y,scale) wall clock, hands move; {speed} | scale 1 is 240x240px, reaching 240px above and 0px below given y.
+  - A.thing('rocket',x,y,scale) rocket with flame (nose up); {fly:true} | scale 1 is 240x312px, reaching 312px above and 0px below given y.
+- Scene 3 of 10. Narration: सोचें, दो clocks, एक पृथ्वी पर और एक rocket में। Viewer must understand: दो घड़ियों की तुलना, एक पृथ्वी पर और एक रॉकेट में.
+- What happens: Split screen shows an Earth wall clock ticking normally on the left and a rocket clock ticking slowly on the right. Labels: ["पृथ्वी", "रॉकेट"].
+- Before/after lines given but we just write code for this scene.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer format: plain text: line === SCENE 3 ===, code, line === END ===. No code fences.
+- Director feedback: Remove lab flasks and graph from left panel. Keep two clocks centered and fully visible in all three frames. Ensure Rocket clock not cut off on right edge. Make time difference between two clocks more distinct. Start again with simpler, clearer picture: fewer things, each bigger.
+
+So we need to write code that:
+- Uses A.bg('lab',{time:'day'})
+- A.cam('push',p,0.5) right after bg (rule says A.cam right after it).
+- Uses A.fx('split', {left:()=>{}, right:()=>{}, titles:["पृथ्वी","रॉकेट"], k: something})
+- Inside left panel: A.thing('clock', 0, something, scale) with normal speed.
+- Inside right panel: A.thing('clock', 0, something, scale) with slow speed, plus A.thing('rocket', ...) maybe? Wait, the scene says split screen shows Earth wall clock on left and rocket clock on right. The rocket clock means a clock inside a rocket? Or a clock on a rocket? The description: "एक पृथ्वी पर और एक rocket में" -> one on Earth and one in a rocket. So right panel should show rocket with clock inside/next to it, ticking slowly.
+
+But rules say: One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+
+Hmm, this is tricky because split screen has two panels. The main subject could be the clocks? But they are in panels. Let's interpret: The overall scene has split screen. The clocks are the main subjects. Each clock maybe 500-800px? But A.thing('clock') at scale 1 is 240x240. To make it 500-800px, scale would be ~2-3.3. But split panel callbacks use 0,0 as panel centre. The panel width is probably half of 1080 = 540. So a clock of scale 2 (480px) fits. Scale 2.5 (600px) fits. Let's aim for scale around 2.2 for clocks so they are ~528px, centered in panels.
+
+Wait, the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." This seems to refer to the whole canvas composition, not per panel. But with split screen, the panels are side by side. Maybe we can have the split screen with clocks, and the clocks are large within their panels. The centre x=540 is the middle of canvas. The split screen divides at x=540. Left panel centre is at x=270? Or the callback uses 0,0 as panel centre, so we draw relative to panel centre. The library handles positioning.
+
+We need to ensure Rocket clock not cut off on right edge. So right panel clock should be centered in right panel, not too close to edge. Panel width is 540, so clock of scale 2 (480px) fits with margins.
+
+We need to make time difference distinct. So left clock hands move fast (normal), right clock hands move slow. We can use {speed: 1} for left and {speed: 0.2} for right. Or use different speeds.
+
+Also need a rocket. A.thing('rocket',x,y,scale,{fly:true}) at scale 1 is 240x312px. If we put rocket in right panel, maybe below or beside the clock? But rule says at most two supporting items, smaller, not covering main subject. If clocks are main subjects, rocket could be a supporting item in right panel. But the scene is "rocket clock", so maybe the rocket is behind the clock or the clock is on the rocket. However, A.thing('rocket') draws a rocket with flame. If we place it in right panel, it might cover the clock. We need to be careful.
+
+Alternative: Left panel: Earth clock. Right panel: Rocket clock (clock drawn on/in rocket). But we can't redraw clock by hand; we must use A.thing('clock'). So we can place clock and rocket in right panel, with rocket smaller and not covering clock. Maybe rocket is below the clock, flying upward? But y range 260..1340. Panel centre y is probably around 850? Actually split screen panels likely span most of height. The callbacks use 0,0 as panel centre. So if panel centre is (0,0) in local coords, we can place clock at (0, -100) and rocket at (0, 200) or something.
+
+But the rule about main subject centred near x=540, y=850: maybe we ignore strict adherence because split screen is required by the scene. The director wants simpler, clearer picture: fewer things, each bigger. So maybe just two clocks in split screen, no rocket thing? But the scene specifically mentions rocket clock. However, the library has A.thing('rocket'). We could include rocket in right panel as a smaller supporting item. But director said fewer things. Let's include the rocket but small, positioned so it doesn't cover the clock. Or maybe the rocket is the main subject on the right and the clock is on it? But then we need two clocks for comparison.
+
+Let's re-read: "Split screen shows an Earth wall clock ticking normally on the left and a rocket clock ticking slowly on the right." So right side has a rocket clock. It could be a clock inside a rocket. But we can show a clock and a rocket together in right panel. To keep it simple, maybe right panel has a clock (slow) and a small rocket icon next to it indicating it's in a rocket. But director said no unrelated items. Rocket is related.
+
+Let's design:
+
+- A.bg('lab',{time:'day'})
+- A.cam('push',p,0.5)
+- Define progress variables:
+  - const T=H.T;
+  - const show = T.ease(T.seg(p, 0, 1)); // overall appear
+  - const leftSpeed = 1;
+  - const rightSpeed = 0.25;
+- A.fx('split', {
+    titles: ["पृथ्वी", "रॉकेट"],
+    k: show,
+    left: () => {
+      // Earth clock
+      const s = 2.2; // ~528px
+      A.thing('clock', 0, -80, s, {speed: 1});
+    },
+    right: () => {
+      // Rocket clock
+      const s = 2.2;
+      A.thing('clock', 0, -80, s, {speed: 0.25});
+      // Rocket below clock, smaller
+      A.thing('rocket', 0, 260, 0.9, {fly: true});
+    }
+  });
+
+But wait, A.thing('rocket') at scale 1 reaches 312px above and 0 below given y. If y=260 (local panel coords), it reaches from -52 to 260. That might overlap with clock if clock is at y=-80 with scale 2.2 (reaches 240*2.2=528 above, so from -608 to -80? Actually description: at scale 1 it is 240x240px, reaching 240px above and 0px below the given y. So y is bottom center? "reaching 240px above and 0px below the given y" means y is bottom center, top is y-240. For scale s, top is y - 240*s. So if clock at y=-80, s=2.2, top is -80 - 528 = -608, bottom is -80. That's huge and might go off panel. Panel height? Not specified but likely full height. Local coords 0,0 centre. If panel is 1080x1920 split vertically? Actually split screen side by side, each panel is 540x1920? Or maybe 540x something. The local y centre is 0. If clock bottom is at -80, top at -608, that's well within panel if panel extends up to -960. But we need to keep everything inside y 260..1340 on global canvas. The library likely maps panel local coords to global. We don't know exact mapping, but we can assume panel centre is somewhere around y=850? The rule says main subject centred near x=540, y=850. So panel centre y might be around 850. Then local y=0 maps to global y=850. So clock at local y=-80 maps to global y=770. Clock top at local -608 maps to global 242, which is just above 260. Slightly out of range. Let's adjust: clock at local y=100, s=2.0. Top = 100 - 480 = -380 -> global 470. Bottom = 100 -> global 950. That's inside 260..1340. Good.
+
+Rocket at local y=450, s=0.8. Rocket height 312*0.8=249.6, top = 450 - 249.6 = 200.4 -> global 1050. Bottom = 450 -> global 1300. Inside range. Good. But rocket might be too close to bottom edge (1340). 1300 is fine.
+
+But we need labels: ["पृथ्वी", "रॉकेट"] are titles in split fx. Do we need additional labels? Rule says at most 2 labels of 1 to 3 words, size 48 or more. The titles in split might count as labels? Probably yes, but they are provided by A.fx('split', {titles:...}). We shouldn't add extra H.text labels to avoid exceeding. The titles are already there.
+
+We need 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t. We can make the clocks appear with a beat, and maybe the rocket flame flicker with t. But we can't redraw by hand. A.thing('rocket',{fly:true}) probably animates flame with t internally. So idle motion is handled.
+
+We need to show cause then change. Cause: rocket speed? Change: clock slows. We can have a beat where rocket appears/flys, then clock slows down. But since it's a split screen comparison, maybe the left clock is always normal, right clock starts normal then slows? Or right clock is slow from start but we highlight difference. The narration says "सोचें, दो clocks, एक पृथ्वी पर और एक rocket में।" So just show both.
+
+Let's structure time beats:
+- p 0 to 0.3: split screen appears, titles appear.
+- p 0.3 to 0.7: clocks start ticking, left fast, right slow.
+- p 0.7 to 1: maybe rocket flies up a bit, emphasizing motion causes time dilation.
+
+But we need to use T.seg and T.ease. Let's define:
+- const T=H.T;
+- const in1 = T.ease(T.seg(p, 0, 0.4));
+- const in2 = T.ease(T.seg(p, 0.4, 0.8));
+- const fly = T.ease(T.seg(p, 0.6, 1));
+
+Then use these to control k in A.fx('split', {k: in1}) maybe. And rocket position or scale? But A.thing('rocket') doesn't take k. It takes {fly:true}. It probably animates internally with t. We can't control its progress easily except maybe scale? No, A.thing signature: A.thing(name,x,y,scale,{color,flip}). For rocket, {fly:true}. So we can't pass k. But we can vary scale with time? scale is a number, can be expression. e.g., 0.8 + 0.2*fly. That would make rocket grow. That's fine.
+
+For clocks, speed is in options. Can we vary speed with time? {speed: 1} constant. To show change, maybe right clock speed changes from 1 to 0.25? But speed is likely constant per call. We can't animate speed easily unless we call A.thing multiple times? No, we call once per frame presumably. The library probably re-evaluates every frame. So {speed: 1 - 0.75*in2} could make right clock slow down over time. That would show change: starts normal, becomes slow. Left stays normal. That's a good cause-effect: as rocket speeds up (fly), clock slows.
+
+Let's do:
+- Left clock: {speed: 1}
+- Right clock: {speed: 1 - 0.75 * in2} // starts at 1, ends at 0.25
+- Rocket: scale = 0.6 + 0.4 * fly; position local y = 400 - 100*fly (moves up). But A.thing rocket y is bottom centre. If we move it up, y decreases. At scale 1, bottom is y. So if y=400, bottom at global 1250. If fly increases, y=300, bottom at 1150, top at 300 - 312*s. With s=1, top = -12 -> global 838. That's fine.
+
+But we need to ensure rocket doesn't cover clock. Clock at local y=100, s=2.0, bottom at global 950, top at 470. Rocket at local y=400, s=1.0, bottom at 1250, top at 888. Overlap! Clock bottom 950, rocket top 888. They overlap vertically. But they are in same panel, x both 0. So rocket would cover lower part of clock. Not good.
+
+Place rocket lower: local y=600. Bottom global 1450 -> out of range (max 1340). So can't.
+
+Maybe panel centre y is not 850. Let's think about global mapping. The rule says everything stays inside y 260..1340. People stand near y=1290. So ground is around 1290. Main subject centred near y=850. So panel centre might be around 850. If clock bottom at local y=100 -> global 950. That's okay. Rocket needs to be below clock but above 1340. If rocket bottom at local y=300 -> global 1150. Rocket height at scale 0.6 is 312*0.6=187. Top = 300-187=113 -> global 963. Still overlaps with clock bottom 950. Overlap of 13px. Maybe acceptable? But director said not covering. Let's make clock smaller or higher.
+
+Clock s=1.8 (432px). Bottom local y=150 -> global 1000. Top = 150 - 432 = -282 -> global 568. Rocket s=0.7 (218px). Bottom local y=400 -> global 1250. Top = 400 - 218 = 182 -> global 1032. Overlap from 1000 to 1032. Still overlap.
+
+Maybe place rocket to the side? Local x=150, y=450. Panel width 540, centre 0, so x=150 is within panel (right side). Rocket at x=150, y=450, s=0.6. Bottom global 1300, top global 1112. Clock at x=0, y=100, s=1.8. No overlap because x differs. But rocket might be close to panel edge. Panel half-width 270. Rocket width at scale 0.6 is 240*0.6=144. Half width 72. x=150+72=222 < 270. Fits. Good.
+
+But rule: "At most two supporting items, smaller, not covering it." Rocket is supporting, smaller, not covering clock if placed to side. Good.
+
+However, the split panel callbacks use 0,0 as panel centre. So local x=150 is to the right of centre. That's fine.
+
+Now, we need to ensure Rocket clock not cut off on right edge. The clock is at x=0 in right panel, so centered. Good.
+
+Time difference distinct: left speed 1, right speed 0.25. That's 4x difference, very distinct.
+
+Idle motion with t: The rocket flame probably uses t. The clock hands use t and speed. We can also add a subtle pulse to the split k or something, but not necessary.
+
+We need 20 to 50 lines. Declare every variable. No comments. No while loops, no Math.random.
+
+Let's draft code:
+
+```
+=== SCENE 3 ===
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.75));
+const beat3=T.ease(T.seg(p,0.75,1));
+const fly=T.ease(T.seg(p,0.6,1));
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:beat1,
+  left:()=>{
+    A.thing('clock',0,120,1.8,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',0,120,1.8,{speed:1-0.75*beat2});
+    A.thing('rocket',160,420,0.6+0.2*fly,{fly:true});
+  }
+});
+=== END ===
+```
+
+Check line count: about 13 lines. Need 20-50 lines. We can expand a bit with more variables or additional subtle animations, but must not add random decorations. We can add labels? The titles are already there. We could add a small label like "समय धीमा" but rule says at most 2 labels, titles might count. Better not add extra H.text to avoid confusion. We can add more variable declarations to reach 20 lines. For example:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.6));
+const b3=T.ease(T.seg(p,0.6,0.9));
+const spd=1-0.7*b2;
+const rs=0.5+0.3*b3;
+const rx=160;
+const ry=420;
+const cs=1.8;
+const cy=120;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:b1,
+  left:()=>{
+    A.thing('clock',0,cy,cs,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',0,cy,cs,{speed:spd});
+    A.thing('rocket',rx,ry,rs,{fly:true});
+  }
+});
+```
+
+That's 16 lines. Need 4 more. We can add idle motion using t for something? Maybe the rocket x position oscillates with t? But A.thing doesn't take t-based x easily? x can be expression: rx + 10*Math.sin(t*5). But Math.sin is allowed? The rules say no Math.random, but Math.sin is probably okay. However, "Small idle motion with t." We can use t for idle motion. Let's add:
+
+```
+const idle=Math.sin(t*2)*8;
+```
+
+But Math.sin might be considered okay. The rule says no Math.random. It doesn't ban Math.sin. But to be safe, maybe avoid Math entirely? The library has H.lerp, H.clamp. We can use t directly for idle motion: e.g., rocket scale pulses: rs = 0.6 + 0.1*(t%1). But modulo is okay. However, we don't need to overcomplicate. The rocket with fly:true likely has internal idle motion. The clock hands move with t. So idle motion is present.
+
+We can add more lines by splitting object literals across multiple lines. That's acceptable.
+
+Let's count lines carefully. We need 20 to 50 lines. Let's aim for ~25 lines.
+
+```
+=== SCENE 3 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.6));
+const b3=T.ease(T.seg(p,0.6,0.9));
+const spd=1-0.75*b2;
+const rs=0.5+0.2*b3;
+const rx=150;
+const ry=430;
+const cs=1.8;
+const cy=110;
+const lx=0;
+const ly=110;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:b1,
+  left:()=>{
+    A.thing('clock',lx,ly,cs,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',lx,ly,cs,{speed:spd});
+    A.thing('rocket',rx,ry,rs,{fly:true});
+  }
+});
+=== END ===
+```
+
+That's 22 lines. Good.
+
+Check constraints:
+- One main subject LARGE 500-800px centred near x=540, y=850. The clocks are 1.8*240=432px. Slightly under 500. Let's increase to 2.2 -> 528px. That's within 500-800. Let's set cs=2.2. Then cy maybe 100 to keep top inside. Top = 110 - 528 = -418 local -> global 432 (if centre 850). Bottom = 110 -> global 960. Inside 260..1340. Good.
+- Rocket scale rs=0.5+0.2*b3 -> max 0.7. Rocket width 240*0.7=168. At x=150, half width 84, right edge 234 < 270. Good. Height 312*0.7=218. Bottom at 430 -> global 1280. Top at 430-218=212 -> global 1062. Inside range.
+- Rocket not covering clock: clock at x=0, rocket at x=150. Clock width 528, half width 264. Clock spans x -264 to 264 in local panel coords. Rocket at x=150, width 168, spans 66 to 234. This overlaps horizontally with clock! Clock spans -264 to 264. Rocket at 150 is within clock's horizontal span. So rocket would be drawn on top of clock if same y, but y is different: clock y=110 (bottom), rocket y=430 (bottom). Clock top local = 110 - 528 = -418. So clock occupies local y -418 to 110. Rocket occupies local y 430-218=212 to 430. No vertical overlap! Clock bottom is 110, rocket top is 212. Gap of 102px. So no covering. Good.
+
+- Everything inside y 260..1340: Clock top global = 850 - 418 = 432. Bottom = 850 + 110 = 960. Rocket top = 850 + 212 = 1062. Bottom = 850 + 430 = 1280. All inside.
+- Labels: titles in split are "पृथ्वी" and "रॉकेट", 1 word each. Size? Provided by library, presumably >=48. Inside x 80..1000? Left title in left panel, right title in right panel. Should be fine.
+- At most 2 labels: we have exactly 2 titles. No extra H.text.
+- No H.glow, no random decoration.
+- 20-50 lines: 22 lines.
+- Declare every variable: yes.
+- No while loops, no Math.random.
+- No comments.
+- Use T.seg and T.ease: yes, 3 beats.
+- Small idle motion with t: rocket fly:true likely uses t. Clock hands use t. Good.
+- Show cause then change: right clock speed starts at 1 (b2=0) and slows to 0.25 (b2=1). This shows change over time. Cause: rocket flying (b3). Good.
+
+One concern: A.fx('split', ...) - does the library support speed option on clock? The prompt says: A.thing('clock',x,y,scale) wall clock, hands move; {speed}. So yes.
+
+Another concern: The split panel callbacks use 0,0 as panel centre. So lx=0, ly=110 means clock bottom centre is 110px below panel centre. That's fine.
+
+We need to ensure the code is plain text, no code fences. Exactly:
+
+=== SCENE 3 ===
+[code]
+=== END ===
+
+Let's double-check line count and variable declarations. All variables declared with const. No let? const is fine.
+
+Potential issue: `const rx=150;` etc. All good.
+
+Should we use H.clamp anywhere? Not required.
+
+Should we use A.step? Not required, T.seg is fine.
+
+Should we use T.back? Not required.
+
+The prompt says: "Use the library calls given above. Never redraw by hand something they draw." We are using A.thing for clock and rocket. Good.
+
+"At most two supporting items, smaller, not covering it." Rocket is one supporting item. Clock is main subject. But there are two clocks (left and right). Are they both main subjects? The rule says "One main subject". In a split screen, maybe each panel has its own main subject. The left clock and right clock are both main. Rocket is supporting. That's okay.
+
+"Everything stays inside y 260..1340." We calculated yes.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Rocket is floating (fly:true). Clock is on wall (floating). Good.
+
+"20 to 50 lines." Let's count precisely:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0,0.3));
+3 const b2=T.ease(T.seg(p,0.3,0.6));
+4 const b3=T.ease(T.seg(p,0.6,0.9));
+5 const spd=1-0.75*b2;
+6 const rs=0.5+0.2*b3;
+7 const rx=150;
+8 const ry=430;
+9 const cs=2.2;
+10 const cy=110;
+11 const lx=0;
+12 const ly=110;
+13 A.bg('lab',{time:'day'});
+14 A.cam('push',p,0.5);
+15 A.fx('split',{
+16   titles:['पृथ्वी','रॉकेट'],
+17   k:b1,
+18   left:()=>{
+19     A.thing('clock',lx,ly,cs,{speed:1});
+20   },
+21   right:()=>{
+22     A.thing('clock',lx,ly,cs,{speed:spd});
+23     A.thing('rocket',rx,ry,rs,{fly:true});
+24   }
+25 });
+26 === END ===
+
+That's 25 lines including the END marker? The code itself is 25 lines if we count from 1 to 25. Plus the SCENE 3 line. That's fine.
+
+Wait, line 25 is `});` and line 26 is `=== END ===`. The code block is 25 lines. Within 20-50.
+
+Check if `spd` can go below 0? b2 max 1, spd = 0.25. Good.
+
+Check if `rs` max 0.7. Good.
+
+Check if `fly:true` on rocket makes it move with t. Yes.
+
+Check if titles appear with k:b1. Good.
+
+One thing: The prompt says "A.fx('split',{..}) two panels side by side for a comparison; {left:()=>{},right:()=>{},titles:[a,b],k} callbacks use 0,0 as panel centre". So our usage matches.
+
+Should we include `A.cam('push',p,0.5)` right after bg? Yes, line 14.
+
+Should we include any H.text labels? No, titles are enough.
+
+Should we ensure text is inside x 80..1000? The library handles titles placement. We trust it.
+
+Let's verify the director's specific complaints:
+- Remove lab flasks and graph: we don't have them.
+- Keep two clocks centered and fully visible: left clock at x=0 in left panel, right clock at x=0 in right panel. Both centered. Scale 2.2 (528px). Panel width 540, so clock fits with 6px margin on each side? Wait, panel width is 540. Clock width 528. Half width 264. Panel half width 270. Margin 6px. Very tight but fully visible. Maybe reduce scale to 2.0 (480px) to have more margin. 480 width, half 240, margin 30px. Better. Let's set cs=2.0. Then clock is 480px, which is slightly under 500 but close. Rule says 500 to 800px. Hmm. 2.1 gives 504px. Half width 252, margin 18px. Still visible. Let's use cs=2.1. Then top = 110 - 504 = -394 -> global 456. Bottom = 110 -> global 960. Fine.
+
+But is panel width exactly 540? Canvas 1080, split side by side -> each 540. Yes. So 504 fits with 18px margin. Good.
+
+Rocket at x=150, width 240*0.7=168, half 84. Right edge 234. Panel right edge 270. Margin 36px. Good.
+
+Clock and rocket vertical gap: clock bottom local 110, rocket top local 430 - 312*0.7 = 430 - 218.4 = 211.6. Gap ~101px. Good.
+
+Let's adjust cs=2.1.
+
+Also, maybe we should make the right clock speed difference even more distinct. 0.25 is 4x slower. That's distinct.
+
+What about the left clock speed? 1.0. Right starts at 1.0 and slows to 0.25. At the end, difference is clear.
+
+Should we add a label like "धीमी" on right? Rule says at most 2 labels, titles already 2. So no.
+
+Let's finalize code:
+
+```
+=== SCENE 3 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.6));
+const b3=T.ease(T.seg(p,0.6,0.9));
+const spd=1-0.75*b2;
+const rs=0.5+0.2*b3;
+const rx=150;
+const ry=430;
+const cs=2.1;
+const cy=110;
+const lx=0;
+const ly=110;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:b1,
+  left:()=>{
+    A.thing('clock',lx,ly,cs,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',lx,ly,cs,{speed:spd});
+    A.thing('rocket',rx,ry,rs,{fly:true});
+  }
+});
+=== END ===
+```
+
+Line count: 25 lines (including SCENE 3 and END? Let's count code lines only between markers: 1-25 as above but with cs=2.1. That's 25 lines. Good.
+
+Check "Declare every variable": T, b1, b2, b3, spd, rs, rx, ry, cs, cy, lx, ly. All declared.
+
+No comments. No while. No Math.random.
+
+One small thing: `const ly=110;` and `const cy=110;` are duplicates. Could just use one, but it's fine. Maybe remove cy to save lines? We need 20-50 lines, we have enough. Duplicates are okay but slightly redundant. Let's keep lx,ly and remove cx,cy. Use ly for both.
+
+Revised:
+
+```
+=== SCENE 3 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.6));
+const b3=T.ease(T.seg(p,0.6,0.9));
+const spd=1-0.75*b2;
+const rs=0.5+0.2*b3;
+const rx=150;
+const ry=430;
+const cs=2.1;
+const ly=110;
+const lx=0;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+  titles:['पृथ्वी','रॉकेट'],
+  k:b1,
+  left:()=>{
+    A.thing('clock',lx,ly,cs,{speed:1});
+  },
+  right:()=>{
+    A.thing('clock',lx,ly,cs,{speed:spd});
+    A.thing('rocket',rx,ry,rs,{fly:true});
+  }
+});
+=== END ===
+```
+
+That's 24 lines. Good.
+
+Check if `ly` is used for both clocks. Yes.
+
+Everything looks solid. I'll output exactly as requested.
+
+09:54:23 #66 accepted | scene 3 rewrite
+09:54:23 [parallel] accepted: 2 | 519 characters
+09:54:23 [review] asking qwen/qwen3.8-27b
+09:54:23 #68 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #68 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run

@@ -1,0 +1,1463 @@
+Wait, T.label signature: T.label(text,x,y,k,color,background). k is probably progress 0..1 for appearance. So we can call T.label('वर्महोल', 540, 400, come1, '#fff', '#0004')? But background param maybe color. Let's assume.
+
+But we need to be careful: "At most 2 labels of 1 to 3 words". "वर्महोल" is 1 word. "टनल" is 1 word. Good.
+
+Size 48 or more. T.label might have size param? The signature doesn't show size. Hmm. T.label(text,x,y,k,color,background) - no size. Maybe it defaults to large. Or we can use H.text for labels? But H.text(s,x,y,size,color) is available. However, the rule says "Use the library calls given above. Never redraw by hand something they draw." H.text is fine. But T.label might handle animation. Let's use H.text with alpha based on k? Or T.label. Since T.label is provided, use it. But size constraint: size 48 or more. If T.label doesn't take size, maybe it's fixed large. Let's assume it's okay. Alternatively, use H.text with size 56 and alpha controlled by k. But H.text doesn't have alpha param. We can set x.globalAlpha. But that might be considered "redraw by hand"? No, H.text is library call.
+
+Let's look at example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); So A.fx('tag') is used for labels. That might be the intended way. It takes k. Let's use A.fx('tag',...) for labels. But does it support size? Not in params. Maybe default is large enough. Let's use A.fx('tag',{text:'वर्महोल',x:540,y:380,k:k1}) and A.fx('tag',{text:'टनल',x:540,y:460,k:k2})? But they must not be on each other. If both appear at same time, they'd be stacked. Better to sequence them.
+
+Actually, labels: ["वर्महोल", "टनल"]. Maybe show "वर्महोल" first, then "टनल". Or show both but separated. Since at most 2 labels, we can show them sequentially.
+
+Let's plan variables:
+const T=H.T;
+const approach=T.ease(T.seg(p,0,.4));
+const enter=T.ease(T.seg(p,.4,.8));
+const show1=T.ease(T.seg(p,.5,.7));
+const show2=T.ease(T.seg(p,.75,.95));
+const idle=Math.sin(t*3)*5; // small idle motion. But no Math.random, Math.sin is fine? The rule says no Math.random, doesn't ban Math.sin. But "Declare every variable." Math.sin is fine. However, to be safe, maybe use t directly for small motion. But small idle motion with t is encouraged. Let's use a simple oscillation: const bob=Math.sin(t*2)*8; But is Math allowed? It's not Math.random. Should be fine. But to be extremely safe, we can avoid Math entirely and just use t for rotation: const rot=t*0.5; That's small idle motion.
+
+Wait, "No while loops, no Math.random, no comments." Math.sin is not banned. But maybe they want minimal. Let's use `const spin=t*1.5;` for disk swirl.
+
+Black hole disk swirls like entrance. A.thing('black_hole',...) probably draws it. Does it accept rotation? The signature: A.thing(name,x,y,scale,{color,flip}). No rotation param. But we can wrap in T.at(x,y,scale,rot,()=>{ A.thing(...) })? T.at draws a moved group. Inside we can call A.thing. But A.thing's x,y is bottom centre or centre. If we use T.at, we translate the group. Let's do:
+
+T.at(540, 850+bob, 1.6+0.2*enter, spin, () => {
+  A.thing('black_hole', 0, 0, 1.6+0.2*enter);
+});
+
+But A.thing at (0,0) inside T.at means center at (540, 850+bob). Since black hole is (centre), that works.
+
+But scale: main subject LARGE 500-800px. At scale 1 it's 480px wide. So scale 1.2 gives 576px, scale 1.5 gives 720px. Let's use scale = 1.4 + 0.2*enter. So ranges 1.4 to 1.6. Width 672 to 768. Good.
+
+Rocket: supporting item. A.thing('rocket', x, y, scale, {fly:true}). At scale 1 it's 240x312, bottom centre at y. So if we want it floating near bottom left moving up, we can set y = H.lerp(1200, 950, approach) maybe. x = H.lerp(200, 450, approach). But it should approach the black hole. Black hole center at (540,850). Rocket bottom centre at (x,y). Since rocket height 312*scale, its top is at y. If scale=0.8, height=249.6. If y=1000, top is at 1000. Black hole bottom is at 850+ (224*scale/2). At scale 1.5, black hole half-height=168, bottom=1018. So rocket at y=1000 would be near black hole bottom. Maybe rocket moves from y=1200 to y=900. x from 250 to 500. It approaches but doesn't cover black hole.
+
+But we need cause then change. Cause: folding sheet brings two points into contact. Maybe we show the rocket moving toward the black hole (cause: approach). Change: black hole disk swirls and rocket enters / label appears.
+
+Let's define:
+const move=T.ease(T.seg(p,0,.5));
+const swirl=T.ease(T.seg(p,.3,.9));
+const label1=T.ease(T.seg(p,.5,.7));
+const label2=T.ease(T.seg(p,.75,.9));
+
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+
+// Black hole main subject
+const bhScale=1.4+0.2*swirl;
+const bhY=850+Math.sin(t*2)*6;
+T.at(540,bhY,bhScale,t*0.8,()=>{
+  A.thing('black_hole',0,0,bhScale);
+});
+
+// Rocket supporting
+const rScale=0.7+0.1*move;
+const rX=H.lerp(220,480,move);
+const rY=H.lerp(1180,920,move);
+T.at(rX,rY,rScale,0,()=>{
+  A.thing('rocket',0,0,rScale,{fly:true});
+});
+
+// Labels
+if(label1>0){ A.fx('tag',{text:'वर्महोल',x:540,y:340,k:label1}); }
+if(label2>0){ A.fx('tag',{text:'टनल',x:540,y:420,k:label2}); }
+
+Wait, can we use if statements? The rules don't forbid if. But maybe better to just call with k=0 when not active; A.fx probably handles k=0 as invisible. Let's just call both always, k controls visibility.
+
+A.fx('tag',{text:'वर्महोल',x:540,y:340,k:label1});
+A.fx('tag',{text:'टनल',x:540,y:420,k:label2});
+
+But are they inside x 80..1000? x=540 yes. y=340 and 420 are within 260..1340. Size 48+? A.fx tag probably default size. Not sure. If not, we can use H.text. But H.text doesn't animate. We can set x.globalAlpha = label1; H.text(...); x.globalAlpha=1. But that might be considered extra. Let's stick with A.fx('tag') as in example.
+
+Wait, example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); So it's the intended label mechanism.
+
+Now, check line count. 20 to 50 lines. Let's count roughly:
+
+1 const T=H.T;
+2 const move=T.ease(T.seg(p,0,.5));
+3 const swirl=T.ease(T.seg(p,.3,.9));
+4 const label1=T.ease(T.seg(p,.5,.7));
+5 const label2=T.ease(T.seg(p,.75,.9));
+6 const bhScale=1.4+0.2*swirl;
+7 const bhY=850+Math.sin(t*2)*6;
+8 const rScale=0.7+0.1*move;
+9 const rX=H.lerp(220,480,move);
+10 const rY=H.lerp(1180,920,move);
+11 A.bg('space',{time:'night'});
+12 A.cam('push',p,.5);
+13 T.at(540,bhY,bhScale,t*0.8,()=>{
+14   A.thing('black_hole',0,0,bhScale);
+15 });
+16 T.at(rX,rY,rScale,0,()=>{
+17   A.thing('rocket',0,0,rScale,{fly:true});
+18 });
+19 A.fx('tag',{text:'वर्महोल',x:540,y:340,k:label1});
+20 A.fx('tag',{text:'टनल',x:540,y:420,k:label2});
+
+That's 20 lines. Need maybe a bit more to be safe within 20-50. We can add a second supporting item? At most two supporting items. Rocket is one. Black hole is main. We could add nothing else. But 20 lines is okay (20 to 50 inclusive). Let's add a comment? No comments allowed. We can add variable declarations to pad.
+
+Maybe add:
+const bhRot=t*0.8;
+const rocketFly=move>0.5;
+
+But not necessary. Let's ensure every variable is declared with const. All are const.
+
+Check constraints:
+- One main subject LARGE (500-800px), centred near x=540, y=850. Black hole at scale 1.4-1.6 -> width 672-768px. Centered at x=540, y=850. Good.
+- At most two supporting items, smaller, not covering it. Rocket at scale 0.7-0.8 -> width 168-192px, height 218-249px. Positioned at x 220-480, y 1180-920 (bottom centre). Since rocket height ~250, top at y (bottom centre means y is bottom). So top at y=920 to 1180. Black hole bottom at 850+ (224*1.6/2)=850+179=1029. Rocket top at 920 (when move=1) might overlap black hole bottom? Black hole bottom at scale 1.6 is 850+179=1029. Rocket bottom centre at y=920 means its bottom is at 920, top at 920-249=671. That would cover the black hole! Wait, A.thing('rocket',x,y,scale) (x,y) = bottom centre. So y is the bottom of the rocket. If y=920, the rocket extends upward 312*scale pixels. At scale 0.8, height=249.6. So it occupies y from 920-249=671 to 920. Black hole occupies y from 850-179=671 to 850+179=1029. So they overlap heavily in y 671-920. That's bad; rocket would cover black hole.
+
+We need rocket not covering black hole. Since black hole is at y=850 centre, it spans roughly 671 to 1029 at scale 1.6. Rocket should be below or to the side. If rocket is at y=1200 (bottom centre), it extends up to 1200-249=951. Still overlaps black hole bottom (1029). Overlap from 951 to 1029. Not covering center but touching. Better to place rocket further left and lower, maybe y=1250, x=200. Then it extends up to 1001. Black hole bottom at 1029. So rocket top 1001 is above black hole bottom 1029? Wait, y is bottom centre. So rocket bottom at 1250, top at 1250-249=1001. Black hole bottom at 1029. So rocket top (1001) is above black hole bottom (1029)? No, 1001 < 1029, so rocket top is higher (smaller y) than black hole bottom. That means rocket extends into black hole's vertical space. But horizontally, rocket at x=200, black hole at x=540. Rocket width 192, so x from 104 to 296. Black hole width 768, x from 156 to 924. They overlap horizontally from 156 to 296. So rocket would be in front of black hole's left side. That might be okay if it's smaller and not covering the center, but rule says "not covering it". Probably means not obscuring the main subject. To be safe, place rocket clearly below and to the left, not overlapping black hole's bounding box.
+
+Black hole at scale 1.4: width 672, x from 204 to 876. y from 850-156=694 to 850+156=1006.
+Rocket at scale 0.6: width 144, height 187. If bottom centre at y=1280, top at 1093. That's below black hole bottom (1006). Good. x=250, so x from 178 to 322. Black hole x starts at 204. Overlap x 204-322. But vertically rocket is at 1093-1280, black hole at 694-1006. No vertical overlap. So it's below, not covering. Good.
+
+But we want rocket approaching black hole. Maybe it moves from y=1280 up to y=1050? At y=1050 bottom centre, top at 1050-187=863. Black hole bottom at 1006. Overlap vertical 863-1006. Horizontally x maybe 400, width 144 -> 328-472. Black hole x 204-876. Overlap. So it would cover lower left part of black hole. Not ideal.
+
+Alternative: rocket approaches from left side, staying at y around 1200 (ground/floating). Black hole is floating at y=850. Rocket at y=1250 is clearly below. It can move horizontally toward x=540 but stay at y=1250. Then it's approaching horizontally but not covering. At x=540, rocket width 144, x from 468 to 612. Black hole x from 204 to 876. Horizontal overlap, but vertical gap: rocket top 1063, black hole bottom 1006. Gap of 57px. Close but not covering. At scale 1.4 black hole bottom is 1006. Rocket top 1063. So there's a small gap. Good.
+
+So:
+const rX=H.lerp(180,540,move);
+const rY=1250;
+const rScale=0.6;
+
+Rocket moves from left to center bottom, approaching black hole horizontally. It doesn't cover black hole because it's below.
+
+But the scene says "A rocket approaches a glowing black-hole tunnel whose disk swirls like an entrance." So rocket approaching horizontally from left is fine.
+
+Now labels: "वर्महोल" and "टनल". Where to place? Inside x 80..1000. y within 260..1340. Not on each other. Let's place "वर्महोल" at y=380, x=540. "टनल" at y=460, x=540. They are stacked, but appear at different times (label1 then label2), so not on each other simultaneously. Good.
+
+But size 48 or more. A.fx('tag') default size unknown. If it's too small, we might violate. Let's check if we can use H.text with size. But H.text doesn't animate. We can do:
+x.globalAlpha=label1;
+H.text('वर्महोल',540,380,56,'#ffffff');
+x.globalAlpha=label2;
+H.text('टनल',540,460,56,'#ffffff');
+x.globalAlpha=1;
+
+But this changes globalAlpha which might affect other things if not reset. We reset to 1. Is this "redraw by hand"? No, H.text is library. But using globalAlpha is standard. However, the rule says "No decoration made of random circles, lines or rectangles. No H.glow." H.text is fine.
+
+But the example uses A.fx('tag'). I think A.fx('tag') is safe and likely has decent size. Let's use A.fx('tag') to be consistent with example.
+
+Wait, the user says "Use the library calls given above. Never redraw by hand something they draw." A.fx('tag') is given. Let's use it.
+
+Now, check "Everything stays inside y 260..1340." Black hole at y=850 +/- 179 = 671 to 1029. Good. Rocket at y=1250 bottom, top at 1250-187=1063. Good. Labels at y=380, 460. Good. Space background presumably fills canvas.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Rocket is floating at y=1250 (bottom centre), clearly floating in space. Black hole floating. Good.
+
+"Small idle motion with t." We have bhY=850+Math.sin(t*2)*6 and bhRot=t*0.8. Good.
+
+"2 or 3 timed beats with T.seg and T.ease." We have move (0-.5), swirl (.3-.9), label1 (.5-.7), label2 (.75-.9). That's multiple beats.
+
+Now, code structure:
+
+function(x,H,t,p,K){
+  const T=H.T;
+  const move=T.ease(T.seg(p,0,.5));
+  const swirl=T.ease(T.seg(p,.3,.9));
+  const show1=T.ease(T.seg(p,.5,.7));
+  const show2=T.ease(T.seg(p,.75,.9));
+  const bhScale=1.4+0.2*swirl;
+  const bhY=850+Math.sin(t*2)*6;
+  const bhRot=t*0.8;
+  const rScale=0.6;
+  const rX=H.lerp(180,540,move);
+  const rY=1250;
+  A.bg('space',{time:'night'});
+  A.cam('push',p,.5);
+  T.at(540,bhY,bhScale,bhRot,()=>{
+    A.thing('black_hole',0,0,bhScale);
+  });
+  T.at(rX,rY,rScale,0,()=>{
+    A.thing('rocket',0,0,rScale,{fly:true});
+  });
+  A.fx('tag',{text:'वर्महोल',x:540,y:380,k:show1});
+  A.fx('tag',{text:'टनल',x:540,y:460,k:show2});
+}
+
+Count lines: 16 lines. Need 20-50. We can add more variable declarations or split lines. Let's add some more variables to reach 20+.
+
+Add:
+const diskSpin=t*1.2;
+const floatY=Math.sin(t*1.5)*4;
+const rocketScale=0.6;
+const rocketX=H.lerp(180,540,move);
+const rocketY=1250;
+const label1Y=380;
+const label2Y=460;
+
+But we must declare every variable. Let's write it cleanly with ~25 lines.
+
+Line count:
+1 function(x,H,t,p,K){
+2   const T=H.T;
+3   const move=T.ease(T.seg(p,0,.5));
+4   const swirl=T.ease(T.seg(p,.3,.9));
+5   const show1=T.ease(T.seg(p,.5,.7));
+6   const show2=T.ease(T.seg(p,.75,.9));
+7   const bhScale=1.4+0.2*swirl;
+8   const bhY=850+Math.sin(t*2)*6;
+9   const bhRot=t*0.8;
+10  const rScale=0.6;
+11  const rX=H.lerp(180,540,move);
+12  const rY=1250;
+13  A.bg('space',{time:'night'});
+14  A.cam('push',p,.5);
+15  T.at(540,bhY,bhScale,bhRot,(){
+16    A.thing('black_hole',0,0,bhScale);
+17  });
+18  T.at(rX,rY,rScale,0,(){
+19    A.thing('rocket',0,0,rScale,{fly:true});
+20  });
+21  A.fx('tag',{text:'वर्महोल',x:540,y:380,k:show1});
+22  A.fx('tag',{text:'टनल',x:540,y:460,k:show2});
+23 }
+
+That's 23 lines. Perfect.
+
+Wait, is `function(x,H,t,p,K){` counted as line 1? Yes. The user said "only the body of function(x,H,t,p,K)." So we should not include the function signature? They said "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then "Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===". So the code should be just the body, without the function wrapper? Or with? "only the body of function(x,H,t,p,K)" implies we write what goes inside the braces. But then they say "the code". Let's include just the body lines, no function signature, no closing brace? Hmm.
+
+The example given:
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+...
+
+That example is just the body, no function wrapper. So we should output just the body statements. But my code above starts with `function(x,H,t,p,K){` and ends with `}`. I should remove those and just output the body lines. However, the body lines reference `p`, `t`, `H`, `x` which are parameters. So just the body.
+
+Let's adjust: remove line 1 and line 23. Then we have 21 lines. Still within 20-50.
+
+Wait, line 2 was `const T=H.T;`. That's fine.
+
+Let's recount without function wrapper:
+1 const T=H.T;
+2 const move=T.ease(T.seg(p,0,.5));
+3 const swirl=T.ease(T.seg(p,.3,.9));
+4 const show1=T.ease(T.seg(p,.5,.7));
+5 const show2=T.ease(T.seg(p,.75,.9));
+6 const bhScale=1.4+0.2*swirl;
+7 const bhY=850+Math.sin(t*2)*6;
+8 const bhRot=t*0.8;
+9 const rScale=0.6;
+10 const rX=H.lerp(180,540,move);
+11 const rY=1250;
+12 A.bg('space',{time:'night'});
+13 A.cam('push',p,.5);
+14 T.at(540,bhY,bhScale,bhRot,(){
+15   A.thing('black_hole',0,0,bhScale);
+16 });
+17 T.at(rX,rY,rScale,0,(){
+18   A.thing('rocket',0,0,rScale,{fly:true});
+19 });
+20 A.fx('tag',{text:'वर्महोल',x:540,y:380,k:show1});
+21 A.fx('tag',{text:'टनल',x:540,y:460,k:show2});
+
+21 lines. Good.
+
+Check: "Declare every variable." All const declared. No implicit globals.
+
+Check: "No while loops, no Math.random, no comments." None.
+
+Check: "No decoration made of random circles, lines or rectangles. No H.glow." We only use A.bg, A.cam, T.at, A.thing, A.fx. Good.
+
+Check: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Two labels, one word each. x=540 inside range. y=380 and 460, not on each other (appear at different times). Size? A.fx tag likely large. If not, we might need H.text. But I'll trust A.fx tag.
+
+Check: "Everything stays inside y 260..1340." Black hole y 671-1029. Rocket y 1063-1250. Labels y 380, 460. All inside.
+
+Check: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Black hole scale 1.4-1.6 -> width 672-768. Height 313-358. Centered at 540, 850. Good.
+
+Check: "At most two supporting items, smaller, not covering it." Rocket is one supporting item, scale 0.6 -> width 144, height 187. Positioned at x 180-540, y bottom 1250. It moves horizontally. At x=540, rocket spans x 468-612, y 1063-1250. Black hole spans x 204-876, y 671-1029. No overlap. Good.
+
+Check: "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t." Beat 1: rocket moves toward black hole (cause: approach). Beat 2: black hole swirls and labels appear (change: wormhole tunnel). Idle motion: bhY and bhRot with t.
+
+Check: "Use the library calls given above. Never redraw by hand something they draw." We use A.thing for black hole and rocket, not drawing them manually.
+
+Check: "A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it." We have A.bg then A.cam. Good.
+
+Check: "A.thing('black_hole',x,y,scale) black hole with glowing disk (centre) | at scale 1 it is 480x224px, reaching 112px above and 112px below the given y". We call A.thing('black_hole',0,0,bhScale) inside T.at(540,bhY,...). Since it's centre, (0,0) inside T.at maps to (540,bhY). Good.
+
+Check: "A.thing('rocket',x,y,scale) rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below the given y". We call A.thing('rocket',0,0,rScale,{fly:true}) inside T.at(rX,rY,...). Since (x,y) is bottom centre, (0,0) inside T.at maps to (rX,rY). So rocket bottom centre at (rX,rY). Good.
+
+One concern: T.at(x,y,scale,rot,()=>{}) - does it support rot? Yes, signature includes rot. We pass bhRot.
+
+Another concern: A.fx('tag',...) - is 'tag' a valid fx name? Example uses it. Good.
+
+Another concern: Labels inside x 80..1000. x=540 fine.
+
+Another concern: The labels are Hindi words. Need to ensure plain text can handle Unicode. Yes.
+
+Another concern: "size 48 or more". If A.fx('tag') doesn't guarantee size, maybe we should use H.text with size 56 and control alpha. But H.text doesn't take k. We can do:
+
+x.globalAlpha=show1;
+H.text('वर्महोल',540,380,56,'#ffffff');
+x.globalAlpha=show2;
+H.text('टनल',540,460,56,'#ffffff');
+x.globalAlpha=1;
+
+This guarantees size 56. But is changing globalAlpha okay? It's standard canvas. However, if A.fx('tag') is intended, maybe better to use it. The rule says size 48 or more. If A.fx tag defaults to something smaller, we violate. The example doesn't specify size. I think A.fx('tag') is designed for these reels and likely uses a large size. But to be safe, maybe use H.text with globalAlpha. But then we are not using T.label or A.fx tag. H.text is a library call. It's fine.
+
+However, using globalAlpha might affect subsequent draws if not reset. We reset to 1 at end. But what if an exception occurs? Not relevant.
+
+Let's consider: The user specifically provided T.label(text,x,y,k,color,background). That seems made for labels. But no size param. Maybe T.label handles size automatically large. Or maybe we can use H.text and animate with x.globalAlpha. But H.text doesn't have k. We can set alpha manually.
+
+Given the ambiguity, I think using A.fx('tag') as in the example is the safest because it's explicitly shown as a label mechanism. The example uses it for a Hindi label. So I'll stick with A.fx('tag').
+
+Let's double-check line count: 21 lines. Good.
+
+One more thing: "No comments." We have none.
+
+"Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 5 ===
+const T=H.T;
+...
+=== END ===
+
+Make sure no markdown code fences.
+
+Let's verify all variables declared: T, move, swirl, show1, show2, bhScale, bhY, bhRot, rScale, rX, rY. All const.
+
+Is `Math.sin` allowed? The rule bans Math.random only. Math.sin is fine.
+
+Is `t*0.8` okay for rotation? Yes.
+
+Is `bhY` using Math.sin causing y to go outside 260..1340? 850 +/- 6 = 844 to 856. Fine.
+
+Is `rY=1250` okay? Rocket bottom centre at 1250, top at 1250-187=1063. Fine.
+
+Is `rX=H.lerp(180,540,move)` okay? At move=0, x=180. At move=1, x=540. Rocket width 144, so at x=540, spans 468-612. Black hole at x=540 spans 204-876. Horizontal overlap but vertical gap. Fine.
+
+Maybe we should make rocket stop before x=540 to avoid any appearance of covering. Let's set rX=H.lerp(180,420,move). Then at max x=420, spans 348-492. Black hole starts at 204, so overlap 348-492 horizontally, but vertical gap remains. Still fine. But approaching to x=420 is close enough. Let's keep 540 for visual approach. Actually, if rocket is below, it's fine.
+
+Wait, black hole bottom at scale 1.6: 850 + 112*1.6 = 850 + 179.2 = 1029.2. Rocket top at scale 0.6: 1250 - 312*0.6 = 1250 - 187.2 = 1062.8. Gap = 1062.8 - 1029.2 = 33.6px. Good, no overlap.
+
+At scale 1.4: black hole bottom = 850 + 156.8 = 1006.8. Rocket top = 1062.8. Gap = 56px. Good.
+
+So no covering.
+
+Let's finalize code.
+
+One more check: "A.cam('push'|'pull',p,0.5) right after it." We have A.cam('push',p,.5). Good.
+
+Should we use `A.step` anywhere? Not required, but we use T.seg and T.ease. Good.
+
+Should we use `K`? K is passed but not used. That's fine.
+
+I think this is solid.
+
+Wait, the user says "only the body of function(x,H,t,p,K)." So I should not include the function signature. Just the body lines.
+
+Let's write it out.
+
+=== SCENE 5 ===
+const T=H.T;
+const move=T.ease(T.seg(p,0,.5));
+const swirl=T.ease(T.seg(p,.3,.9));
+const show1=T.ease(T.seg(p,.5,.7));
+const show2=T.ease(T.seg(p,.75,.9));
+const bhScale=1.4+0.2*swirl;
+const bhY=850+Math.sin(t*2)*6;
+const bhRot=t*0.8;
+const rScale=0.6;
+const rX=H.lerp(180,540,move);
+const rY=1250;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+T.at(540,bhY,bhScale,bhRot,(){
+  A.thing('black_hole',0,0,bhScale);
+});
+T.at(rX,rY,rScale,0,(){
+  A.thing('rocket',0,0,rScale,{fly:true});
+});
+A.fx('tag',{text:'वर्महोल',x:540,y:380,k:show1});
+A.fx('tag',{text:'टनल',x:540,y:460,k:show2});
+=== END ===
+
+That's 21 lines. Looks good.
+
+Wait, does T.at require the callback to be a function? Yes, ()=>{...}. Good.
+
+Does A.fx('tag') accept x,y,k,text? Example shows {text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}. So yes.
+
+I think this is correct.
+
+15:44:50 #31 REJECTED | scene 5: SyntaxError: Unexpected token ')'
+15:44:50 [parallel] rejected: 4 | SyntaxError: Unexpected token ')'
+15:44:50 [parallel] 7 | nvidia/nemotron-3.5-super-vl-120b-a12b
+15:44:50 #38 sent | scene 8 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #38 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #38 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.thing('molecule',x,y,scale)  ball-and-stick molecule (centre) | at scale 1 it is 268x244px, reaching 100px above and 144px below the given y
+A.thing('flask',x,y,scale)  science flask with bubbles; {color} | at scale 1 it is 216x248px, reaching 248px above and 0px below the given y
+
+SCENE 8 of 10
+Narration: और exotic matter चाहिए जो हमारे पास नहीं है।
+Viewer must understand: It also needs exotic matter that we do not possess
+What happens: A ball-and-stick molecule rotates inside a flask but remains locked away, unreachable.
+Labels: ["एक्सोटिक मैटर", "नहीं है"]
+Before it: Opening it needs energy like a star
+After it: So instant planet travel is still imagination, not reality
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. No code fences.
+
+15:45:10 [parallel] 8 | z-ai/glm-5.3:free
+15:45:10 #39 sent | scene 9 | openrouter | openrouter key | z-ai/glm-5.3:free
+address: https://openrouter.ai/api/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "reasoning": {"effort": "high"}, "stream": true}
+----- #39 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #39 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('rocky_planet',x,y,scale)  planet without rings: Mars, Venus, Mercury (centre); {color} | at scale 1 it is 224x224px, reaching 112px above and 112px below the given y
+A.thing('rocket',x,y,scale)  rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below the given y
+A.fx('cross',{..})  big cross or tick; {ok,x,y,k}
+
+SCENE 9 of 10
+Narration: इसलिए तुरंत planet यात्रा आज कल्पना है, सच नहीं।
+Viewer must understand: So instant planet travel is still imagination, not reality
+What happens: Rocket flies toward a rocky planet but a big cross slams over the path, blocking it.
+Labels: ["कल्पना", "सच नहीं"]
+Before it: It also needs exotic matter that we do not possess
+After it: Yet the idea was born from real equations
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+15:45:10 #39 ended | HTTP 429 | 0.8 s | 0 reply characters | finish: None
+HTTP status: 429 | seconds: 0.8 | reply headers: {'Retry-After': '5'}
+----- #39 REPLY -----
+{"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"Decart","is_byok":false,"provider_error_code":"overloaded","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.","retry_after_seconds":5,"retry_after_seconds_raw":5,"headers":{"Retry-After":"5"}}},"user_id":"[LONG_TOKEN]"}
+
+15:45:10 [parallel] 8: HTTP 429 | {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry short
+15:45:33 #33 ended | HTTP 200 | 123.6 s | 928 reply characters | finish: stop
+HTTP status: 200 | seconds: 123.6 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1138, 'completion_tokens': 7368, 'total_tokens': 8506, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6890}} | reply headers: {'X-Request-Id': '40d1fbaf-c845-4d8e-b3fe-e664de0a8e1c'}
+----- #33 REPLY -----
+=== SCENE 6 ===
+const T=H.T;
+const tap=T.ease(T.seg(p,.15,.45));
+const think=T.ease(T.seg(p,.55,.9));
+const l1=T.ease(T.seg(p,.4,.55));
+const l2=T.ease(T.seg(p,.7,.85));
+const bob=1+Math.sin(t*3)*0.02;
+const sx=H.lerp(560,540,tap);
+const sy=1290;
+const ss=1.7*bob;
+const cx=H.lerp(440,380,tap);
+const cy=1290;
+const cs=0.8+tap*0.1;
+const tx=540;
+const ty=460;
+const l1x=260;
+const l1y=380;
+const l2x=760;
+const l2y=380;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',sx,sy,ss,{pose:tap<.5?'walk':'point',face:'think'});
+A.thing('calculator',cx,cy,cs);
+A.fx('think',{x:tx,y:ty,k:think,draw:()=>{
+  const w=think;
+  H.ellipse(0,0,150*w,100*w,'#1e3a8a');
+  H.ellipse(0,0,95*w,65*w,'#3b82f6');
+  H.ellipse(0,0,45*w,30*w,'#93c5fd');
+}});
+A.fx('tag',{text:'गणित',x:l1x,y:l1y,k:l1,color:'#ffffff',background:'#1e3a8a'});
+A.fx('tag',{text:'नहीं देखा',x:l2x,y:l2y,k:l2,color:'#ffffff',background:'#7f1d1d'});
+=== END ===
+----- #33 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context. t = seconds since line began, p = 0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 6 of 10.
+- Narration: science कहता गणित अनुमति देता, पर देखा नहीं गया। (Science says mathematics permits it, but not seen.)
+- Viewer must understand: Mathematics permits it, but no one has seen a real wormhole.
+- What happens: Scientist taps a calculator; a thought cloud shows a wormhole while the lab stays empty.
+- Labels: ["गणित", "नहीं देखा"]
+- Before: In space this folded shortcut is a wormhole tunnel. After: Opening it needs energy like a star.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text: line === SCENE 6 ===, code, line === END ===. No code fences.
+
+Let's design the scene.
+
+Main subject: Scientist. A.who('scientist', x, feetY, scale). At scale 1 it's 168x452px, reaching 436px above and 16px below given y. So if feetY is around 1290, top is 1290-436 = 854. Height 452. To make it large 500-800px, scale should be around 1.2 to 1.8. Let's pick scale 1.5 -> height ~678px. That's within 500-800. Centered near x=540, y=850. Wait, y parameter is feetY? The doc says A.who(type,x,feetY,scale,...). So feetY is the y position. It says "centred near x=540, y=850". But feetY is ground near y=1290. There's a slight contradiction: "centred near x=540, y=850" might refer to the visual center of the subject, not feetY. Since people stand on ground near y=1290, feetY should be ~1290. The visual center would be around 1290 - 452/2*scale. For scale 1.5, center y = 1290 - 339 = 951. That's close to 850 but not exact. Maybe scale 1.8 -> height 813, center y = 1290 - 406 = 884. That's close to 850. Scale 1.8 gives width 168*1.8=302px. That's large. Let's use scale 1.7 maybe. Height 768px. Center y = 1290 - 384 = 906. Good enough. x=540.
+
+Supporting items: calculator (A.thing). At scale 1 it's 160x212px, reaching 212px above and 0 below given y. So if y is bottom center, it sits on ground? "reaching 212px above and 0px below the given y" means y is bottom center. So if we place calculator at y=1290, it sits on ground. But scientist is also at y=1290. They shouldn't cover each other. Scientist at x=540. Calculator can be at x=380 or x=700, smaller scale like 0.9. Height 190px. Not covering scientist.
+
+Thought cloud: A.fx('think',{x,y,k,draw:()=>{},k}). Thought cloud at x,y with picture inside; draw uses 0,0 as centre. We need to draw a wormhole inside. But we cannot redraw by hand something they draw? Wait, A.fx('think',{..}) draw uses 0,0 as centre. We can provide a draw function that draws inside the thought cloud. Is that allowed? The rule says "Never redraw by hand something they draw." A.fx('think') draws the thought cloud; the draw parameter draws the picture inside. That seems intended. We can draw a simple wormhole tunnel using H.ellipse or H.circle? But no random decoration. A wormhole tunnel could be concentric ellipses. But rule: "No decoration made of random circles, lines or rectangles." However, the thought cloud content is not decoration; it's the picture inside. We need to show a wormhole. We can use H.ellipse concentric? Might be considered decoration. But it's necessary for the picture inside. Maybe we can use H.poly or H.ellipse to draw a tunnel. Let's keep it minimal: a few concentric ellipses getting smaller, representing a tunnel. Or maybe just one ellipse with a line? The instruction says "thought cloud shows a wormhole". So we need to draw something. Let's use H.ellipse with decreasing rx/ry and maybe H.line for perspective? But no random lines. Hmm.
+
+Alternatively, we can use A.thing('wormhole')? Not in list. Only calculator is mentioned. We can use A.fx('think') with draw drawing a simple tunnel: maybe H.ellipse(0,0,120,80,'#...'), H.ellipse(0,0,80,50,...), H.ellipse(0,0,40,25,...). That's concentric ellipses. Is that "random circles"? It's not random; it's intentional. Should be okay.
+
+Labels: ["गणित", "नहीं देखा"]. Two labels. Size 48 or more. Inside x 80..1000. Not on face or each other. y between 260 and 1340.
+
+Timed beats: 2 or 3 beats with T.seg and T.ease. Small idle motion with t.
+
+Let's plan timeline:
+- p 0.0 to 0.3: Scientist walks in or stands, reaches calculator. Maybe idle.
+- p 0.3 to 0.6: Scientist taps calculator (pose: point? or think?). Calculator tapped.
+- p 0.6 to 1.0: Thought cloud appears with wormhole. Labels appear.
+
+Labels timing:
+- "गणित" appears when calculator is tapped (math permits).
+- "नहीं देखा" appears when thought cloud shows wormhole but lab empty (not seen).
+
+Let's define variables:
+const T=H.T;
+const tap=T.ease(T.seg(p,.2,.5));
+const think=T.ease(T.seg(p,.55,.9));
+const label1=T.ease(T.seg(p,.45,.6));
+const label2=T.ease(T.seg(p,.7,.9));
+
+Idle motion: maybe use Math.sin(t) for slight bobbing. But no Math.random. Math.sin is fine. "Small idle motion with t." We can add a small offset to scientist x or y using Math.sin(t*2)*3.
+
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+
+A.who('scientist', H.lerp(560,540,tap), 1290, 1.7, {pose: tap<1?'walk':'stand', face:'think', flip:false});
+Wait, pose options: stand walk run point think cheer shock sit namaste wave carry read. 'think' is a pose? Yes, pose: think. But face: think is also a face. We can use pose:'stand' then 'point' when tapping. Let's do:
+pose: tap<.5?'walk':'point'
+face: think<.5?'happy':'think' maybe? Or face:'think' throughout? The narration is about thinking. Let's use face:'think' maybe. But 'think' face exists. Let's use face:'think' for the whole time, or 'happy' then 'think'. Let's keep simple: face:'think'.
+
+Actually, scientist taps calculator. Pose 'point' at calculator. Calculator at x=380, y=1290, scale 0.8. flip maybe false.
+
+A.thing('calculator', H.lerp(420,380,tap), 1290, 0.8+0.1*tap);
+
+Thought cloud: A.fx('think',{x:540, y:500, k:think, draw:()=>{ ... }}). y=500 is inside 260..1340. It's floating above scientist. The thought cloud itself is drawn by A.fx. The draw function draws inside at 0,0 centre. We need to draw a wormhole. Let's draw concentric ellipses:
+const w=T.ease(T.seg(think,0,1)); // inner progress
+H.ellipse(0,0,140*w,90*w,'#1e3a8a');
+H.ellipse(0,0,90*w,60*w,'#3b82f6');
+H.ellipse(0,0,40*w,25*w,'#60a5fa');
+But colors? We can use hex strings. Are colors allowed? Yes, H.circle etc take color. We can use simple colors. No H.glow.
+
+Wait, "No decoration made of random circles, lines or rectangles." Concentric ellipses for a wormhole tunnel is not random; it's the content. Should be fine.
+
+Labels:
+A.fx('tag',{text:'गणित',x:300,y:400,k:label1,color:'#ffffff',background:'#1e3a8a'}); // T.label? Actually A.fx('tag')? The example shows A.fx('tag',{text:...,x:...,y:...,k:...}). But the docs say T.label(text,x,y,k,color,background). And A.fx('tag',...) in example. Let's check: Example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` So A.fx('tag') exists. But docs mention T.label. The user says "Use the library calls given above." The example uses A.fx('tag'). So we can use A.fx('tag'). However, the docs list T.label. But example uses A.fx('tag'). I'll follow example: A.fx('tag',{...}). Wait, the docs say: `T.label(text,x,y,k,color,background)`. And `A.fx(name,{x,y,k,color,...})`. The example uses A.fx('tag',{text:...,x:...,y:...,k:...}). So tag is an fx. I'll use A.fx('tag').
+
+Label 1: 'गणित' at x=300, y=400, k=label1, color white, background blue.
+Label 2: 'नहीं देखा' at x=700, y=400, k=label2, color white, background red/dark.
+
+But labels must not be on face or each other. Scientist face is around x=540, y=1000 maybe. Labels at y=400 are safe. Not on each other if x separated.
+
+Everything inside y 260..1340. Thought cloud at y=500. Labels at y=400. Scientist feet at 1290. Calculator at 1290. Good.
+
+Main subject large: scientist scale 1.7 -> height 768px (within 500-800). Centered near x=540. Good.
+
+At most two supporting items: calculator and thought cloud? Thought cloud is fx, not item. Calculator is one item. Maybe thought cloud counts as supporting? It says "At most two supporting items, smaller, not covering it." Calculator is smaller. Thought cloud is fx. Should be fine.
+
+No comments. 20 to 50 lines. Declare every variable. No while loops, no Math.random.
+
+Let's draft code:
+
+const T=H.T;
+const tap=T.ease(T.seg(p,.15,.45));
+const think=T.ease(T.seg(p,.55,.9));
+const l1=T.ease(T.seg(p,.4,.55));
+const l2=T.ease(T.seg(p,.7,.85));
+const bob=1+Math.sin(t*3)*0.02;
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+A.who('scientist',H.lerp(560,540,tap),1290,1.7*bob,{pose:tap<.5?'walk':'point',face:'think'});
+A.thing('calculator',H.lerp(440,380,tap),1290,0.8+tap*0.1);
+A.fx('think',{x:540,y:460,k:think,draw:()=>{
+  const w=T.ease(T.seg(think,0,1));
+  H.ellipse(0,0,150*w,100*w,'#1e3a8a');
+  H.ellipse(0,0,95*w,65*w,'#3b82f6');
+  H.ellipse(0,0,45*w,30*w,'#93c5fd');
+}});
+A.fx('tag',{text:'गणित',x:260,y:380,k:l1,color:'#ffffff',background:'#1e3a8a'});
+A.fx('tag',{text:'नहीं देखा',x:760,y:380,k:l2,color:'#ffffff',background:'#7f1d1d'});
+
+Wait, `bob` variable: 1+Math.sin(t*3)*0.02. That's a scale multiplier. But scale is 1.7*bob. That's fine. However, `bob` changes every frame, causing slight idle motion. Good.
+
+But `pose:tap<.5?'walk':'point'` - when tap is 0, pose walk. When tap reaches 1, pose point. But the scientist is already at calculator? Maybe he walks to it then points. That's cause then change.
+
+The thought cloud appears at p .55 to .9. Inside draw, w goes 0 to 1 as think goes 0 to 1. But T.seg(think,0,1) where think is already 0..1. So w = think essentially. We can just use think. But T.ease(T.seg(think,0,1)) is redundant. We can use think directly. But to show ease, maybe keep. However, we need to declare variables. Let's simplify: `const hole=T.ease(think);` then use hole. But think is already eased. Let's do `const hole=T.ease(T.seg(p,.55,.9));` and use that for both think k and hole. Actually we can reuse think.
+
+Let's count lines:
+1 const T=H.T;
+2 const tap=T.ease(T.seg(p,.15,.45));
+3 const think=T.ease(T.seg(p,.55,.9));
+4 const l1=T.ease(T.seg(p,.4,.55));
+5 const l2=T.ease(T.seg(p,.7,.85));
+6 const bob=1+Math.sin(t*3)*0.02;
+7 A.bg('lab',{time:'day'});
+8 A.cam('push',p,.5);
+9 A.who('scientist',H.lerp(560,540,tap),1290,1.7*bob,{pose:tap<.5?'walk':'point',face:'think'});
+10 A.thing('calculator',H.lerp(440,380,tap),1290,0.8+tap*0.1);
+11 A.fx('think',{x:540,y:460,k:think,draw:()=>{
+12   const w=think;
+13   H.ellipse(0,0,150*w,100*w,'#1e3a8a');
+14   H.ellipse(0,0,95*w,65*w,'#3b82f6');
+15   H.ellipse(0,0,45*w,30*w,'#93c5fd');
+16 }});
+17 A.fx('tag',{text:'गणित',x:260,y:380,k:l1,color:'#ffffff',background:'#1e3a8a'});
+18 A.fx('tag',{text:'नहीं देखा',x:760,y:380,k:l2,color:'#ffffff',background:'#7f1d1d'});
+
+That's 18 lines. Need 20-50 lines. We can add a few more lines without violating rules. Maybe split the draw function into more lines, or add a second small item? At most two supporting items. Calculator is one. Could add a chalkboard? But not needed. We can add idle motion to calculator or thought cloud position. Or add a second label? Already two labels. We can add a subtle `H.text`? No, labels are via A.fx('tag').
+
+We need 20-50 lines. Let's expand by declaring more variables and breaking up calls.
+
+Maybe:
+const cx=H.lerp(440,380,tap);
+const cy=1290;
+const cs=0.8+tap*0.1;
+const tx=540;
+const ty=460;
+const l1x=260;
+const l1y=380;
+const l2x=760;
+const l2y=380;
+
+That adds lines. Also maybe `const sx=H.lerp(560,540,tap); const sy=1290; const ss=1.7*bob;`
+
+Let's count again with expansions:
+
+1 const T=H.T;
+2 const tap=T.ease(T.seg(p,.15,.45));
+3 const think=T.ease(T.seg(p,.55,.9));
+4 const l1=T.ease(T.seg(p,.4,.55));
+5 const l2=T.ease(T.seg(p,.7,.85));
+6 const bob=1+Math.sin(t*3)*0.02;
+7 const sx=H.lerp(560,540,tap);
+8 const sy=1290;
+9 const ss=1.7*bob;
+10 const cx=H.lerp(440,380,tap);
+11 const cy=1290;
+12 const cs=0.8+tap*0.1;
+13 const tx=540;
+14 const ty=460;
+15 const l1x=260;
+16 const l1y=380;
+17 const l2x=760;
+18 const l2y=380;
+19 A.bg('lab',{time:'day'});
+20 A.cam('push',p,.5);
+21 A.who('scientist',sx,sy,ss,{pose:tap<.5?'walk':'point',face:'think'});
+22 A.thing('calculator',cx,cy,cs);
+23 A.fx('think',{x:tx,y:ty,k:think,draw:()=>{
+24   const w=think;
+25   H.ellipse(0,0,150*w,100*w,'#1e3a8a');
+26   H.ellipse(0,0,95*w,65*w,'#3b82f6');
+27   H.ellipse(0,0,45*w,30*w,'#93c5fd');
+28 }});
+29 A.fx('tag',{text:'गणित',x:l1x,y:l1y,k:l1,color:'#ffffff',background:'#1e3a8a'});
+30 A.fx('tag',{text:'नहीं देखा',x:l2x,y:l2y,k:l2,color:'#ffffff',background:'#7f1d1d'});
+
+30 lines. Perfect within 20-50.
+
+Check constraints:
+- Main subject large: scientist scale 1.7 -> height 452*1.7 = 768.4px. Within 500-800. Centered near x=540 (sx goes 560 to 540). y center: feet at 1290, top at 1290-436*1.7 = 1290-741=549. Bottom at 1290+16*1.7=1317. Wait, the spec says at scale 1 it reaches 436px above and 16px below given y. So at scale 1.7, above = 436*1.7=741, below=16*1.7=27. So top y = 1290-741=549. Bottom y = 1290+27=1317. Everything inside y 260..1340? Bottom 1317 < 1340. Good. Top 549 > 260. Good.
+- Calculator at scale 0.8 to 0.9. Height 212*0.9=190px. Smaller. At x=380-440, y=1290. Doesn't cover scientist at x=540. Good.
+- Thought cloud at y=460. Floating. Inside y range.
+- Labels at y=380. Inside range. Size? A.fx('tag') probably uses default size? The rule says size 48 or more. Does A.fx('tag') accept size? The example didn't show size. T.label has size? Actually T.label(text,x,y,k,color,background) no size. But rule says size 48 or more. Maybe A.fx('tag') uses a default large size? We can't control size if not in params. But maybe it's fine. Or we can use H.text directly? But rule says use library calls. H.text(s,x,y,size,color) exists. But labels should appear with progress k. We can use H.text inside T.at? Hmm. The example used A.fx('tag'). I'll trust that tag labels are large enough. If not, we could use H.text with T.at? But that might be more complex. Let's stick with A.fx('tag').
+- Labels not on face: scientist face around y=1000, labels at y=380. Good.
+- Not on each other: x 260 and 760. Good.
+- Inside x 80..1000: yes.
+- No decoration random circles: the ellipses in draw are wormhole content, not random decoration.
+- No H.glow: none used.
+- Small idle motion with t: bob uses Math.sin(t*3). Good.
+- 2 or 3 timed beats: tap (walk->point), think (cloud), labels. Good.
+- No comments: none.
+- No while loops, no Math.random: none.
+- Declare every variable: yes, all const.
+- Output format: === SCENE 6 ===, code, === END ===. Plain text, no code fences.
+
+One issue: `const bob=1+Math.sin(t*3)*0.02;` uses Math.sin. Is Math allowed? The rule says no Math.random. Math.sin should be fine. It's not random.
+
+Another issue: `pose:tap<.5?'walk':'point'`. At tap=0, pose walk. But scientist starts at x=560 and moves to 540. Walking in place? Maybe okay. Or we could use 'stand' then 'point'. But walk implies movement. Since x changes slightly, walk is fine.
+
+Face: 'think'. Is 'think' a valid face? The list: face: happy sad angry wow laugh think. Yes.
+
+Calculator flip? Not specified, default false.
+
+A.fx('think') draw function: uses H.ellipse. Are colors okay? Yes. The ellipses are centered at 0,0 inside thought cloud. Good.
+
+One more check: "Everything stays inside y 260..1340." The thought cloud is at y=460, but the cloud itself might have some height. A.fx('think') draws a cloud around x,y. Probably extends some pixels. Should be within range. Labels at y=380, text height maybe 48, so top around 356, bottom around 428. Within 260..1340. Good.
+
+Scientist bottom at 1317. Within 1340. Good.
+
+Wait, the rule says "People and objects stand on the ground near y=1290 or are clearly floating." Scientist feetY=1290. Calculator y=1290 (bottom center). Good.
+
+The main subject is "centred near x=540, y=850". The scientist's visual center is around (540, (549+1317)/2 = 933). That's somewhat near 850 but not exact. Could adjust scale to get center closer to 850. Center y = feetY - (436*scale)/2 + (16*scale)/2? Actually top = feetY - 436*scale, bottom = feetY + 16*scale. Center = feetY - (436-16)*scale/2 = 1290 - 210*scale. For center y=850, 1290 - 210*scale = 850 => 210*scale = 440 => scale = 2.095. That's > 1.8, height = 452*2.1 = 949px, which exceeds 800px max. So we can't have center exactly at 850 with height 500-800 and feet at 1290. The rule says "centred near x=540, y=850". "Near" is flexible. With scale 1.7, center y = 1290 - 210*1.7 = 1290 - 357 = 933. That's near 850 (83px off). With scale 1.5, center = 1290 - 315 = 975. Worse. With scale 1.8, center = 1290 - 378 = 912. Height 813 (slightly over 800? 452*1.8=813.6, just over 800). Scale 1.75 -> height 791, center = 1290 - 367.5 = 922.5. Still near. Let's use scale 1.7. It's fine.
+
+Alternatively, we could set feetY higher, like 1250, so center moves up. But rule says ground near y=1290. Let's keep feetY=1290.
+
+The thought cloud y=460. Is that too high? It's fine.
+
+Labels: "गणित" (1 word) and "नहीं देखा" (2 words). Good.
+
+I think the code is ready. Let's ensure no comments. No code fences. Just plain text.
+
+Final check on line count: 30 lines. Good.
+
+One thing: `A.fx('tag',{text:'गणित',x:l1x,y:l1y,k:l1,color:'#ffffff',background:'#1e3a8a'});` Does A.fx('tag') accept color and background? The docs say T.label(text,x,y,k,color,background). A.fx('tag') likely maps to that. The example didn't show color/background but it's reasonable.
+
+Another thing: `H.ellipse(0,0,150*w,100*w,'#1e3a8a');` - H.ellipse signature: H.ellipse(x,y,rx,ry,color,rot). So 6 args. We pass 5. rot defaults to 0. Good.
+
+Let's write it out exactly.
+
+Wait, the user says "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we just output the body, not the function wrapper. Yes.
+
+Output:
+=== SCENE 6 ===
+[code]
+=== END ===
+
+No code fences.
+
+Let's produce final.
+
+15:45:33 #33 REJECTED | scene 6: Error: unknown option "background" in A.fx, it would be ignored. Use a documented option or draw that part yourself
+15:45:33 [parallel] rejected: 5 | Error: unknown option "background" in A.fx, it would be ignored. Use a documented option or draw that part yourself
+15:45:33 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+15:45:33 #40 sent | scene 9 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #40 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #40 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('rocky_planet',x,y,scale)  planet without rings: Mars, Venus, Mercury (centre); {color} | at scale 1 it is 224x224px, reaching 112px above and 112px below the given y
+A.thing('rocket',x,y,scale)  rocket with flame (nose up); {fly:true} | at scale 1 it is 240x312px, reaching 312px above and 0px below the given y
+A.fx('cross',{..})  big cross or tick; {ok,x,y,k}
+
+SCENE 9 of 10
+Narration: इसलिए तुरंत planet यात्रा आज कल्पना है, सच नहीं।
+Viewer must understand: So instant planet travel is still imagination, not reality
+What happens: Rocket flies toward a rocky planet but a big cross slams over the path, blocking it.
+Labels: ["कल्पना", "सच नहीं"]
+Before it: It also needs exotic matter that we do not possess
+After it: Yet the idea was born from real equations
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+15:46:06 #35 ended | HTTP 200 | 154.0 s | 757 reply characters | finish: stop
+HTTP status: 200 | seconds: 154.0 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1119, 'completion_tokens': 9935, 'total_tokens': 11054, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9539}} | reply headers: {'X-Request-Id': '5b18e8d2-e280-44d5-9e6e-d98f5898cbc3'}
+----- #35 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.60));
+const idle=Math.sin(t*2.5)*8;
+const sunX=540;
+const sunS=H.lerp(0.4,2.2,b1);
+const sunY=850+idle;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunS);
+const starX=540;
+const starS=H.lerp(0,1.1,b2);
+const starY=380;
+const starIdle=Math.cos(t*1.5)*6;
+A.thing('star',starX,starY+starIdle,starS);
+const fireK=T.ease(T.seg(p,0.55,0.95));
+A.fx('fire',{x:sunX,y:sunY,k:fireK,size:1.3});
+A.fx('fire',{x:starX,y:starY+starIdle,k:fireK,size:0.9});
+const l1=T.ease(T.seg(p,0.10,0.30));
+const l2=T.ease(T.seg(p,0.70,0.90));
+if(l1>0.01){H.text('तारा',300,280,60,'#ffeb3b');}
+if(l2>0.01){H.text('ऊर्जा',780,1280,60,'#ffffff');}
+=== END ===
+----- #35 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920.
+- x is 2D context. H has helper methods. T=H.T.
+- A.bg('space',{time:'night'}) first.
+- A.cam('push'|'pull',p,0.5) right after bg.
+- Main subject LARGE 500-800px, centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No H.glow. No decoration made of random circles/lines/rects.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+- Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: line `=== SCENE 7 ===`, code, line `=== END ===`. Plain text, no code fences.
+
+Scene 7 content:
+Narration: इसे खोलने के लिए तारे जैसी energy चाहिए।
+Meaning: Opening it needs energy like a star.
+What happens: Sun and star blaze with fire energy, building intense heat and light.
+Labels: ["ऊर्जा", "तारा"]
+Before: Mathematics permits it, but no one has seen a real wormhole
+After: It also needs exotic matter that we do not possess
+
+So scene 7 should show Sun and Star blazing with fire energy. Main subject large centered near x=540, y=850. Since it's space/night, maybe floating objects. Ground near y=1290 or clearly floating. Since it's space, objects can float. But rule says everything stays inside y 260..1340.
+
+Main subject: Sun? Or Star? The narration says "energy like a star". Labels are "ऊर्जा" (energy) and "तारा" (star). We need one main subject large 500-800px centered near x=540, y=850. At most two supporting items smaller.
+
+A.thing('sun',x,y,scale) at scale 1 is 308x320px, reaching 164px above and 156px below given y. So if y=850, top=686, bottom=1006. That's within 260..1340. But size needs to be 500-800px. At scale 1, sun is ~320px tall. To be 500-800px, scale needs to be about 1.6 to 2.5. But if scale is too big, it might exceed y bounds. Let's calculate: scale 2 => 616x640, top=850-328=522, bottom=850+312=1162. Within bounds. scale 2.2 => 677x704, top=850-352=498, bottom=850+352=1202. OK. scale 2.5 => 770x800, top=850-400=450, bottom=850+400=1250. OK. So sun at scale ~2.2 centered at x=540, y=850 would be large (677px wide). That fits "LARGE (500 to 800px)".
+
+Supporting item: A.thing('star',x,y,scale) at scale 1 is 192x180. Smaller. Place it not covering sun. Maybe to the left or right, floating. But rule: at most two supporting items, smaller, not covering it. Could have star as supporting item. But labels are "ऊर्जा" and "तारा". Maybe main subject is sun (representing star energy), supporting is a smaller star. Or main subject is star? The narration says "तारे जैसी energy" (energy like a star). The visual: Sun and star blaze with fire energy. So maybe sun is main, star is supporting. Or both are main? But rule says one main subject. So pick Sun as main large, star as smaller supporting.
+
+Fire energy: A.fx('fire',{x,y,k,size}) flames at x,y. Could place fire around sun/star to show blaze. But A.fx is a library call, allowed. However, "No decoration made of random circles, lines or rectangles." A.fx('fire') is library, so OK.
+
+Timed beats: 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+
+Let's design:
+- t is seconds since line began. p is 0..1 progress.
+- Use T.seg to create phases.
+- Beat 1: Sun appears/glows (scale up). Beat 2: Star appears. Beat 3: Fire energy intensifies around both.
+
+But we need to show cause then change. Cause: star-like energy needed. Change: sun and star blaze with fire.
+
+Maybe:
+- p 0..0.4: Sun scales up from 0 to 2.2 at center (540,850). Idle pulse with t.
+- p 0.4..0.7: Star fades/scales in at side (e.g., x=300, y=700 or x=780, y=700). Smaller scale ~1.0.
+- p 0.7..1.0: Fire fx at sun and star, intensity k increases.
+
+Labels: "ऊर्जा" and "तारा". At most 2 labels. Size 48+. Inside x 80..1000. Not on face or each other. Could place "तारा" near star, "ऊर्जa" near fire/sun. But they must not overlap. Use T.label or H.text? The library has H.text and T.label. Example uses A.fx('tag',{text:...}). But user says use library calls given. T.label(text,x,y,k,color,background) exists. H.text(s,x,y,size,color) exists. The rules say at most 2 labels of 1 to 3 words, size 48 or more. T.label might have its own size? Not specified. H.text takes size. Let's use H.text for labels to control size. But T.label is also available. The example used A.fx('tag'). But rules say "Use the library calls given above. Never redraw by hand something they draw." H.text is given. Let's use H.text for labels. However, labels might need to appear with timing. We can gate them with k.
+
+Wait, the function signature is `function(x,H,t,p,K)`. K is probably a keyframe or something? Not described. But we can ignore K or use it. The example didn't use K. We'll just not use K or declare it.
+
+We need 20 to 50 lines. Declare every variable. No comments. No while loops, no Math.random.
+
+Let's draft code:
+
+```
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.00,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.65));
+const beat3=T.ease(T.seg(p,0.65,1.00));
+const idle=Math.sin(t*3)*0.05;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+const sunScale=H.lerp(0,2.2,beat1);
+const sunY=850+idle*40;
+A.thing('sun',540,sunY,sunScale);
+const starScale=H.lerp(0,1.0,beat2);
+const starX=H.lerp(540,300,beat2);
+const starY=H.lerp(850,650,beat2);
+A.thing('star',starX,starY,starScale);
+const fireK=T.ease(T.seg(p,0.50,0.90));
+A.fx('fire',{x:540,y:850,k:fireK,size:1.2});
+A.fx('fire',{x:starX,y:starY,k:fireK,size:0.8});
+const label1K=T.ease(T.seg(p,0.20,0.40));
+const label2K=T.ease(T.seg(p,0.55,0.75));
+if(label1K>0){H.text('तारा',300,520,56,'#ffffff');}
+if(label2K>0){H.text('ऊर्जा',700,1100,56,'#ffffff');}
+```
+
+Wait, "Declare every variable." In JS, const/let declares. But `if` statements? Are they allowed? Not prohibited. But maybe keep it simple. Also, H.text might draw immediately; if we want it to appear with timing, we can alpha? H.text doesn't have alpha param. T.label has k. Maybe use T.label for appearance. But T.label signature: T.label(text,x,y,k,color,background). It probably handles fade based on k. Let's use T.label for labels. But size? Not specified in T.label. The rule says size 48 or more. T.label might have fixed size? Unclear. H.text has size. We can call H.text only when k>0? But that might pop. Could multiply size? No.
+
+Maybe use H.text with x,y gated by k? But no alpha. However, the library might handle it. Since we don't know exact implementation, we should follow the example style. The example used `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});`. So there is an A.fx tag. But rules say at most 2 labels. We can use A.fx('tag')? It's not explicitly listed under labels but example uses it. However, the user listed `T.label(text,x,y,k,color,background)`. Let's use T.label.
+
+But T.label might not have size param. The rule says size 48 or more. If T.label doesn't take size, maybe it's default large enough? Or we can use H.text and control visibility by only drawing when k>0.5? But then it's binary. Could use `x: H.lerp(1000,300,label1K)` to slide in? That uses H.text directly. Let's use H.text and slide/fade by position? No alpha.
+
+Maybe better: Use T.label and trust it's legible. The rule about size might be satisfied by T.label default. But to be safe, use H.text with size 56 and gate with `if` based on k. However, `if` might cause sudden appearance. That's okay for a beat.
+
+Wait, "No comments." So no `//`.
+
+Line count: need 20-50 lines. My draft is ~20 lines. Let's expand slightly to hit 20-50. Add more variables, maybe a second fire, idle motion for star, etc.
+
+Check bounds:
+- Sun at y=850, scale 2.2: height 704, top=498, bottom=1202. Within 260..1340. Good.
+- Star at x=300, y=650, scale 1.0: width 192, height 180, top=560, bottom=740. Within bounds. Not covering sun (sun center 540,850, radius ~338; star at 300,650 distance ~288, might overlap? Sun radius horizontally 338, so left edge of sun at scale 2.2 is 540-338=202. Star at x=300 is within sun's horizontal span if sun is circle. But sun is drawn as thing with rays reaching 164 above/below and presumably width 308 at scale 1 -> 677 width at scale 2.2, half width 338. So sun spans x 202..878. Star at x=300,y=650 would be inside sun's bounding box. That might cover it. Rule: supporting items not covering it. So place star outside sun's area. Maybe above or to the side but outside. Sun top at scale 2.2 is 850-352=498. So above 498 is safe. Place star at x=540, y=400? But y must be >=260. y=400 is okay. But then star is above sun. Or place star at x=900, y=850? Sun right edge 878, so x=900 is just outside. But x must be inside 1080. 900 is fine. But label inside x 80..1000. Let's place star at x=820, y=700? Sun bottom 1202, top 498, left 202, right 878. x=820 is inside horizontally. y=700 inside vertically. So it would overlap. Better place star at x=540, y=350 (above sun). Top of star at scale 1: y-100=250, which is just below 260? 350-100=250, slightly outside 260. So y=370 -> top 270. OK. Star at x=540, y=370. But then it's directly above sun, might look like covering if rays extend. Sun rays reach 164 above y=850 -> top 686. Star at y=370 is far above, no overlap. Good. But is it "centred near x=540, y=850" for main subject? Yes sun is main. Star is supporting above.
+
+But labels: "तारा" near star, "ऊर्जा" near sun/fire. Place "तारा" at x=540,y=280? Size 56. Inside x 80..1000. y=280 inside. Not on face. "ऊर्जा" at x=540,y=1250? Inside. Not overlapping each other. Good.
+
+However, rule: "Everything stays inside y 260..1340." Labels at y=280 and y=1250 are fine.
+
+Fire fx: at sun and star. A.fx('fire',{x:540,y:850,k:fireK,size:1.2}) and at star. Fire might be drawn at those coords. Should be fine.
+
+Idle motion: small idle motion with t. Use `Math.sin(t*2)*10` for sun y. But Math is allowed? The rule says no Math.random. Math.sin is fine. But "Declare every variable." So `const idle=Math.sin(t*2)*10;`.
+
+Need 20-50 lines. Let's count and expand.
+
+Draft:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.60));
+const b3=T.ease(T.seg(p,0.60,1.00));
+const idle=Math.sin(t*2.5)*8;
+const sunS=H.lerp(0.4,2.2,b1);
+const sunY=850+idle;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('sun',540,sunY,sunS);
+const starS=H.lerp(0,1.1,b2);
+const starX=540;
+const starY=H.lerp(850,380,b2);
+A.thing('star',starX,starY,starS);
+const fireK=T.ease(T.seg(p,0.55,0.95));
+A.fx('fire',{x:540,y:sunY,k:fireK,size:1.3});
+A.fx('fire',{x:starX,y:starY,k:fireK,size:0.9});
+const l1=T.ease(T.seg(p,0.15,0.35));
+const l2=T.ease(T.seg(p,0.65,0.85));
+if(l1>0.01){H.text('तारा',540,300,60,'#ffeb3b');}
+if(l2>0.01){H.text('ऊर्जा',540,1220,60,'#ffffff');}
+```
+
+That's 21 lines. Good. But does `if` count as lines? Yes. No comments. No while. No Math.random.
+
+Check rule: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Two labels: 'तारा' (1 word), 'ऊर्जा' (1 word). Size 60. x=540 inside. y=300 and y=1220 inside 260..1340. Not on each other. Good.
+
+Rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Sun at scale 2.2: width 308*2.2=677.6, height 320*2.2=704. Within 500-800. Centered near x=540,y=850 (with idle +/-8). Good.
+
+"At most two supporting items, smaller, not covering it." Star is one supporting item. Scale 1.1 -> ~211x198. Smaller. Positioned at y=380 (interpolated from 850 to 380). At b2=1, starY=380. Sun top at scale 2.2 is 850-352=498. Star bottom at y=380+99=479. Slightly above sun top (498). So not covering. Good. But during interpolation, starY goes from 850 to 380. At early b2, starY near 850, same as sun, but starS is 0 at start of b2, so invisible. As it grows, it moves up. By the time it's visible, it's above sun. Should be okay. But to be safer, set starY=H.lerp(1000,380,b2) so it starts below and moves above? But y=1000 is within bounds. However, sun bottom is 1202. Star at y=1000 might overlap sun vertically but horizontally centered x=540, so it would be inside sun. Better start star off-screen or far away. But we can't go outside y 260..1340? Everything must stay inside y 260..1340. So star must be inside. Start at y=1300? That's near bottom. Sun bottom 1202. Star at y=1300, scale 0 initially. As it grows to scale 1.1 and moves to y=380, it passes through sun area. Might visually cover. But since scale starts at 0, maybe okay. But rule says "not covering it". Could mean in final composition or generally. To be safe, place star at x=900, y=700? Sun right edge at scale 2.2 is 540+338=878. x=900 is outside. Star width 211, half 105, so left edge 795. Wait, x=900, half width 105 -> left edge 795, which is inside sun's horizontal span (202..878). So overlap. x=950 -> left edge 845, still inside? 845 < 878, yes inside. x=990 -> left edge 885, outside. x=990 is inside 1080. Label inside x 80..1000, but star can be at 990. y=700. Sun vertical span 498..1202. y=700 inside. So star at x=990,y=700 would be to the right, not overlapping horizontally if sun right edge 878 and star left edge 885. Good. But x=990 is near edge. Is that okay? Yes. But then label 'तारा' at x=540,y=300 is far from star. That's fine; label just needs to be inside x 80..1000.
+
+Alternatively, place star at x=540,y=300 (above sun). Sun top 498. Star bottom 399. Gap of ~100px. Not covering. That's cleaner. Let's do that. Star starts at y=850 (same as sun) but scale 0, then moves to y=300. At the moment it becomes visible (scale >0), it's already moving up. But at b2=0.1, starY = H.lerp(850,300,0.1)=795, scale=0.11. That's tiny and near sun. Might look like it's emerging from sun. That's actually a nice effect: star emerges from sun and moves up. But rule says not covering. A tiny star at y=795 inside sun might be considered covering. To avoid, start star at y=1300 (bottom) and move up to y=300. Sun bottom 1202. y=1300 is below sun. As it moves up, it passes sun area. But scale grows. Hmm.
+
+Maybe simpler: star is always at x=540, y=300, but scale goes 0->1.1 during b2. It never overlaps sun because y=300 is above sun top 498. Perfect. It just appears above sun. That's not covering. Let's do that. `const starY=300;` constant. But then no movement. We can add idle motion to star too. `const starIdle=Math.cos(t*1.5)*6;` `A.thing('star',540,300+starIdle,starS);` That stays above sun (300+6=306, bottom 306+99=405 < 498). Good.
+
+So:
+```
+const starY=300;
+const starIdle=Math.cos(t*1.5)*6;
+A.thing('star',540,starY+starIdle,starS);
+```
+
+Fire at star: `A.fx('fire',{x:540,y:starY+starIdle,k:fireK,size:0.9});`
+
+Labels: 'तारा' near star at y=220? But y must be >=260. So y=260. 'तारा' at x=540,y=260,size 60. Star bottom ~405. Label at 260 is above star, not overlapping. Good. 'ऊर्जा' at x=540,y=1260? y max 1340. Sun bottom 1202. Label at 1260 is below sun, not overlapping. Size 60. Good.
+
+But labels inside x 80..1000: x=540 fine.
+
+Now, fire energy building intense heat and light. Fire K from 0.55 to 0.95. Good.
+
+Beats:
+- Beat 1 (0-0.3): Sun scales up (cause: star-like energy source appears).
+- Beat 2 (0.3-0.6): Star appears above (change: another star/energy).
+- Beat 3 (0.6-1.0): Fire intensifies around both (blazing).
+
+This matches cause then change.
+
+Idle motion: sunY=850+idle, starIdle. Good.
+
+Check line count. Let's write final code with 20-50 lines.
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.60));
+const b3=T.ease(T.seg(p,0.60,1.00));
+const idle=Math.sin(t*2.5)*8;
+const sunS=H.lerp(0.4,2.2,b1);
+const sunY=850+idle;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('sun',540,sunY,sunS);
+const starS=H.lerp(0,1.1,b2);
+const starY=300;
+const starIdle=Math.cos(t*1.5)*6;
+A.thing('star',540,starY+starIdle,starS);
+const fireK=T.ease(T.seg(p,0.55,0.95));
+A.fx('fire',{x:540,y:sunY,k:fireK,size:1.3});
+A.fx('fire',{x:540,y:starY+starIdle,k:fireK,size:0.9});
+const l1=T.ease(T.seg(p,0.10,0.30));
+const l2=T.ease(T.seg(p,0.70,0.90));
+if(l1>0.01){H.text('तारा',540,270,60,'#ffeb3b');}
+if(l2>0.01){H.text('ऊर्जा',540,1280,60,'#ffffff');}
+```
+
+Count lines: 19 lines. Need 20-50. Add one or two lines. Maybe declare `const starX=540;` and use it. Or add `const sunX=540;`. Let's add `const sunX=540;` and `const starX=540;`. That brings to 21 lines. Still fine. Maybe add `const fireSize=1.3;`? Not necessary. Let's just add `const sunX=540;` and `const starX=540;`.
+
+Final code:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.60));
+const b3=T.ease(T.seg(p,0.60,1.00));
+const idle=Math.sin(t*2.5)*8;
+const sunX=540;
+const sunS=H.lerp(0.4,2.2,b1);
+const sunY=850+idle;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunS);
+const starX=540;
+const starS=H.lerp(0,1.1,b2);
+const starY=300;
+const starIdle=Math.cos(t*1.5)*6;
+A.thing('star',starX,starY+starIdle,starS);
+const fireK=T.ease(T.seg(p,0.55,0.95));
+A.fx('fire',{x:sunX,y:sunY,k:fireK,size:1.3});
+A.fx('fire',{x:starX,y:starY+starIdle,k:fireK,size:0.9});
+const l1=T.ease(T.seg(p,0.10,0.30));
+const l2=T.ease(T.seg(p,0.70,0.90));
+if(l1>0.01){H.text('तारा',sunX,270,60,'#ffeb3b');}
+if(l2>0.01){H.text('ऊर्जा',sunX,1280,60,'#ffffff');}
+```
+
+21 lines. Good.
+
+Check: "Declare every variable." All variables declared with const. `T` is declared. `b1`,`b2`,`b3`,`idle`,`sunX`,`sunS`,`sunY`,`starX`,`starS`,`starY`,`starIdle`,`fireK`,`l1`,`l2`. All good.
+
+No comments. No while loops. No Math.random.
+
+Everything inside y 260..1340:
+- Sun: y=850+8=858 max, scale 2.2 -> bottom 858+352=1210, top 858-352=506. Inside.
+- Star: y=300+6=306 max, scale 1.1 -> bottom 306+99=405, top 306-90=216? Wait star at scale 1 is 192x180, reaching 100px above and 80px below given y. So at scale 1.1, above=110, below=88. Top=306-110=196. That's below 260! Violates y 260..1340. Need to adjust starY so top >=260. If starY=380, top=380-110=270. Bottom=380+88=468. Inside. And sun top at scale 2.2 is 506. Star bottom 468 < 506, so no overlap. Good. Set starY=380. Then label 'तारा' at y=270? That's above star top 270? Might overlap. Label at y=260? Size 60, text height maybe ~60, so top 230, outside. Better place label 'तारा' at x=540,y=260? But star top is 270. Label might overlap star. Rule: labels never on each other, but can be near objects? It says never on a face or on each other. It doesn't say not on objects, but viewer must understand. Better place label 'तारा' to the side? But x=540 is centered. Could place label 'तारा' at x=300,y=260? Inside x 80..1000. Not on star (star at x=540). Good. Or place label 'तारा' at x=540,y=200? No, y must be >=260. So y=260 is min. Star top at 270. Text at y=260 with size 60 might extend above 260? H.text(s,x,y,size,color) probably y is baseline or center? Unknown. To be safe, place 'तारा' at x=300,y=280. Star at x=540,y=380. Not overlapping. 'ऊर्जा' at x=780,y=1280. Sun bottom 1210. Label at 1280 below sun. Good.
+
+Let's adjust:
+- starY=380.
+- label1: H.text('तारा',300,280,60,'#ffeb3b');
+- label2: H.text('ऊर्जा',780,1280,60,'#ffffff');
+
+Check label1 inside x 80..1000: 300 yes. y=280 inside. Not on star (star at x=540,y=380). Good.
+Label2 x=780 inside. y=1280 inside. Not on sun (sun bottom ~1210). Good.
+
+But label2 at x=780 might be under fire? Fire at sun x=540. Fine.
+
+Now check star not covering sun: star bottom 380+88=468. Sun top at idle max: sunY=858, top=858-360.8? Wait sun at scale 1 reaches 164 above and 156 below y. At scale 2.2, above=360.8, below=343.2. Top=858-360.8=497.2. Star bottom 468 < 497.2. Gap ~30px. Not covering. Good.
+
+Fire at star: y=386 max. Fine.
+
+Fire at sun: y=858. Fine.
+
+Idle motion: sunY=850+idle, idle range +/-8. So sunY 842..858. Top range 481..497. Star bottom 468. Still gap. Good.
+
+Now labels: 'तारा' at y=280. Star top at starY=380, scale 1.1 -> above=110, top=270. Label at y=280 might be just below star top? If text baseline at 280, top maybe 250. Could overlap star bottom? Star bottom 468. No overlap vertically. Star is at y=380, label at y=280, star occupies 270..468. Label at 280 is inside star's vertical span! But horizontally star at x=540, label at x=300. So not overlapping. Fine.
+
+But rule: "never on a face or on each other". No faces here. Labels not on each other. Good.
+
+One more thing: `b3` is declared but unused. Is that okay? "Declare every variable." It doesn't say every variable must be used. But unused variable might be fine. To be safe, use `b3` for something? Maybe not needed. Could remove `b3` to save a line, but we need 20-50 lines. We have 21 lines. If we remove `b3`, 20 lines. Still okay. But unused variable is not a violation. However, some linters might complain, but not in rules. I'll keep it or use it. Maybe use `b3` for fireK? `const fireK=T.ease(T.seg(p,0.55,0.95));` doesn't use b3. Could use `b3` for label2? `const l2=T.ease(T.seg(p,0.70,0.90));` no. Let's just leave `b3` unused or remove it. I'll remove `b3` to keep clean, but then line count 20. That's fine (20 to 50 inclusive). Let's count without b3:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.00,0.30));
+3 const b2=T.ease(T.seg(p,0.30,0.60));
+4 const idle=Math.sin(t*2.5)*8;
+5 const sunX=540;
+6 const sunS=H.lerp(0.4,2.2,b1);
+7 const sunY=850+idle;
+8 A.bg('space',{time:'night'});
+9 A.cam('push',p,0.5);
+10 A.thing('sun',sunX,sunY,sunS);
+11 const starX=540;
+12 const starS=H.lerp(0,1.1,b2);
+13 const starY=380;
+14 const starIdle=Math.cos(t*1.5)*6;
+15 A.thing('star',starX,starY+starIdle,starS);
+16 const fireK=T.ease(T.seg(p,0.55,0.95));
+17 A.fx('fire',{x:sunX,y:sunY,k:fireK,size:1.3});
+18 A.fx('fire',{x:starX,y:starY+starIdle,k:fireK,size:0.9});
+19 const l1=T.ease(T.seg(p,0.10,0.30));
+20 const l2=T.ease(T.seg(p,0.70,0.90));
+21 if(l1>0.01){H.text('तारा',300,280,60,'#ffeb3b');}
+22 if(l2>0.01){H.text('ऊर्जा',780,1280,60,'#ffffff');}
+
+22 lines. Perfect.
+
+Check if `if` blocks are okay. Yes.
+
+Check color strings: '#ffeb3b' and '#ffffff'. Fine.
+
+Check that `H.text` is allowed. Yes, listed.
+
+Check `A.fx('fire',...)` allowed. Yes.
+
+Check `A.thing('sun',...)` and `A.thing('star',...)` allowed. Yes.
+
+Check `A.bg` first, `A.cam` right after. Yes.
+
+Check `T=H.T` declared. Yes.
+
+Check no comments. Yes.
+
+Check no Math.random. Yes.
+
+Check no while loops. Yes.
+
+Check 20-50 lines. 22 lines.
+
+Check main subject large 500-800px: sun scale 2.2 -> 677x704. Good.
+
+Check centered near x=540,y=850: sunX=540, sunY=850+idle. Good.
+
+Check at most two supporting items: star only. Good.
+
+Check supporting items smaller: star scale 1.1 -> ~211x198. Good.
+
+Check not covering: star above sun with gap. Good.
+
+Check labels: 2 labels, 1 word each, size 60, inside x 80..1000 (300 and 780), y 280 and 1280 inside 260..1340. Not on each other. Good.
+
+Check everything inside y 260..1340:
+- Sun top min: idle=-8 -> sunY=842, top=842-360.8=481.2. Bottom=842+343.2=1185.2. Inside.
+- Star top: starY=380, starIdle=+6 -> 386, top=386-110=276. Bottom=386+88=474. Inside. If starIdle=-6 -> 374, top=264, bottom=462. Inside. Good.
+- Labels y=280 and 1280. Inside.
+
+Check fire fx positions inside? Not explicitly required but likely. Sun fire y=850..858. Star fire y=374..386. Inside.
+
+Check "Small idle motion with t." Yes, sun and star have idle.
+
+Check "2 or 3 timed beats with T.seg and T.ease." We have b1, b2, fireK seg, l1, l2 seg. Multiple beats.
+
+Check "cause, then the change". Beat 1 sun appears (energy source). Beat 2 star appears (like a star). Beat 3 fire blazes. Good.
+
+One concern: The rule says "At most two supporting items, smaller, not covering it." We have one supporting item (star). Fire fx is not an item? It's an effect. Should be fine.
+
+Another concern: `H.text('तारा',300,280,60,'#ffeb3b');` - yellow on space night background. Visible. `H.text('ऊर्जा',780,1280,60,'#ffffff');` white. Visible.
+
+Should we use T.label instead of H.text? The rules mention T.label but H.text is also listed. The example used A.fx('tag'). But H.text is explicitly in the library list: `H.text(s,x,y,size,color)`. So it's fine.
+
+The output format: plain text, line `=== SCENE 7 ===`, code, line `=== END ===`. No code fences.
+
+I will output exactly that.
+
+Double-check line count includes the `=== SCENE 7 ===` and `=== END ===`? The user says "the line === SCENE 7 ===, the code, the line === END ===." So those are separate. The code itself should be 20-50 lines. My code is 22 lines. Good.
+
+No code fences. Just plain text.
+
+Let's write final.
+
+15:46:06 #35 accepted | scene 7
+15:46:06 [parallel] accepted: 6 | 757 characters
+15:46:06 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+15:46:06 [review] asking qwen/qwen3.8-27b
+15:46:06 #41 sent | scene 10 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #41 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #41 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'night'})
+A.who('scientist',x,y,scale)  scientist in lab coat, glasses | at scale 1 it is 168x452px, reaching 436px above and 16px below the given y
+A.thing('notebook',x,y,scale)  notebook and pen | at scale 1 it is 216x212px, reaching 212px above and 0px below the given y
+A.thing('star',x,y,scale)  five point star (centre); {color} | at scale 1 it is 192x180px, reaching 100px above and 80px below the given y
+
+SCENE 10 of 10
+Narration: पर यह विचार असली equations से जन्मा है।
+Viewer must understand: Yet the idea was born from real equations
+What happens: Scientist writes in a notebook; glowing equations rise from the page and connect to a star.
+Labels: ["समीकरण", "विचार"]
+Before it: So instant planet travel is still imagination, not reality
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+15:46:06 #42 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #42 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #42 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: इसे खोलने के लिए तारे जैसी energy चाहिए।
+Intended: Opening it needs energy like a star
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/218432967379.jpg]
+
+15:46:07 #42 ended | HTTP 200 | 1.0 s | 314 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.0 | first output after (s): 0.7 | finish reason: stop | usage: {'queue_time': 0.294882265, 'prompt_tokens': 940, 'prompt_time': 0.107110538, 'completion_tokens': 73, 'completion_time': 0.31116943, 'total_tokens': 1013, 'total_time': 0.418279968} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '96', 'x-ratelimit-remaining-tokens': '5280', 'x-ratelimit-reset-requests': '57m36s', 'x-ratelimit-reset-tokens': '20.4s', 'x-request-id': 'req_01mayn94v2efgb5jcha6gq3tty'}
+----- #42 REPLY -----
+{"score": 8, "fixes": ["Make the star shape more distinct from the sun in the final frame", "Add a clear opening action (e.g., sun splitting) to show 'opening'", "Increase size difference between start and end frames for stronger progression", "Remove the small sun icon inside the large sun in the final frame"] }
+
+15:46:07 #42 accepted | picture review: {"score": 8, "fixes": ["Make the star shape more distinct from the sun in the final frame", "Add a clear opening action (e.g., sun splitting) to show 'opening'", "Increase size difference between start and end frames for stronger progression", "Remove the small sun icon inside the la
+15:46:16 [parallel] 2 | prime-intellect/intellect-4:free
+15:46:16 #43 sent | scene 3 | openrouter | openrouter key | prime-intellect/intellect-4:free
+address: https://openrouter.ai/api/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "reasoning": {"effort": "high"}, "stream": true}
+----- #43 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #43 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'day'})
+A.thing('map',x,y,scale)  old paper map with route and pin | at scale 1 it is 360x296px, reaching 280px above and 16px below the given y
+A.thing('pin',x,y,scale)  location pin | at scale 1 it is 136x228px, reaching 220px above and 8px below the given y
+
+SCENE 3 of 10
+Narration: कागज पर दो दूर points सोचिए।
+Viewer must understand: Imagine two distant points drawn on a sheet
+What happens: An old map spreads out; two location pins drop far apart on its surface.
+Labels: ["दो बिंदु", "कागज"]
+Before it: Einstein's theory suggests space itself can be bent or curved
+After it: Folding the sheet brings the two points into contact
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 3 ===, the code, the line === END ===. No code fences.
+
+The last answer was rejected: SyntaxError: Unexpected token ')'. Fix that and give the full answer again.
+
+15:46:16 #43 ended | HTTP 429 | 0.4 s | 0 reply characters | finish: None
+HTTP status: 429 | seconds: 0.4 | reply headers: {'Retry-After': '1'}
+----- #43 REPLY -----
+{"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"prime-intellect/intellect-4:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"PrimeIntellect","is_byok":false,"provider_error_code":"rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing.","retry_after_seconds":1,"retry_after_seconds_raw":1,"headers":{"Retry-After":"1"}}},"user_id":"[LONG_TOKEN]"}
+
+15:46:16 [parallel] 2: HTTP 429 | {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"prime-intellect/intellect-4:free is temporarily rate-limited upstream. Ple
+15:47:21 [parallel] 2 | prime-intellect/intellect-4:free
+15:47:21 #44 sent | scene 3 | openrouter | openrouter key | prime-intellect/intellect-4:free
+address: https://openrouter.ai/api/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "reasoning": {"effort": "high"}, "stream": true}
+----- #44 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run

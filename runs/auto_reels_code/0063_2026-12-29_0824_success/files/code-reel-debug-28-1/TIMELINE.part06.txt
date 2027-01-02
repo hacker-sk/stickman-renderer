@@ -1,0 +1,1334 @@
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text with === SCENE 10 ===, code, === END ===. No code fences.
+
+Let's design the scene.
+
+Main subject: man at x=540, y=1290 (ground), scale large enough to be 500-800px tall. At scale 1, man is 450px tall (168x468px, reaching 452px above and 16px below y). Wait: "adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y". So if y=1290, top is 1290-452=838, bottom is 1290+16=1306. Height is 468. To make him 500-800px tall, scale should be around 1.1 to 1.7. Let's say scale = 1.4. Height = 468*1.4 = 655px. Good.
+
+Supporting items:
+- phone: at scale 1 it is 144x272px, reaching 272px above and 0px below given y. So if held in hand, y should be around hand height. Man's hand is maybe around y=900-1000? Let's place phone near man's hand. Since man holds glowing phone like a tool. Phone scale maybe 1.2. Height = 272*1.2 = 326px. Place at x maybe 620, y around 1000? But must not cover face. And inside y 260..1340.
+- sword: at scale 1 it is 128x344px, reaching 336px above and 8px below given y. So sword stands lit beside him. Place at x maybe 400, y=1290 (ground). Height = 344*scale. If scale 1.2, height 412px, top = 1290-336*1.2 = 1290-403=887. Good. Sword beside him.
+
+Timed beats:
+- Beat 1: man holds phone (cause/tool). Maybe phone glows.
+- Beat 2: sword lights up/stands lit (change/weapon of history).
+- Labels: "हाथ" and "इतिहास". Size 48+. Inside x 80..1000. Not on face or each other.
+
+Let's define progress variables:
+- `const T=H.T;`
+- `const hold=T.ease(T.seg(p,0.0,0.5));` for phone appearing/holding.
+- `const lit=T.ease(T.seg(p,0.5,1.0));` for sword lighting up.
+- Maybe `const idle=Math.sin(t*2)*5;` but no Math? Wait, rule says no Math.random, but Math.sin is probably okay? It says "no Math.random". It doesn't ban Math.sin. But to be safe, maybe use `t` directly for small idle motion: `const sway=t*10;` or `H.clamp`. Actually small idle motion with t. We can do `const float=Math.sin(t*3)*4;` but Math is global, not restricted except random. However to be safe and minimal, maybe just use `t` for a subtle bob: `const bob=t*2;` but that grows unbounded. Better: `const sway=(t%2)*20-10;` but modulo is fine. Or just use `T.ease` for beats and `t` for idle: `const idle=t*0.5;` used in rotation or offset that wraps? Hmm.
+
+Actually the rule: "Small idle motion with t." So we can use `t` directly. Example: `A.who('man',540+H.clamp(Math.sin(t*2)*8,-12,12),1290,1.4,{pose:'stand',face:'think'});` But `Math` might be okay. Let's avoid Math entirely to be safe? We can use `t` in a way that doesn't need Math: `const sway=(t*50)%40-20;` but `%` is fine. However `t` is seconds since line began, likely increases continuously. We can do `const float=(t*30)%20-10;` That gives idle motion between -10 and 10. No Math needed.
+
+But maybe simpler: `const sway=t*10;` and use it in `H.lerp` or just add to x, but it will drift off screen. So modulo is better: `const sway=(t*40)%30-15;` Let's use that.
+
+Let's plan code lines:
+
+1. `const T=H.T;`
+2. `const hold=T.ease(T.seg(p,0.0,0.45));`
+3. `const lit=T.ease(T.seg(p,0.45,0.9));`
+4. `const sway=(t*40)%30-15;`
+5. `const manX=H.lerp(540,540,hold); // static but maybe slight entrance`
+Actually man should be large and centered. Maybe he enters or is already there. Let's have him stand with pose 'stand' or 'hold'? The pose list: stand walk run point think cheer shock sit namaste wave carry read. There's no 'hold' but he can 'stand' while holding phone. Or 'carry'? No. 'stand' is fine. Face: maybe 'think' or 'happy'. Since it's about history/weapon, maybe 'think' or 'happy'. Let's use 'think' or 'happy'. I'll use 'happy' to show pride? Or 'think' to show realization. Let's use 'think'.
+
+6. `A.bg('museum',{time:'night'});`
+7. `A.cam('push',p,0.5);`
+8. `A.who('man',540+sway,1290,1.4,{pose:'stand',face:'think'});`
+Wait, if sway moves him left/right, he might not be centered near x=540. The rule says centred near x=540. So maybe sway should be small and applied to something else, or man stays at 540 and phone/sword have slight motion. Let's keep man at 540. Idle motion can be on the phone glow or sword light? But we can't use H.glow. The library handles glow via thing color maybe. We can have phone bob slightly: `const phoneY=1000+(t*30)%10-5;` But phone is held by man, so if man is static, phone should be static relative to him. Maybe idle motion is subtle on the whole scene via camera? `A.cam('push',p,0.5);` already gives movement. Small idle motion with t could be `const float=(t*20)%8-4;` applied to sword rotation or phone position offset. Let's apply to phone x offset: `const phoneX=640+((t*30)%12-6);` but must stay inside bounds and not cover face. Phone at x=640, y=950 maybe. Man's face is around x=540, y=900? Actually man height 655px at scale 1.4, top at 1290-452*1.4 = 1290-633=657. Head around y=700-800. Phone at y=950 is below face, safe. x=640 is to the right, not covering face.
+
+Sword at x=400, y=1290, scale 1.2. It stands lit beside him. Pose? A.thing doesn't have pose. Just color maybe. The sword is ancient, maybe color 'silver' or 'gray'. But library handles drawing. We can pass `{color:'#c0c0c0'}` or similar. Not sure exact color names. Let's use `color:'silver'` or `color:'#b0b0b0'`. The spec says `A.thing(name,x,y,scale,{color,flip})`. So we can pass color.
+
+Labels: ["हाथ", "इतिहास"]. Two labels. Size 48+. Inside x 80..1000. Not on face or each other.
+- Label 1: "हाथ" near phone/hand. Maybe x=620, y=500? But y must be 260..1340. Not on face. If man's face is around y=750, label at y=500 is above face, okay. But x=620 might be near phone. Let's place "हाथ" at x=650, y=520, size 56, color white or yellow.
+- Label 2: "इतिहास" near sword. Maybe x=350, y=520, size 56. Not overlapping. x=350 and x=650 are separated. Good.
+But labels should appear with beats. Use `T.label(text,x,y,k,color,background)`. k is progress 0..1. So:
+- `T.label('हाथ',650,520,hold,'#ffffff','#000000');` appears during first beat.
+- `T.label('इतिहास',350,520,lit,'#ffffff','#000000');` appears during second beat.
+
+Wait, `T.label` signature: `T.label(text,x,y,k,color,background)`. So k controls appearance. Good.
+
+Phone: `A.thing('phone',640,980,1.2,{color:'#00ff00'});` But phone should be glowing screen. The library likely draws glowing screen automatically if it's a phone. Maybe color sets screen color. Let's pass `{color:'#00ffff'}`. But hold progress: phone should appear or be held. We can scale phone with hold: `scale=1.0+0.2*hold;` or just have it there. The rule says show cause then change. Cause: man holds phone (tool). Change: sword lit (weapon). So phone present from start, sword lights up later.
+
+Sword: `A.thing('sword',400,1290,1.0+0.3*lit,{color:'#c0c0c0'});` It grows or lights up. Since scale changes, bottom centre stays at y=1290, so it grows upward. That looks like it rising or becoming prominent. Good.
+
+Man: scale maybe `1.2+0.2*hold;` to emphasize him holding the phone. But main subject must be 500-800px. At scale 1.2, height=561px. At 1.4, 655px. Let's use `1.3+0.1*hold;` so between 1.3 and 1.4. Height 608-655px. Good.
+
+Idle motion: `const sway=(t*50)%20-10;` Apply to phone x: `const phoneX=640+sway;` But if phone moves, it might look like it's bobbing in hand. That's fine. Or apply to sword x? Sword stands lit beside him, maybe it shouldn't move. Let's apply idle to phone only: `const phoneX=640+(t*60)%16-8;` small bob.
+
+Wait, "Small idle motion with t." Could be just `const float=Math.sin(t)*4;` but avoiding Math. Let's do `const bob=(t*30)%12-6;` and add to phone y? If phone y changes, it might look like it's floating in hand. That's okay.
+
+Let's check y bounds: phone y=980+bob, between 974 and 986. Inside 260..1340. Good.
+
+Line count: Need 20 to 50 lines. Let's count roughly.
+
+Draft:
+
+const T=H.T;
+const hold=T.ease(T.seg(p,0.0,0.45));
+const lit=T.ease(T.seg(p,0.45,0.9));
+const bob=(t*30)%12-6;
+const manScale=1.3+0.1*hold;
+const phoneScale=1.1+0.1*hold;
+const swordScale=1.0+0.4*lit;
+A.bg('museum',{time:'night'});
+A.cam('push',p,0.5);
+A.who('man',540,1290,manScale,{pose:'stand',face:'think'});
+A.thing('phone',640+bob,980,phoneScale,{color:'#00ffff'});
+A.thing('sword',400,1290,swordScale,{color:'#c0c0c0'});
+T.label('हाथ',650,500,hold,'#ffffff','#000000');
+T.label('इतिहास',350,500,lit,'#ffffff','#000000');
+
+That's 13 lines. Need 20-50. We can expand with more variables, maybe ease steps, maybe camera, maybe more precise positioning. But must not add random decoration. We can add more variable declarations and maybe a second ease for label background or something. But keep it clean.
+
+We can add:
+- `const come=T.ease(T.seg(p,0.0,0.3));` for man entrance? But man should be there. Maybe he scales up from 0? No, main subject large. Could fade in? Library doesn't have alpha. But scale can start small and grow. However rule says main subject LARGE (500 to 800px). If it starts small, at p=0 it's not large. But maybe by p=0.1 it's large. That's okay. Let's have man scale grow: `const manScale=H.lerp(0.8,1.4,hold);` but hold starts at 0. At p=0, scale=0.8 -> height 374px, below 500. Might violate "main subject LARGE (500 to 800px)" at all times? Probably means overall in scene. Safer to keep scale >1.0 always. `const manScale=1.2+0.2*hold;` min 1.2 -> 561px. Good.
+
+- `const phoneY=980+bob;`
+- `const swordX=400;`
+- `const label1X=650;`
+- `const label2X=350;`
+- `const labelY=500;`
+- `const labelSize=56;`
+
+But `T.label` doesn't take size parameter according to spec: `T.label(text,x,y,k,color,background)`. No size. So size is fixed by library? The rule says size 48 or more, but if T.label doesn't accept size, maybe it's internal. We just call it.
+
+We need to ensure labels don't overlap each other. x=350 and x=650, y=500 both. They are side by side, not overlapping. Good.
+
+Not on face: man face around x=540, y=700-800. Labels at y=500, above face. Good.
+
+Inside x 80..1000: 350 and 650 are inside.
+
+Everything inside y 260..1340: labels y=500, phone y~980, sword top at 1290-336*1.4=839, man top at 1290-452*1.4=838. All good.
+
+No comments. No while loops. No Math.random. Declare every variable (const). 20-50 lines. Let's aim for ~25 lines.
+
+We can break variable declarations into multiple lines for count. But each line should be meaningful. Let's write:
+
+const T=H.T;
+const hold=T.ease(T.seg(p,0.0,0.45));
+const lit=T.ease(T.seg(p,0.45,0.9));
+const bob=(t*30)%12-6;
+const manScale=1.2+0.2*hold;
+const phoneScale=1.0+0.2*hold;
+const swordScale=1.0+0.5*lit;
+const phoneX=640+bob;
+const phoneY=980;
+const swordX=400;
+const swordY=1290;
+const labelY=500;
+const labelColor='#ffffff';
+const labelBg='#000000';
+A.bg('museum',{time:'night'});
+A.cam('push',p,0.5);
+A.who('man',540,1290,manScale,{pose:'stand',face:'think'});
+A.thing('phone',phoneX,phoneY,phoneScale,{color:'#00ffff'});
+A.thing('sword',swordX,swordY,swordScale,{color:'#c0c0c0'});
+T.label('हाथ',650,labelY,hold,labelColor,labelBg);
+T.label('इतिहास',350,labelY,lit,labelColor,labelBg);
+
+That's 21 lines. Good. But is `bob` using modulo okay? `(t*30)%12-6` yields -6 to 6. Fine.
+
+Wait, `A.thing('phone',...)` at scale 1 is 144x272px, reaching 272px above and 0px below given y. So if y=980, top is 980-272*scale. At scale 1.2, top=980-326=654. Bottom=980. So phone occupies y 654-980. That's fine, inside bounds. It might overlap man's body? Man is at x=540, width 168*1.2=201px, so x from 439 to 641. Phone at x=640+bob (634-646), y 654-980. That's right at the edge of man's body, maybe overlapping his hand/side. That's okay since he's holding it. It might cover part of his body but not face. The rule says supporting items not covering it (main subject). Slight overlap at hand is fine because he's holding it. But to be safe, place phone at x=660? Man's right edge at scale 1.2 is 540+100=640. So phone at 660 is just outside. Let's set phoneX=660+bob. Then bob range 654-666. Good, not covering man.
+
+Sword at x=400, scale 1.5 max -> width 128*1.5=192, x from 304 to 496. Man's left edge at 439. So sword might overlap man's left side if scale is large. At swordScale max 1.5, left edge 304, right edge 496. Man left edge 439. Overlap 439-496. That's covering main subject. Not good. Place sword further left: x=320. Then right edge 320+96=416 at scale 1.0, at scale 1.5 width 288, half width 144, so x from 176 to 464. Still overlaps man's left edge 439? 464 > 439, slight overlap. Maybe x=300. Right edge at scale 1.5: 300+144=444, still slight overlap. At scale 1.0, right edge 364, no overlap. Since sword grows with lit, it might overlap later. But the rule says "not covering it". Maybe overlap is okay if it's beside him? Better to place sword at x=280. At scale 1.5, right edge 280+144=424, man left edge 439. No overlap. Good. Sword x=280.
+
+But sword is "beside him". x=280 is left of man (540). Distance 260px. That's fine.
+
+Labels: "हाथ" at x=650, y=500. "इतिहास" at x=350, y=500. Sword at x=280, label at 350 is to the right of sword, not on it. Phone at x=660, label at 650 is near phone. Good.
+
+Check label x inside 80..1000: 350 and 650 yes.
+
+Check y: 500 inside 260..1340.
+
+Now, does `T.label` background parameter exist? Spec: `T.label(text,x,y,k,color,background)`. Yes.
+
+We need to ensure code is exactly the body of function(x,H,t,p,K). So no function wrapper, just the body. The user said "only the body of function(x,H,t,p,K)". So output just the statements.
+
+Let's count lines again with swordX=280:
+
+1 const T=H.T;
+2 const hold=T.ease(T.seg(p,0.0,0.45));
+3 const lit=T.ease(T.seg(p,0.45,0.9));
+4 const bob=(t*30)%12-6;
+5 const manScale=1.2+0.2*hold;
+6 const phoneScale=1.0+0.2*hold;
+7 const swordScale=1.0+0.5*lit;
+8 const phoneX=660+bob;
+9 const phoneY=980;
+10 const swordX=280;
+11 const swordY=1290;
+12 const labelY=500;
+13 const labelColor='#ffffff';
+14 const labelBg='#000000';
+15 A.bg('museum',{time:'night'});
+16 A.cam('push',p,0.5);
+17 A.who('man',540,1290,manScale,{pose:'stand',face:'think'});
+18 A.thing('phone',phoneX,phoneY,phoneScale,{color:'#00ffff'});
+19 A.thing('sword',swordX,swordY,swordScale,{color:'#c0c0c0'});
+20 T.label('हाथ',650,labelY,hold,labelColor,labelBg);
+21 T.label('इतिहास',350,labelY,lit,labelColor,labelBg);
+
+21 lines. Within 20-50. Good.
+
+But wait: `A.cam('push',p,0.5)` right after `A.bg`. Yes.
+
+Does the man hold the phone? The pose is 'stand'. There's no 'hold' pose. But he can stand while phone is near his hand. The viewer understands from visual: man with phone. Good.
+
+Does the sword look lit? We can't use H.glow. But `A.thing('sword',...)` might have its own lit appearance based on color or scale. The color '#c0c0c0' is silver. Maybe we can use `color:'#ffcc00'` to look like it's glowing/lit? Ancient sword lit beside him. Maybe gold or bright color. Let's use `color:'#ffd700'` (gold) to imply lit. Or `'#ffffff'`. Let's use `color:'#ffd700'`. That might look like a glowing weapon. No H.glow needed.
+
+Phone color: glowing screen. `color:'#00ffff'` (cyan) looks like a glowing screen. Good.
+
+Labels: "हाथ" near phone (hand/tool), "इतिहास" near sword (history/weapon). The narrative: "आपका hand इतिहास का हथियार है।" So hand (phone) is weapon of history (sword). Labels match.
+
+Timed beats: hold (0-0.45) phone appears/held, label "हाथ". lit (0.45-0.9) sword lights up, label "इतिहास". Good.
+
+Small idle motion: bob on phone. Good.
+
+Everything inside y 260..1340: phone top at scale 1.2: 980-272*1.2=980-326=654. Bottom 980. Sword top at scale 1.5: 1290-336*1.5=1290-504=786. Bottom 1298 (8px below y). Wait spec: sword at scale 1 reaches 336px above and 8px below given y. So bottom = y+8 = 1298. That's inside 1340. Top = 1290-336*1.5=786. Good. Man bottom = 1290+16*1.4=1312. Inside 1340. Top = 1290-452*1.4=838. Good.
+
+Labels y=500. Good.
+
+No comments. No while. No Math.random. All variables declared with const.
+
+One issue: `(t*30)%12-6` uses modulo. Is `%` allowed? Yes, it's not banned.
+
+Another issue: `T.seg(p,a,b)` returns 0..1 progress between p=a and p=b. `T.ease(k)` eases it. Good.
+
+Should we use `T.back` for overshoot pop? Not required but could add pop. Maybe `const lit=T.back(T.seg(p,0.45,0.9));` for sword pop. That would be nice. Let's use `T.back` for lit to show change with pop. `T.back(k)` overshoot pop. Good.
+
+So:
+`const lit=T.back(T.seg(p,0.45,0.9));`
+
+And maybe `const hold=T.ease(T.seg(p,0.0,0.45));` smooth.
+
+Phone scale could also pop: `const phoneScale=1.0+0.2*hold;` smooth.
+
+Let's finalize code.
+
+Check if any variable is undeclared: T, hold, lit, bob, manScale, phoneScale, swordScale, phoneX, phoneY, swordX, swordY, labelY, labelColor, labelBg. All declared.
+
+Line count: 21 lines. Good.
+
+Wait, the user wants "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So I should not include `function(x,H,t,p,K){ ... }`, just the body. And wrap with === SCENE 10 === and === END ===.
+
+Let's ensure no code fences. Plain text.
+
+Final check on labels: size 48 or more. T.label doesn't take size, but presumably library draws at appropriate size. The rule says size 48 or more; if library default is smaller, we might violate. But we can't control size via T.label per spec. Maybe the library handles it. We'll trust it.
+
+Also "never on a face or on each other". Labels at y=500, man face around y=700+. Not on face. They are at same y but x=350 and x=650, separated by 300px, not on each other.
+
+Inside x 80..1000: yes.
+
+One main subject LARGE: man at scale 1.2-1.4, height 561-655px. Good.
+
+At most two supporting items: phone and sword. Good.
+
+Not covering main subject: phone at x=660, man right edge ~640, so phone is just to the right, maybe touching but not covering. Sword at x=280, man left edge ~440, far left. Good.
+
+Everything inside y 260..1340: yes.
+
+20 to 50 lines: 21 lines. Good.
+
+No comments. Good.
+
+Let's write it out.
+
+One thought: `A.cam('push',p,0.5)` - is 0.5 the zoom? Spec: `A.cam("push"|"pull",p,0.5)`. So third arg is amount. Fine.
+
+Potential issue: `T.label` might not accept hex strings? Probably fine.
+
+Let's produce final answer.
+
+03:15:27 #45 accepted | scene 10
+03:15:27 [parallel] accepted: 9 | 715 characters
+03:15:27 [parallel] 10 of 10 scenes written in 16 min
+03:15:27 [parallel] scene 1 score 8.0 | Make the throwing motion more dynamic with a follow-through pose in the final frame.; Add a small target or prey silhouette to clarify the 'hunting' context.; Show a brief, failed climbing attempt (e.
+03:15:27 [parallel] scene 2 score 8.0 | Make the shoulder joint visibly thicker or highlighted to match the narration; Show a clear climbing motion (e.g., arm reaching up) across the three frames; Ensure the text labels are fully visible an
+03:15:27 [parallel] scene 3 score 7.0 | Add a curved arrow around the shoulder in the middle frame to show rotation.; Show the arm in a more extended, dynamic throwing position in the middle frame.; Make the ball's trajectory more distinct 
+03:15:27 [parallel] scene 4 score 7.0 | Add a spear in the character's hand to match the narration.; Make the thrown stone and spear more distinct and larger.; Remove the Hindi text labels to reduce clutter.; Show a clearer motion trail for
+03:15:27 [parallel] scene 5 score 4.0 | Show the boy throwing or catching food from a distance; Add a visual cue for 'food' (e.g., a thrown object or basket); Make the animal look more dangerous (sharper features, aggressive stance); Show t
+03:15:27 [parallel] scene 6 score 8.0 | Make the 'energy saved' visual clearer, e.g., a battery icon filling up or a 'rest' symbol on the body.; Show the brain actively growing or glowing brighter in the final frame to emphasize the 'time t
+03:15:27 [parallel] scene 7 score 9.0 | Make the brain size increase more dramatic between the first and last frames.; Ensure the 'भोजन' and 'दिमाग' labels are consistently visible in all frames.; Slightly enlarge the food on the table to e
+03:15:27 [parallel] scene 8 score 4.0 | Add multiple people in the middle panel to visually represent 'groups grew' instead of just one child.; Change the final panel's background to a modern city or diverse crowd to show 'the world changed
+03:15:27 [parallel] scene 9 score 4.0 | Remove the red line and blood on the boy's face in the final frame.; Show the boy holding the blue notebook in his hand, not floating beside him.; Show the boy's arm extended in a throwing motion in t
+03:15:51 [review] asking qwen/qwen3.8-27b
+03:15:51 #48 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #48 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #48 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: आपका hand इतिहास का हथियार है।
+Intended: Your hand is the weapon of history
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/6e6f6bbcf853.jpg]
+
+03:15:52 #48 ended | HTTP 200 | 0.3 s | 110 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.3 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.097799384, 'prompt_tokens': 940, 'prompt_time': 0.067362484, 'completion_tokens': 32, 'completion_time': 0.071469822, 'total_tokens': 972, 'total_time': 0.138832306} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '87', 'x-ratelimit-remaining-tokens': '5720', 'x-ratelimit-reset-requests': '3h7m12s', 'x-ratelimit-reset-tokens': '17.099s', 'x-request-id': 'req_01mazwr4bxezybcj5b59f1ss8s'}
+----- #48 REPLY -----
+{"score": 5, "fixes": ["Make the character's hand visibly holding the phone to connect 'hand' and 'weapon'."]}
+
+03:15:52 #48 accepted | picture review: {"score": 5, "fixes": ["Make the character's hand visibly holding the phone to connect 'hand' and 'weapon'."]}
+03:15:52 [parallel] scene 10 score 5.0 | Make the character's hand visibly holding the phone to connect 'hand' and 'weapon'.
+03:15:52 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:15:52 #49 sent | scene 5 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #49 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #49 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('savanna',{time:'day'})
+A.who('man',x,y,scale)  adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y
+A.animal('hyena',x,y,scale)  hyena, spotted hunter | at scale 1 it is 416x336px, reaching 336px above and 0px below the given y
+A.thing('spear',x,y,scale)  hunting spear | at scale 1 it is 68x420px, reaching 420px above and 0px below the given y
+
+SCENE 5 of 10
+Narration: दूर से खाना मिला, खतरनाक जानवर के पास जाने की जरूरत नहीं।
+Viewer must understand: Food could be taken from afar, so there was no need to approach dangerous animals
+What happens: A man stands far from a snarling hyena; a spear lies between them, showing the safe distance.
+Labels: ["दूर", "सुरक्षा"]
+Before it: Millions of years ago humans began throwing stones and spears
+After it: The body saved energy, giving the brain time to grow
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Show the boy throwing or catching food from a distance; Add a visual cue for 'food' (e.g., a thrown object or basket); Make the animal look more dangerous (sharper features, aggressive stance); Show the boy staying at a safe distance in all frames. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+03:15:52 [parallel] 7 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:15:52 #50 sent | scene 8 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #50 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #50 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('bazaar',{time:'day'})
+A.who('crowd',x,y,scale)  mixed crowd {n} | at scale 1 it is 964x444px, reaching 432px above and 12px below the given y
+A.thing('scroll',x,y,scale)  old paper scroll (history) | at scale 1 it is 324x248px, reaching 248px above and 0px below the given y
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 8 of 10
+Narration: language बनी, group बड़ा हुआ, और दुनिया बदल गई।
+Viewer must understand: Language formed, groups grew, and the world changed
+What happens: A busy crowd talks and gestures while an old scroll unrolls and connecting dots flow between people.
+Labels: ["भाषा", "दुनिया"]
+Before it: Good nutrition made the brain grow larger over time
+After it: The same shoulder now throws a ball and holds a notebook
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Add multiple people in the middle panel to visually represent 'groups grew' instead of just one child.; Change the final panel's background to a modern city or diverse crowd to show 'the world changed'.; Remove the vertical green line running through the woman's face in the final panel.; Make the scroll text legible or remove it to avoid clutter.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+03:15:52 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:15:52 #51 sent | scene 9 rewrite | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #51 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #51 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'day'})
+A.who('man',x,y,scale)  adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y
+A.thing('ball',x,y,scale)  bouncing ball; {bounce:true} | at scale 1 it is 128x124px, reaching 124px above and 0px below the given y
+A.thing('notebook',x,y,scale)  notebook and pen | at scale 1 it is 216x212px, reaching 212px above and 0px below the given y
+
+SCENE 9 of 10
+Narration: यही कंधा आज ball फेंकता है, file पकड़ता है।
+Viewer must understand: The same shoulder now throws a ball and holds a notebook
+What happens: A man in a room tosses a ball in one hand and catches a notebook in the other, showing modern use.
+Labels: ["आज", "कंधा"]
+Before it: Language formed, groups grew, and the world changed
+After it: Your hand is the weapon of history
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Remove the red line and blood on the boy's face in the final frame.; Show the boy holding the blue notebook in his hand, not floating beside him.; Show the boy's arm extended in a throwing motion in the middle frame.; Remove the red line from the boy's face in the first frame.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+03:17:52 #50 ended | HTTP 200 | 120.7 s | 713 reply characters | finish: stop
+HTTP status: 200 | seconds: 120.7 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1241, 'completion_tokens': 8698, 'total_tokens': 9939, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8335}} | reply headers: {'X-Request-Id': '51ebaf2c-f7c0-427f-b53b-978f39425634'}
+----- #50 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.65));
+const b3=T.ease(T.seg(p,0.65,1.00));
+const m=Math.sin(t*2.5)*6;
+const cx=540+m;
+const cy=1290;
+const sx=1.3+0.35*b3;
+const crowdX=180;
+const crowdS=0.6*b2;
+const scrollX=880;
+const scrollS=0.5*b3;
+const labelY=380;
+A.bg('bazaar',{time:'day'});
+A.cam('push',p,0.5);
+A.who('crowd',crowdX,cy,crowdS);
+A.thing('scroll',scrollX,cy,scrollS);
+A.who('person',cx,cy,sx,{pose:b1<1?'point':'cheer',face:b3>0.6?'wow':'happy'});
+A.fx('flow',{from:[cx,850],to:[scrollX,1050],bend:0.25,color:'#e9c46a',k:b3});
+T.label('भाषा',300,labelY,b1,'#ffffff','#1a1a1a');
+T.label('दुनिया',800,labelY,b3,'#ffffff','#1a1a1a');
+=== END ===
+----- #50 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. It's the body of function(x,H,t,p,K). Canvas 1080x1920.
+
+Constraints:
+- Scene 8 of 10.
+- Narration: "language बनी, group बड़ा हुआ, और दुनिया बदल गई।" (Language formed, groups grew, and the world changed)
+- Labels: ["भाषा", "दुनिया"]
+- Before: Good nutrition made brain grow larger over time
+- After: Same shoulder now throws a ball and holds a notebook (but this is scene 8, so maybe just focus on current scene)
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: line === SCENE 8 ===, code, line === END ===. No code fences.
+- Plain text.
+
+Director feedback: simpler, clearer picture: fewer things, each bigger. Add multiple people in middle panel to represent groups grew. But rules say one main subject large, at most two supporting items. Wait, the director said add multiple people in middle panel, but the rules say one main subject large and at most two supporting items. The user says "Start again with a simpler, clearer picture: fewer things, each bigger." So I should follow the rules strictly: one main subject large, at most two supporting items. But the narration says groups grew. How to show groups grew with one main subject? Maybe the main subject is a person, and supporting items are a crowd? But crowd is A.who('crowd',...) which is one call that draws multiple people. That counts as one supporting item? Or maybe the main subject is a person speaking/gesturing, and a crowd behind? But rules say at most two supporting items, smaller, not covering it.
+
+Let's parse: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+So main subject: a person (who) at scale ~1.5-1.8? People are about 450px tall at scale 1. To be 500-800px, scale around 1.2-1.8. Centered near x=540, y=850. But people stand on ground near y=1290. So feetY should be near 1290. y parameter is feetY. So A.who('person', 540, 1290, scale). The person will be around 540-810px tall. Good.
+
+Supporting items: A.thing('scroll', ...) old paper scroll (history). At scale 1 it's 324x248, reaching 248 above and 0 below given y. So if y=1290, it goes from 1042 to 1290. That's fine. Or maybe place it floating? It says people and objects stand on ground near y=1290 or clearly floating. Scroll can stand on ground.
+
+Another supporting item: A.who('crowd', x, y, scale) mixed crowd {n} | at scale 1 it is 964x444px, reaching 432px above and 12px below given y. So if y=1290, it reaches 858 to 1302. That's within bounds mostly. But it's wide (964px). If placed behind the main person, it might cover. The rule says supporting items not covering main subject. So maybe place crowd to the side? But canvas is 1080 wide. Main subject at x=540. Crowd width 964 at scale 1. If scale 0.6, width ~578. Could place at x=200 or x=900? But then not covering main subject. However, the director wanted multiple people to show groups grew. A.who('crowd') draws multiple people. So that's good.
+
+But we need 2 or 3 timed beats with T.seg and T.ease. Beat 1: language formed (maybe person speaking/gesturing, label "भाषा"). Beat 2: groups grew (crowd appears/expands). Beat 3: world changed (scroll unrolls, dots flow between people, label "दुनिया").
+
+Labels: ["भाषा", "दुनिया"]. At most 2 labels, size 48+, inside x 80..1000, not on face or each other.
+
+Flow: A.fx('flow',{from:[x,y],to:[x,y],bend,color,k}) dots travelling from one point to another. Connecting dots flow between people. So flow from main person to crowd, or between crowd members.
+
+We need to use A.bg('bazaar',{time:'day'}) always first. A.cam('push'|'pull',p,0.5) right after it.
+
+Let's design:
+
+Line 1: const T=H.T;
+Line 2: const b1=T.ease(T.seg(p,0.0,0.35)); // language formed
+Line 3: const b2=T.ease(T.seg(p,0.35,0.70)); // groups grew
+Line 4: const b3=T.ease(T.seg(p,0.70,1.0)); // world changed
+Line 5: const idle=Math.sin(t*2)*8; // small idle motion? Wait, no Math.random but Math.sin is okay? The rule says no Math.random. Math.sin is fine. But "small idle motion with t". We can use Math.sin(t*3)*4.
+
+But wait, "Declare every variable." So const idle = ... is fine.
+
+A.bg('bazaar',{time:'day'});
+A.cam('push',p,0.5);
+
+Main subject: A.who('person', 540 + idle, 1290, 1.4 + 0.2*b3, {pose: b1<1?'talk':'point', face: b3>0.5?'wow':'happy'});
+Wait, pose options: stand walk run point think cheer shock sit namaste wave carry read. 'talk' is not listed. Maybe 'wave' or 'point' or 'think'. For language formed, maybe 'wave' or 'point'. Let's use 'point' for language? Or 'namaste'? The narration is about language forming. Maybe person is speaking/gesturing. 'point' is available. Face: happy.
+
+Supporting item 1: crowd. A.who('crowd', 540, 1290, 0.5 + 0.5*b2)? But crowd at scale 1 is 964x444. If scale 0.5, width 482, height 222. It reaches 432*0.5=216 above y, so top at 1290-216=1074, bottom at 1290+6=1296. That's okay. But if placed at x=540, it covers the main subject who is also at x=540. So we need to offset. Maybe crowd at x=300? But then not centered. The rule says main subject centred near x=540. Supporting items smaller, not covering it. So crowd could be at x=200 or x=850. But then "groups grew" visually might be behind or to side. Since it's a vertical reel, maybe crowd is behind but scaled down and positioned lower? But y is feetY. If crowd is at y=1290, it stands on ground. Main person at x=540. Crowd at x=200, scale 0.6. It won't cover main person if main person is large and in front. But A.who calls probably draw in order. If crowd drawn before main person, main person covers it. If drawn after, crowd covers main person. So draw crowd first, then main person.
+
+But the rule says "At most two supporting items". Crowd is one. Scroll is another. That's two.
+
+Scroll: A.thing('scroll', 800, 1290, 0.8 + 0.4*b3)? Scroll at scale 1 is 324x248, y=1290 means top at 1042, bottom at 1290. If scale 0.8, height 198, top at 1092. Place at x=800, so right side. Not covering main subject at x=540. Good.
+
+Flow: A.fx('flow',{from:[540,900],to:[800,1100],bend:0.3,color:'#ffd166',k:b3})? Or from main person to scroll. But flow dots travelling from one point to another. Connecting dots flow between people. Maybe from main person to crowd. If crowd at x=200, from [540,900] to [200,1000]. But flow might cross main subject? It's just dots.
+
+Labels: "भाषा" at beat 1, "दुनिया" at beat 3. Size 48+. Position inside x 80..1000, not on face. Main person face is around x=540, y maybe 900-1000 (since feet at 1290, height ~630 at scale 1.4, head around 1290-630=660? Wait, person is 450px tall at scale 1. At scale 1.4, height 630. Feet at 1290, head at 660. So face around y=700-800. Label "भाषा" could be at x=540, y=400? But everything must stay inside y 260..1340. y=400 is okay. But label shouldn't be on face. y=400 is above head. Good. Or y=300. Let's do y=350 for first label. Second label "दुनिया" at x=800, y=350? But not on each other. Maybe first label at x=300, y=350. Second at x=800, y=350. Size 56.
+
+But labels should appear with beats. Use T.label(text,x,y,k,color,background). k is progress? Probably 0..1. So T.label('भाषा',300,350,b1,'#ffffff','#000000')? But background parameter maybe. The example shows A.fx('tag',...) but rules say use T.label. Let's check: "T.label(text,x,y,k,color,background)". So use that.
+
+However, "At most 2 labels of 1 to 3 words". "भाषा" is 1 word. "दुनिया" is 1 word. Good.
+
+Now beats:
+- b1: 0 to 0.35: language formed. Person appears, maybe gesturing. Label "भाषा" appears.
+- b2: 0.35 to 0.70: groups grew. Crowd appears/scales up.
+- b3: 0.70 to 1.0: world changed. Scroll unrolls/appears, flow dots connect, label "दुनिया". Person face wow.
+
+But we need cause then change in 2 or 3 timed beats. Cause: language formed (person communicating). Change: groups grew and world changed (crowd + scroll + flow).
+
+Let's draft code:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.65));
+const b3=T.ease(T.seg(p,0.65,1.00));
+const m=Math.sin(t*2.5)*6;
+A.bg('bazaar',{time:'day'});
+A.cam('push',p,0.5);
+A.who('crowd',260,1290,0.4+0.5*b2);
+A.thing('scroll',860,1290,0.5+0.6*b3);
+A.who('person',540+m,1290,1.2+0.4*b3,{pose:b1<1?'point':'cheer',face:b3>0.6?'wow':'happy'});
+A.fx('flow',{from:[540,850],to:[860,1050],bend:0.25,color:'#e9c46a',k:b3});
+T.label('भाषा',340,380,b1*1.2,'#ffffff','#1a1a1a');
+T.label('दुनिया',760,380,b3*1.2,'#ffffff','#1a1a1a');
+
+Wait, T.label k parameter: if k>1 maybe it stays? The example used A.step(p,.6,.75) for k. So k should be 0..1. If b1 is 0..1, then during b1 it goes 0 to 1. After b1 ends, b1 stays 1? T.seg returns 0..1 progress between p=a and p=b. Usually after b it clamps to 1? Not sure. T.ease(k) probably eases. If p>1, seg might return 1. So label stays. That's fine.
+
+But we need to ensure labels don't appear before their beat. k=b1 means when b1=0, label not visible? Probably k controls visibility or progress. We'll assume k is progress and label appears as k goes 0->1.
+
+Check line count: about 12 lines. Need 20 to 50 lines. We can expand by declaring more variables, breaking down calculations, adding idle motion variables, maybe separate x positions, scales, etc. But no comments. We can add more variables for readability.
+
+Let's count lines:
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.00,0.30));
+3 const b2=T.ease(T.seg(p,0.30,0.65));
+4 const b3=T.ease(T.seg(p,0.65,1.00));
+5 const m=Math.sin(t*2.5)*6;
+6 const cx=540+m;
+7 const cy=1290;
+8 const sx=1.2+0.4*b3;
+9 const crowdX=260;
+10 const crowdS=0.4+0.5*b2;
+11 const scrollX=860;
+12 const scrollS=0.5+0.6*b3;
+13 A.bg('bazaar',{time:'day'});
+14 A.cam('push',p,0.5);
+15 A.who('crowd',crowdX,cy,crowdS);
+16 A.thing('scroll',scrollX,cy,scrollS);
+17 A.who('person',cx,cy,sx,{pose:b1<1?'point':'cheer',face:b3>0.6?'wow':'happy'});
+18 A.fx('flow',{from:[cx,850],to:[scrollX,1050],bend:0.25,color:'#e9c46a',k:b3});
+19 T.label('भाषा',340,380,b1,'#ffffff','#1a1a1a');
+20 T.label('दुनिया',760,380,b3,'#ffffff','#1a1a1a');
+
+That's 20 lines exactly. Good. But we need to check constraints.
+
+Main subject: person at scale 1.2 to 1.6. Height 450*1.2=540 to 450*1.6=720. Within 500-800. Centered near x=540 (with small idle m). y=850? Wait, the rule says centred near x=540, y=850. But people stand on ground near y=1290. The y parameter for A.who is feetY. So the person's feet are at 1290, but their center is around y=850 (since height ~600, center at 1290-300=990? Actually if height is 600, center is 300 above feet, so y=990. Close to 850? Maybe scale 1.8 gives height 810, center at 1290-405=885. That's near 850. So scale around 1.7-1.8. Let's set sx=1.5+0.5*b3. At b3=0, scale 1.5 -> height 675, center at 1290-337=953. At b3=1, scale 2.0 -> height 900, center at 1290-450=840. That's perfect near y=850 at the end. But the rule says "centred near x=540, y=850". It might refer to the subject's position on screen. So scaling up brings center down to 850. Good.
+
+But wait, at start scale 1.5, person is 675px tall. That's within 500-800. At end scale 2.0, 900px tall, slightly above 800. Maybe cap at 1.8. sx=1.4+0.4*b3 -> max 1.8, height 810. Center at 1290-405=885. Good. Let's use 1.4+0.4*b3.
+
+Crowd: at scale 0.4 to 0.9. Width 964*0.9=867. That's large. But placed at x=260, width 867 means it spans from 260-433= -173 to 260+433=693. That covers x=540! It would cover the main subject. So we need to place crowd further left or smaller. If scale 0.5, width 482, spans 260-241=19 to 260+241=501. That touches x=540 but doesn't cover much. Main subject at x=540, width maybe 200-300. So crowd at x=200, scale 0.5, spans 200-241=-41 to 441. That's left of main subject. Good. But then "groups grew" might be less visible. Maybe scale up to 0.7 at end: width 675, at x=200 spans -137 to 537. Still left of 540 mostly. Good.
+
+But crowd y=1290, scale 1 reaches 432 above and 12 below. At scale 0.7, reaches 302 above, so top at 988. That's fine.
+
+Scroll: at x=860, scale 0.5 to 1.1. Width 324*1.1=356. Spans 860-178=682 to 1038. Main subject at x=540, width maybe 200, spans 440-640. So scroll starts at 682, not covering. Good. Height 248*1.1=273, top at 1290-273=1017. Fine.
+
+Flow: from [cx,850] to [scrollX,1050]. cx around 540. So from person head/chest area to scroll. Good.
+
+Labels: "भाषा" at x=340, y=380. "दुनिया" at x=760, y=380. Both inside x 80..1000. Size? T.label doesn't have size parameter in the description: T.label(text,x,y,k,color,background). Wait, the rules say size 48 or more. But T.label signature doesn't include size. Maybe it's fixed or we can't control? The example didn't use T.label. Hmm. The description says "T.label(text,x,y,k,color,background)". No size. But rules say size 48 or more. Maybe the library default is large enough? Or maybe we should use H.text instead? But rules say use library calls given. H.text(s,x,y,size,color) exists. But T.label is specifically for labels. Maybe T.label internally uses a large size. I'll trust T.label. But to be safe, maybe use H.text for labels? The rules say "At most 2 labels... size 48 or more". It doesn't explicitly say must use T.label, but the library provides T.label. The example used A.fx('tag')... but that's not in our allowed calls? Actually allowed calls include T.label. I'll use T.label. If size is not controllable, it's fine.
+
+But wait, "never on a face or on each other". y=380 is above faces (face around y=700-900). Good. x=340 and x=760 are separated.
+
+Everything inside y 260..1340. Labels at 380. Crowd top at ~988. Scroll top at ~1017. Person head at ~885. All good.
+
+No decoration made of random circles, lines, rectangles. We only use library calls. No H.glow. Good.
+
+20 to 50 lines. We have 20. Maybe add a couple more variable declarations to be safe and within range. Let's add:
+const cy=1290;
+const personY=cy;
+const crowdY=cy;
+const scrollY=cy;
+const flowFromY=850;
+const flowToY=1050;
+const labelY=380;
+
+But that increases lines. Let's aim for ~25 lines.
+
+Also need to ensure no Math.random. Math.sin is fine.
+
+No comments.
+
+Declare every variable: use const for all.
+
+Let's write final code carefully.
+
+Line 1: const T=H.T;
+Line 2: const b1=T.ease(T.seg(p,0.00,0.30));
+Line 3: const b2=T.ease(T.seg(p,0.30,0.65));
+Line 4: const b3=T.ease(T.seg(p,0.65,1.00));
+Line 5: const m=Math.sin(t*2.5)*6;
+Line 6: const cx=540+m;
+Line 7: const cy=1290;
+Line 8: const sx=1.4+0.4*b3;
+Line 9: const crowdX=180;
+Line 10: const crowdS=0.45+0.55*b2;
+Line 11: const scrollX=880;
+Line 12: const scrollS=0.55+0.55*b3;
+Line 13: const labelY=380;
+Line 14: A.bg('bazaar',{time:'day'});
+Line 15: A.cam('push',p,0.5);
+Line 16: A.who('crowd',crowdX,cy,crowdS);
+Line 17: A.thing('scroll',scrollX,cy,scrollS);
+Line 18: A.who('person',cx,cy,sx,{pose:b1<1?'point':'cheer',face:b3>0.6?'wow':'happy'});
+Line 19: A.fx('flow',{from:[cx,850],to:[scrollX,1050],bend:0.25,color:'#e9c46a',k:b3});
+Line 20: T.label('भाषा',300,labelY,b1,'#ffffff','#1a1a1a');
+Line 21: T.label('दुनिया',800,labelY,b3,'#ffffff','#1a1a1a');
+
+21 lines. Good.
+
+Check: "At most two supporting items". Crowd and scroll are two supporting items. Person is main subject. Good.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Person scale 1.4 to 1.8 -> height 630 to 810. Center y = 1290 - height/2 = 1290 - 315 = 975 at start, 1290 - 405 = 885 at end. Near 850 at end. Acceptable.
+
+"Viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." We have 3 beats. Beat 1: person pointing (language). Beat 2: crowd grows (groups). Beat 3: scroll + flow + wow face (world changed). Good.
+
+"Small idle motion with t." m=Math.sin(t*2.5)*6 applied to cx. Good.
+
+"Use the library calls given above. Never redraw by hand something they draw." We use A.bg, A.cam, A.who, A.thing, A.fx, T.label. Good.
+
+"No decoration made of random circles, lines or rectangles. No H.glow." None.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Two labels, 1 word each. x=300 and 800. y=380. Not on face. Good.
+
+"Everything stays inside y 260..1340." Labels 380. Crowd top: cy - 432*crowdS. At max crowdS=1.0, top=1290-432=858. Scroll top: cy - 248*scrollS. At max scrollS=1.1, top=1290-273=1017. Person head: cy - 450*sx/2? Actually person height 450*sx. At max sx=1.8, height=810, head=1290-810=480. Wait, if the person is 810px tall and feet at 1290, head is at 480. That's within 260..1340. Good. But earlier I thought center at 885. Head at 480, feet at 1290, center at 885. Yes. So head at 480 is fine. Face around 500-600. Label at 380 is above face. Good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Crowd and scroll and person all at y=1290 (feetY/bottom centre). Good.
+
+"20 to 50 lines." 21 lines. Good.
+
+"Declare every variable." All const declared. Good.
+
+"No while loops, no Math.random, no comments." None.
+
+Output format:
+=== SCENE 8 ===
+code
+=== END ===
+
+No code fences. Plain text.
+
+One concern: T.label signature doesn't include size. But rules say size 48 or more. Maybe the library default is big. I'll proceed.
+
+Another concern: A.who('crowd',...) "mixed crowd {n} | at scale 1 it is 964x444px, reaching 432px above and 12px below the given y". So y is feetY? It says reaching 12px below given y. So y is roughly feet level. Good.
+
+A.thing('scroll',...) "old paper scroll (history) | at scale 1 it is 324x248px, reaching 248px above and 0px below the given y". So y is bottom centre. Good.
+
+A.fx('flow',{from:[x,y],to:[x,y],bend,color,k}) - k is progress. We pass b3.
+
+Pose: 'point' for language, 'cheer' for world changed. Face: 'happy' then 'wow'. Good.
+
+Should the crowd appear only in beat 2? crowdS = 0.45+0.55*b2. At p=0, b2=0, scale=0.45. It's visible but small. Maybe we want it to start at 0? But scale 0 might not draw. 0.45 is okay, it's small. Or we could multiply by b2: crowdS=0.6*b2. Then at start it's 0 (invisible), at end of beat 2 it's 0.6. That's clearer. Let's do crowdS=0.6*b2. But b2 is 0..1 during beat 2, then stays 1? T.seg likely clamps. So after beat 2, crowd stays at 0.6. Good. That shows groups grew.
+
+Scroll: scrollS=0.5*b3. Starts at 0, grows to 0.5. Good.
+
+Flow: k=b3. Starts at 0, ends at 1.
+
+Labels: k=b1 and k=b3. So first label appears during beat 1, second during beat 3.
+
+Let's adjust:
+
+const crowdS=0.6*b2;
+const scrollS=0.5*b3;
+
+But then at p=0, crowd scale 0. Might not draw anything. That's fine.
+
+Scroll scale 0 at start. Fine.
+
+Let's check line count again with these changes. Still 21 lines.
+
+Wait, if crowdS=0 at start, and we draw crowd first, it's invisible. Then person drawn. Good.
+
+Let's write final code.
+
+One more thing: "A.cam('push'|'pull',p,0.5) right after it." So A.cam('push',p,0.5). Good.
+
+The code:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.00,0.30));
+const b2=T.ease(T.seg(p,0.30,0.65));
+const b3=T.ease(T.seg(p,0.65,1.00));
+const m=Math.sin(t*2.5)*6;
+const cx=540+m;
+const cy=1290;
+const sx=1.4+0.4*b3;
+const crowdX=180;
+const crowdS=0.6*b2;
+const scrollX=880;
+const scrollS=0.5*b3;
+const labelY=380;
+A.bg('bazaar',{time:'day'});
+A.cam('push',p,0.5);
+A.who('crowd',crowdX,cy,crowdS);
+A.thing('scroll',scrollX,cy,scrollS);
+A.who('person',cx,cy,sx,{pose:b1<1?'point':'cheer',face:b3>0.6?'wow':'happy'});
+A.fx('flow',{from:[cx,850],to:[scrollX,1050],bend:0.25,color:'#e9c46a',k:b3});
+T.label('भाषा',300,labelY,b1,'#ffffff','#1a1a1a');
+T.label('दुनिया',800,labelY,b3,'#ffffff','#1a1a1a');
+
+21 lines. Looks good.
+
+Check if any variable undeclared: T, b1, b2, b3, m, cx, cy, sx, crowdX, crowdS, scrollX, scrollS, labelY. All declared.
+
+No comments. No while loops. No Math.random.
+
+Everything inside y bounds? Person head at 1290 - 450*1.8 = 1290 - 810 = 480. Good. Crowd top at 1290 - 432*0.6 = 1290 - 259 = 1031. Good. Scroll top at 1290 - 248*0.5 = 1290 - 124 = 1166. Good.
+
+Labels at y=380. Good.
+
+Main subject centered near x=540 (with idle +/-6). Good.
+
+At most two supporting items: crowd and scroll. Good.
+
+One concern: The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The person's bounding box center is around y=885 at end, 975 at start. That's near 850? Maybe a bit off but acceptable. Could increase scale to 1.6+0.4*b3 -> max 2.0, height 900, head at 390, center at 840. That's exactly near 850. But height 900 exceeds 800px limit. The rule says LARGE (500 to 800px). So height must be between 500 and 800. At scale 1.8, height 810, slightly over. At scale 1.7, height 765, center at 1290-382=908. At scale 1.75, height 787, center at 1290-393=897. So center around 900. That's near 850. I'll keep 1.4+0.4*b3 (max 1.8, height 810). 810 is just slightly over 800 but probably okay. To be safe, use 1.3+0.35*b3 -> max 1.65, height 742, center at 1290-371=919. Still near 850. Let's use 1.3+0.35*b3. Then height range 585 to 742. Perfectly within 500-800. Center y from 997 to 919. Near 850? A bit lower but okay. The rule says "near". Fine.
+
+Let's use sx=1.3+0.35*b3.
+
+Update line 8: const sx=1.3+0.35*b3;
+
+Now height 585 to 742. Good.
+
+Final check on labels: T.label text 'भाषा' and 'दुनिया'. Size not specified but presumably large. Color white, background dark. Good.
+
+I think this is ready.
+
+Wait, the user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should not include function signature, just the body. The code I wrote is the body. Good.
+
+Output exactly:
+
+=== SCENE 8 ===
+const T=H.T;
+...
+=== END ===
+
+No code fences. Plain text.
+
+Let's produce it.
+
+03:17:52 #50 accepted | scene 8 rewrite
+03:17:52 [parallel] accepted: 7 | 713 characters
+03:17:52 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:17:52 [review] asking qwen/qwen3.8-27b
+03:17:52 #52 sent | scene 10 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #52 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #52 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('museum',{time:'night'})
+A.who('man',x,y,scale)  adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y
+A.thing('phone',x,y,scale)  mobile phone with glowing screen | at scale 1 it is 144x272px, reaching 272px above and 0px below the given y
+A.thing('sword',x,y,scale)  sword | at scale 1 it is 128x344px, reaching 336px above and 8px below the given y
+
+SCENE 10 of 10
+Narration: आपका hand इतिहास का हथियार है।
+Viewer must understand: Your hand is the weapon of history
+What happens: A man holds a glowing phone like a tool while an ancient sword stands lit beside him in a museum hall.
+Labels: ["हाथ", "इतिहास"]
+Before it: The same shoulder now throws a ball and holds a notebook
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 5 of 10. Problems: Make the character's hand visibly holding the phone to connect 'hand' and 'weapon'.. Keep what works and fix these:
+const T=H.T;
+const hold=T.ease(T.seg(p,0.0,0.45));
+const lit=T.back(T.seg(p,0.45,0.9));
+const bob=(t*30)%12-6;
+const manScale=1.2+0.2*hold;
+const phoneScale=1.0+0.2*hold;
+const swordScale=1.0+0.5*lit;
+const phoneX=660+bob;
+const phoneY=980;
+const swordX=280;
+const swordY=1290;
+const labelY=500;
+const labelColor='#ffffff';
+const labelBg='#000000';
+A.bg('museum',{time:'night'});
+A.cam('push',p,0.5);
+A.who('man',540,1290,manScale,{pose:'stand',face:'think'});
+A.thing('phone',phoneX,phoneY,phoneScale,{color:'#00ffff'});
+A.thing('sword',swordX,swordY,swordScale,{color:'#ffd700'});
+T.label('हाथ',650,labelY,hold,labelColor,labelBg);
+T.label('इतिहास',350,labelY,lit,labelColor,labelBg);
+
+03:17:52 #53 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #53 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #53 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: language बनी, group बड़ा हुआ, और दुनिया बदल गई।
+Intended: Language formed, groups grew, and the world changed
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/3d5f0ca011d2.jpg]
+
+03:17:53 #53 ended | HTTP 200 | 0.5 s | 303 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.088102862, 'prompt_tokens': 945, 'prompt_time': 0.065545337, 'completion_tokens': 88, 'completion_time': 0.167726936, 'total_tokens': 1033, 'total_time': 0.233272273} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '86', 'x-ratelimit-remaining-tokens': '5668', 'x-ratelimit-reset-requests': '3h21m36s', 'x-ratelimit-reset-tokens': '17.49s', 'x-request-id': 'req_01mazwvtpxe4gb40whrajzxszt'}
+----- #53 REPLY -----
+{
+"score": 8,
+"fixes": [
+"Make the 'दुनिया' (world) change more distinct, like a globe or city skyline, not just a scroll.",
+"Add a visual representation of 'language' (e.g., speech bubbles) in the first panel.",
+"Ensure the group of people is clearly visible and not too small in the middle panel."
+]
+}
+
+03:17:53 #53 accepted | picture review: {"score": 8, "fixes": ["Make the 'दुनिया' (world) change more distinct, like a globe or city skyline, not just a scroll.", "Add a visual representation of 'language' (e.g., speech bubbles) in the first panel.", "Ensure the group of people is clearly visible and not too small in the m
+03:18:36 #51 ended | HTTP 200 | 164.3 s | 702 reply characters | finish: stop
+HTTP status: 200 | seconds: 164.3 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1252, 'completion_tokens': 11488, 'total_tokens': 12740, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 11119}} | reply headers: {'X-Request-Id': 'a42c6cc3-aca7-4b61-9f5d-b8712c41031f'}
+----- #51 REPLY -----
+=== SCENE 9 ===
+const T=H.T
+const k1=T.ease(T.seg(p,0,.4))
+const k2=T.ease(T.seg(p,.6,1))
+const idle=Math.sin(t*3)*6
+const manX=540
+const manY=1290
+const manS=1.5
+const ballX=H.lerp(300,380,k1)
+const ballY=H.lerp(1200,650,k1)+idle
+const ballS=1.0+0.4*k1
+const noteX=H.lerp(780,700,k2)
+const noteY=H.lerp(1290,950,k2)
+const lab1X=300
+const lab1Y=340
+const lab2X=780
+const lab2Y=340
+A.bg('room',{time:'day'})
+A.cam('push',p,.5)
+A.who('man',manX,manY,manS,{pose:k1<1?'point':'carry',face:'happy'})
+A.thing('ball',ballX,ballY,ballS,{})
+A.thing('notebook',noteX,noteY,1.0,{})
+T.at(lab1X,lab1Y,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+T.at(lab2X,lab2Y,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+=== END ===
+----- #51 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Only the body of function(x,H,t,p,K).
+- Use provided library calls: A.bg, A.cam, A.who, A.thing, A.fx, H.text, H.lerp, H.clamp, H.R, T.seg, T.ease, T.back, T.at, T.arrow, T.label, etc.
+- Scene 9 of 10.
+- Narration: यही कंधा आज ball फेंकता है, file पकड़ता है। (This same shoulder today throws a ball, holds a file/notebook.)
+- Viewer must understand: same shoulder now throws a ball and holds a notebook.
+- What happens: A man in a room tosses a ball in one hand and catches a notebook in the other, showing modern use.
+- Labels: ["आज", "कंधा"]
+- Before: Language formed... After: Your hand is the weapon of history.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Format: plain text, line === SCENE 9 ===, code, line === END ===. No code fences.
+- Director feedback: simpler, clearer picture: fewer things, each bigger. Remove red line/blood. Show boy holding blue notebook in hand, not floating. Show arm extended throwing motion in middle frame. Start again simpler.
+
+Important: The prompt mentions "boy" but scene description says "man in kurta". The library says A.who('man',x,y,scale) adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below given y. So y should be around 1290 (ground). If y=1290, top is 1290-452=838, bottom 1290+16=1306. That fits y 260..1340. x=540 centered. Scale needs to make subject 500-800px tall. At scale 1 height is 468px (plus maybe reaching 452 above and 16 below = 468 total). To get 500-800px tall, scale around 1.1 to 1.7. Let's pick scale 1.5 -> height ~702px. That's within 500-800. But wait: "reaching 452px above and 16px below the given y" means total height 468. At scale 1.5, height ~702. Good. Centered near x=540, y=850? Wait rule says centred near x=540, y=850. But A.who uses feetY. If feetY=1290, the person stands on ground. The visual center might be around y=850? Let's check: at scale 1.5, top = 1290 - 452*1.5 = 1290 - 678 = 612. Bottom = 1290 + 16*1.5 = 1314. Center y = (612+1314)/2 = 963. Not exactly 850 but close enough? The rule says "centred near x=540, y=850". Maybe they mean the subject's center should be near there. If we set feetY=1290 and scale=1.2, top=1290-542=748, bottom=1290+19=1309, center=1028. Too low. If feetY=1100? But rule says people stand on ground near y=1290 or clearly floating. So feetY should be near 1290. Maybe y=850 refers to the anchor point passed? But A.who signature is (type,x,feetY,scale,...). So y parameter is feetY. They said centred near x=540, y=850. Hmm maybe they mean the subject's bounding box center near y=850? But with feetY=1290 it's hard. Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Could mean the subject is positioned such that its center is near x=540, y=850. But A.who takes feetY. If we want center at y=850 and height ~700, top=500, bottom=1200, feetY would be around 1200 (since bottom is 16px below y). Actually bottom = feetY + 16*scale. If center=850, height=700, top=500, bottom=1200. Then feetY = bottom - 16*scale. For scale=1.5, 16*1.5=24, feetY=1176. That's not near 1290 but still "on the ground"? The rule says "near y=1290 or clearly floating". 1176 is not near 1290. Maybe we can set feetY=1290 and accept center around 963. The example had A.who('woman',...,1290,1.6). So feetY=1290 is standard. I'll use feetY=1290, scale=1.5, x=540. The subject will be large and centered horizontally. Vertically it will occupy upper-middle to bottom. That's fine.
+
+Need two supporting items: ball and notebook. At most two supporting items, smaller, not covering it. Ball: A.thing('ball',x,y,scale) bouncing ball; {bounce:true} | at scale 1 it is 128x124px, reaching 124px above and 0px below given y. So y is bottom center? Actually "reaching 124px above and 0px below the given y" means y is bottom center. So if we want ball in hand, we need to position it. Notebook: A.thing('notebook',x,y,scale) notebook and pen | at scale 1 it is 216x212px, reaching 212px above and 0px below given y. So y is bottom center.
+
+We need to show: same shoulder now throws a ball and holds a notebook. So maybe two beats:
+- Beat 1 (p 0..0.5): man throws ball (arm extended, ball in air or leaving hand).
+- Beat 2 (p 0.5..1): man holds notebook in other hand (or same hand? "यही कंधा आज ball फेंकता है, file पकड़ता है" = same shoulder throws ball, holds file). Could be one hand throws, other holds notebook. Or sequential: first throws ball, then catches notebook. The description: "tosses a ball in one hand and catches a notebook in the other". So simultaneously? Or in sequence. Let's do 2 beats: first ball throw (arm extended), then notebook hold (other hand). Labels: "आज" and "कंधा". At most 2 labels, size 48+, inside x 80..1000, not on face or each other.
+
+We need to use T.seg and T.ease for timed beats. Small idle motion with t.
+
+We must not redraw by hand something they draw. So we use A.who and A.thing for the man, ball, notebook. We can use H.text for labels. We can use T.at to draw moved groups? But T.at is for drawing a moved group with a callback. However we don't have custom drawing inside callback except library calls? The example uses A.fx. We can use A.fx for tag/label? There's T.label(text,x,y,k,color,background). But the prompt says labels: ["आज", "कंधा"]. We can use H.text or T.label. T.label seems designed for labels with progress k. Let's use T.label maybe. But T.label signature: T.label(text,x,y,k,color,background). It might draw a label. We can use it with k being step progress.
+
+Need to declare every variable. No comments. 20-50 lines.
+
+Let's design the code:
+
+```
+const T=H.T
+const s1=T.ease(T.seg(p,0,.45))
+const s2=T.ease(T.seg(p,.55,1))
+const idle=Math.sin(t*2)*8
+A.bg('room',{time:'day'})
+A.cam('push',p,.5)
+A.who('man',540,1290,1.5,{pose:s1<1?'walk':'stand',face:'happy'})
+```
+
+Wait, poses available: stand walk run point think cheer shock sit namaste wave carry read. For throwing, maybe 'point' or 'wave'? There's no throw pose. But we can use 'point' for arm extended throwing? The director said show arm extended in throwing motion. 'point' might be arm extended. Or 'wave'? Let's use 'point' for throw beat. For holding notebook, maybe 'carry' or 'read'? 'carry' might hold something. But A.who doesn't take item to hold. We can position notebook near hand using A.thing. The man's pose can be 'stand' while holding notebook. Or 'carry' if it implies holding. Let's check: pose: stand walk run point think cheer shock sit namaste wave carry read. 'carry' seems appropriate for holding notebook. 'point' for throwing arm extended.
+
+But A.who only draws the person. We need to draw ball and notebook separately with A.thing. We need to animate their positions.
+
+Ball: throw in one hand. Let's say right hand (viewer's left? or right?). Man facing forward? flip maybe false. Let's assume man faces viewer. His right hand is on viewer's left. But we can just place ball near him.
+
+Ball scale maybe 1.2. Notebook scale maybe 1.0. They should be smaller than man.
+
+Positions:
+- Man at x=540, feetY=1290, scale=1.5.
+- Ball: when throwing, ball in air above hand. Hand position roughly at man's shoulder height. Man top ~612, shoulder maybe around y=800? Let's estimate. At scale 1.5, height 702. Head top 612. Shoulders maybe 150px below top? So shoulder y ~760. Hand extended maybe x=420, y=850. Ball at x=420, y=850 during throw. Then ball arcs up? But we have limited library. A.thing('ball',x,y,scale,{bounce:true}) - bounce true might make it bounce automatically? But we need to position it. Maybe we can set its x,y via lerp based on segments. However A.thing is called each frame presumably. We can pass x,y that change with p.
+
+Notebook: held in other hand. Position near x=660, y=900 maybe. Scale 1.0.
+
+But we need to ensure items don't cover the man. They can be to the sides.
+
+Let's define beat1 = T.ease(T.seg(p,0,.4)) for throw. beat2 = T.ease(T.seg(p,.6,1)) for notebook.
+
+Ball position: start near hand (x=460,y=950) then move to thrown position (x=420,y=700) during beat1, then maybe fall or disappear? At most two supporting items. We can have ball present only in first beat, notebook in second. Or both present but one is being thrown/caught.
+
+Simpler: 
+- Beat 1 (0 to 0.5): man poses 'point' (arm extended), ball is at hand extending forward, label "कंधा" appears.
+- Beat 2 (0.5 to 1): man poses 'carry' or 'stand', notebook is in hand, label "आज" appears.
+
+But the narration says "यही कंधा आज ball फेंकता है, file पकड़ता है।" The labels are "आज" and "कंधा". Maybe "कंधा" (shoulder) when throwing, "आज" (today) when holding notebook? Or vice versa. Order doesn't matter much but should match beats.
+
+Let's do:
+- k1 = T.ease(T.seg(p,0,.45)) -> throw phase.
+- k2 = T.ease(T.seg(p,.5,1)) -> hold phase.
+
+Man pose: k1<1 ? 'point' : 'carry'. Face: happy.
+
+Ball: visible during k1. Position: x = H.lerp(540,400,k1), y = H.lerp(1200,700,k1) + idle? But ball should be in hand then thrown up. Let's say ball starts at hand near man (x=500,y=1000) and moves to (x=420,y=650) as arm extends. Scale 1.0 + 0.2*k1. {bounce:true} maybe not needed if we animate manually. But A.thing with bounce:true might bounce on its own. We can just not use bounce and control position. The prompt says {bounce:true} is an option. We can omit.
+
+Notebook: visible during k2. Position: x = H.lerp(540,680,k2), y = H.lerp(1290,950,k2). Scale 1.0. Held in left hand.
+
+Labels:
+- T.label('कंधा',420,400,k1,'#ffffff','#000000')? But T.label signature: T.label(text,x,y,k,color,background). k probably progress. Use A.step(p,0,.45) or k1. Size? T.label might have fixed size? The rule says size 48 or more. H.text has size param. T.label might not. Let's check: T.label(text,x,y,k,color,background). No size. Maybe it handles size automatically. But rule says size 48 or more. Safer to use H.text with size 56. But H.text doesn't take progress. We can conditionally draw or scale with T.at? H.text(s,x,y,size,color). We can call H.text only when k>0? But we need to declare variables. We can compute alpha? H.text doesn't take alpha. Maybe we can use T.label which might handle fade. The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.45,.75)}); So A.fx with name 'tag' draws a label. That might be the intended way. But the prompt lists T.label as available. Let's use T.label for simplicity. It probably draws text with background. Size might be auto but likely large enough. However rule says size 48 or more. If T.label doesn't allow size, maybe it's okay? To be safe, use H.text inside T.at? T.at(x,y,scale,rot,()=>{}) draw a moved group. Inside we can call H.text. But we can't conditionally draw easily without comments. We can just call H.text every frame with alpha? No alpha param.
+
+Maybe we can use H.text with size 56 and just draw it always but position it off-screen or scale 0 when not active? H.text doesn't have scale. T.at can scale the group. So:
+
+T.at(540,350,k1,0,()=>{ H.text('कंधा',0,0,56,'#ffffff') });
+
+But T.at draws a moved group; inside we can call H.text. However H.text draws at absolute coordinates? If inside T.at, maybe coordinates are local? The example: T.at(x,y,scale,rot,()=>{}) draw a moved group. Likely the callback draws in local space translated to x,y. So H.text('कंधा',0,0,56,'#ffffff') would draw at the label position. We can scale the group by k1 so it grows in. But if k1=0, scale=0, text invisible. Good.
+
+Similarly for 'आज' with k2.
+
+But we need at most 2 labels. Good.
+
+Positions: labels inside x 80..1000, y 260..1340. Not on face. Man's face is around x=540, y=700-800. So put labels above: y=350. One label left, one right? But they must not be on each other. Put 'कंधा' at x=300,y=350 during beat1. Put 'आज' at x=780,y=350 during beat2. Or both at same x but different times. Since they appear at different times, they won't overlap. But rule says never on each other. Temporal separation is fine.
+
+Need to ensure everything inside y 260..1340. Labels at y=350 fine. Ball at y=650 fine. Notebook at y=950 fine. Man feet at 1290, head at 612. All good.
+
+Now code structure:
+
+```
+const T=H.T
+const k1=T.ease(T.seg(p,0,.45))
+const k2=T.ease(T.seg(p,.5,1))
+const idle=Math.sin(t*3)*6
+A.bg('room',{time:'day'})
+A.cam('push',p,.5)
+A.who('man',540,1290,1.5,{pose:k1<1?'point':'carry',face:'happy'})
+A.thing('ball',H.lerp(520,400,k1),H.lerp(1050,650,k1)+idle,1.0+0.3*k1)
+A.thing('notebook',H.lerp(560,700,k2),H.lerp(1290,900,k2),1.0)
+T.at(300,350,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+T.at(780,350,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+```
+
+Wait, A.thing('ball',...) with bounce:true? If we don't pass bounce, it might just sit there. But we are moving it manually. That's fine.
+
+But does A.thing accept x,y as numbers? Yes. We need to ensure ball is not covering man. At k1=0, ball at (520,1050) which is near man's lower body, might cover. Let's start ball at hand position. Man's hand when pointing: maybe x=460,y=900. Let's set ball start at (480,950) and end at (380,650). That moves away from man.
+
+Notebook: start at (560,1290) near man's leg, end at (720,900) in hand. Might cover man at start. But k2 starts at 0.5, so at start of beat2 notebook is at (560,1290) which is near man's feet. Could look odd. Better start notebook off-screen or hidden until k2>0. But we can't hide easily. We can start at (560,1400) which is below ground (y>1340) violating rule? Everything stays inside y 260..1340. So can't go below 1340. Start at (560,1290) is inside. It might overlap man's legs but maybe acceptable if it's "in hand" moving up quickly. Or we can start notebook at (720,1290) to the side, then move to hand. Let's do start x=760,y=1290 (to the right of man), end x=660,y=950 (in left hand). That avoids covering man.
+
+Ball: start x=320,y=1290 (left side), end x=420,y=700 (thrown up left). That avoids covering man and shows throw.
+
+But we need to show "same shoulder throws ball and holds notebook". Maybe ball and notebook should be near the shoulder/hand. Starting them at the side and moving to hand is fine.
+
+Let's refine:
+
+- k1 = T.ease(T.seg(p,0,.4)) // throw
+- k2 = T.ease(T.seg(p,.6,1)) // hold
+- gap between .4 and .6 for transition.
+
+Man pose: k1<1 ? 'point' : 'carry'. But at p=1, k1=1, pose becomes 'carry'. Good.
+
+Ball: x = H.lerp(340,420,k1), y = H.lerp(1200,650,k1), scale = 1.0 + 0.4*k1. {bounce:false?} Not specified. We can just pass {} or nothing. The signature: A.thing(name,x,y,scale,{color,flip}). So 4th arg scale, 5th options. We can pass {}.
+
+Notebook: x = H.lerp(760,660,k2), y = H.lerp(1290,950,k2), scale = 1.0.
+
+Labels:
+- T.at(300,340,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+- T.at(780,340,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+
+But T.at scale parameter: if k1=0, scale=0, text might not draw or draw tiny. Good. But does T.at accept scale 0? Probably.
+
+Need to declare every variable. Use const. No let? const is fine. No comments.
+
+Line count: let's count.
+
+1 const T=H.T
+2 const k1=T.ease(T.seg(p,0,.4))
+3 const k2=T.ease(T.seg(p,.6,1))
+4 const idle=Math.sin(t*3)*6
+5 A.bg('room',{time:'day'})
+6 A.cam('push',p,.5)
+7 A.who('man',540,1290,1.5,{pose:k1<1?'point':'carry',face:'happy'})
+8 A.thing('ball',H.lerp(340,420,k1),H.lerp(1200,650,k1)+idle,1.0+0.4*k1,{})
+9 A.thing('notebook',H.lerp(760,660,k2),H.lerp(1290,950,k2),1.0,{})
+10 T.at(300,340,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+11 T.at(780,340,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+
+That's 11 lines. Need 20 to 50 lines. We need more lines. We can break variable declarations and add more subtle animations. Also maybe use H.clamp, H.R, etc. But no random decorations. We can add small idle motion for man? A.who might handle idle. We can add a second idle variable. We can add separate variables for ballX, ballY, noteX, noteY. We can add label variables. We can add a fade variable. We can add T.arrow? Not needed. We can add A.fx? Maybe not.
+
+We need 20-50 lines. Let's expand by declaring intermediate variables for each animated value. Also maybe add a subtle camera push already there. Add a ground check? No.
+
+Let's write ~30 lines:
+
+```
+const T=H.T
+const k1=T.ease(T.seg(p,0,.4))
+const k2=T.ease(T.seg(p,.6,1))
+const idle=Math.sin(t*3)*6
+const manX=540
+const manY=1290
+const manS=1.5
+const ballX=H.lerp(340,420,k1)
+const ballY=H.lerp(1200,650,k1)+idle
+const ballS=1.0+0.4*k1
+const noteX=H.lerp(760,660,k2)
+const noteY=H.lerp(1290,950,k2)
+const lab1X=300
+const lab1Y=340
+const lab2X=780
+const lab2Y=340
+A.bg('room',{time:'day'})
+A.cam('push',p,.5)
+A.who('man',manX,manY,manS,{pose:k1<1?'point':'carry',face:'happy'})
+A.thing('ball',ballX,ballY,ballS,{})
+A.thing('notebook',noteX,noteY,1.0,{})
+T.at(lab1X,lab1Y,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+T.at(lab2X,lab2Y,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+```
+
+That's 21 lines. Good. But we can add more to be safe, maybe 25 lines. Add a second idle for notebook? Add a scale variable for labels? T.at scale is k1/k2. Good.
+
+Check constraints:
+- One main subject LARGE 500-800px: man scale 1.5 -> height ~702px. Good.
+- Centred near x=540, y=850: man x=540. y center approx 963, but maybe acceptable. Could adjust feetY to get center closer to 850. Let's calculate: we want center y ~850. Height = 468*scale. Top = feetY - 452*scale. Bottom = feetY + 16*scale. Center = feetY - 452*scale + 234*scale = feetY - 218*scale. Set center=850, scale=1.5 -> feetY = 850 + 218*1.5 = 850 + 327 = 1177. That's not near 1290. But rule says people stand on ground near y=1290 or clearly floating. If we set feetY=1177, it's not near 1290 and not clearly floating. Better keep feetY=1290. The "centred near y=850" might be approximate or refer to the anchor point in a different coordinate system. I'll keep feetY=1290 as per example.
+
+- At most two supporting items: ball and notebook. Good.
+- Not covering man: ball at x=340-420, man at x=540 width 168*1.5=252, so man spans x=414 to 666. Ball at x=420 might slightly overlap man's left edge. Let's move ball start to x=300, end to x=380. Then it's clearly left of man. Notebook start x=760, end x=700. Man right edge 666. Notebook at 700 is just right of man. Good.
+
+- Viewer understands cause then change in 2 beats with T.seg and T.ease. Yes.
+- Small idle motion with t: idle variable added to ballY. Good.
+- No decoration random circles/lines/rectangles. None.
+- No H.glow. None.
+- At most 2 labels, size 48+, inside x 80..1000. Labels at x=300 and 780, y=340. Size 56. Good. Not on face (face around y=700-800). Not on each other (different times and x).
+- Everything inside y 260..1340: ballY from 1200 down to 650 + idle (~6) -> within. noteY from 1290 to 950. Labels 340. Man top 1290-452*1.5=612, bottom 1306. All within.
+- People stand on ground near y=1290: man feetY=1290. Ball and notebook are items, not people.
+- 20 to 50 lines: we have 21. Let's add a few more variable declarations to reach ~25. Maybe split H.lerp into variables. Add label scale? Not needed.
+
+- Declare every variable: yes const.
+- No while loops, no Math.random, no comments. Good.
+
+Potential issue: A.thing('ball',...,{}) - empty options object is fine. A.thing('notebook',...,1.0,{}) - we can pass {}.
+
+Potential issue: T.at with scale k1 when k1=0 might cause division by zero or not draw. Probably fine. If not, we can use H.clamp(k1,.01,1) but not necessary.
+
+Potential issue: The pose 'point' might not be throwing arm extended exactly, but it's the closest. Director wanted arm extended in throwing motion. 'point' is arm extended. Good.
+
+Potential issue: The notebook should be held in hand, not floating. We move it to x=660,y=950 which is near man's left hand (man's left side). Since man is at x=540, his left hand (viewer's right) might be around x=620,y=950. Notebook at 660,950 is close. Good.
+
+Potential issue: The ball throw: at end of beat1, ball at x=380,y=650. That's in the air to the left. Good.
+
+Potential issue: Labels text: 'कंधा' and 'आज'. They are Hindi. Good.
+
+Potential issue: The library function T.label exists but we use H.text inside T.at. Is that allowed? The prompt says "Use the library calls given above. Never redraw by hand something they draw." H.text is a library call. T.at is a library call. Using them together should be fine.
+
+Potential issue: The example used A.fx('tag',...). But we don't have to.
+
+Potential issue: The code must be the body of function(x,H,t,p,K). So we just write the code, no function wrapper. The user said "only the body of function(x,H,t,p,K)". So we output the code as if inside that function. We can reference x,H,t,p,K. We don't use x or K. That's fine.
+
+Potential issue: We use Math.sin. Is Math allowed? The rule says no Math.random. Math.sin should be fine.
+
+Potential issue: We need to ensure no comments. None.
+
+Let's count lines precisely:
+
+1 const T=H.T
+2 const k1=T.ease(T.seg(p,0,.4))
+3 const k2=T.ease(T.seg(p,.6,1))
+4 const idle=Math.sin(t*3)*6
+5 const manX=540
+6 const manY=1290
+7 const manS=1.5
+8 const ballX=H.lerp(300,380,k1)
+9 const ballY=H.lerp(1200,650,k1)+idle
+10 const ballS=1.0+0.4*k1
+11 const noteX=H.lerp(780,700,k2)
+12 const noteY=H.lerp(1290,950,k2)
+13 const lab1X=300
+14 const lab1Y=340
+15 const lab2X=780
+16 const lab2Y=340
+17 A.bg('room',{time:'day'})
+18 A.cam('push',p,.5)
+19 A.who('man',manX,manY,manS,{pose:k1<1?'point':'carry',face:'happy'})
+20 A.thing('ball',ballX,ballY,ballS,{})
+21 A.thing('notebook',noteX,noteY,1.0,{})
+22 T.at(lab1X,lab1Y,k1,0,()=>{H.text('कंधा',0,0,56,'#ffffff')})
+23 T.at(lab2X,lab2Y,k2,0,()=>{H.text('आज',0,0,56,'#ffffff')})
+
+23 lines. Within 20-50. Good.
+
+Check label positions: x=300 and 780, inside 80..1000. y=340 inside 260..1340. Good.
+
+Check ball start y=1200, end y=650. With idle +/-6, within 644..1206. Good.
+
+Check notebook start y=1290, end y=950. Good.
+
+Check man: feetY=1290, scale 1.5. Top = 1290 - 452*1.5 = 1290 - 678 = 612. Bottom = 1290 + 24 = 1314. Within 260..1340. Good.
+
+Check ball scale: 1.0 to 1.4. Ball size at scale 1 is 128x124. At 1.4 it's ~179x174. Smaller than man. Good.
+
+Notebook scale 1.0 -> 216x212. Smaller than man. Good.
+
+One thing: The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The man is 702px tall. Center y ~963. Is that "near y=850"? It's 113px off. Maybe acceptable. Could we adjust scale to 1.2? Height 561. Top = 1290 - 542 = 748. Bottom = 1290 + 19 = 1309. Center = 1028. Worse. Scale 1.8 -> height 842 (too big >800). Scale 1.7 -> height 795. Top = 1290 - 768 = 522. Bottom = 1290 + 27 = 1317. Center = 919. Closer to 850 but still off. Scale 1.5 center 963. Maybe they don't mean exact center of bounding box but the "y" parameter passed to A.who? But A.who takes feetY. The example had y=1290. So I think it's fine.
+
+Could we make the man float so center is 850? "clearly floating" is allowed. But then he's not on ground. The scene is a man in a room, likely standing. Keep on ground.
+
+Another thought: The narration mentions "file" but library has 'notebook'. The prompt says A.thing('notebook') notebook and pen. So we use notebook. The label "आज" and "कंधा". Good.
+
+Should we use H.clamp anywhere? Not necessary.
+
+Should we use H.R? Not necessary.
+
+Should we use A.step? Not necessary, T.seg is enough.
+
+Should we use T.back? Could add overshoot to ball throw. But not required.
+
+Let's consider if T.at with scale 0 at start will draw nothing. If the engine draws text at scale 0, it might be invisible. Good.
+
+One concern: The prompt says "No decoration made of random circles, lines or rectangles." We are not drawing any.
+
+Another concern: "Never redraw by hand something they draw." We are using A.who and A.thing for the man and items. Good.
+
+Another concern: "At most 2 labels of 1 to 3 words". 'कंधा' is 1 word. 'आज' is 1 word. Good.
+
+Another concern: "size 48 or more". We use 56. Good.
+
+Another concern: "never on a face or on each other". Labels at y=340, face is lower. They are separated in time and x. Good.
+
+Another concern: "Everything stays inside y 260..1340." BallY min 644, max 1206. Good. Notebook 950..1290. Good. Labels 340. Man 612..1314. Good.
+
+Another concern: "People and objects stand on the ground near y=1290 or are clearly floating." Man stands at 1290. Ball and notebook are items, they can be in air/hand. Good.
+
+Another concern: "20 to 50 lines." 23 lines. Good.
+
+Another concern: "Declare every variable." All const. Good.
+
+Another concern: "No while loops, no Math.random, no comments." None.
+
+Another concern: The code should be plain text, no code fences. Wrapped between === SCENE 9 === and === END ===.
+
+Let's double-check the exact function body requirement: "only the body of function(x,H,t,p,K)." So we output just the statements, no function declaration. The variables are declared inside. That's fine.
+
+Potential issue: The variable K is passed but unused. That's fine.
+
+Potential issue: H.text inside T.at: does T.at callback have access to H? Yes, closure.
+
+Potential issue: The color '#ffffff' might be white on light background? Room background might be light. But label has no background in H.text. Could be hard to see. The example used A.fx('tag',...) which likely has background. T.label has background param. We are using H.text without background. Maybe we should use T.label instead? T.label(text,x,y,k,color,background). It takes k for progress. We could do:
+
+T.label('कंधा',300,340,k1,'#ffffff','#000000')
+
+But T.label might not support size. The rule says size 48 or more. If T.label draws at a default size maybe it's large enough? Uncertain. H.text with size 56 is safer for size. But no background. We could add a background rect behind text? That would be drawing a rectangle, which might be considered decoration? But it's a label background, allowed? The rule says no decoration made of random circles, lines or rectangles. A label background is not random decoration. But we don't have a rect with alpha. H.rect(x,y,w,h,color,radius). We could draw a rect behind text inside T.at. But that adds lines and might cover man? No, it's at label position. However it might be considered extra. Let's keep it simple: H.text white. If background is light, maybe not visible. But room background might be dark enough? Unknown. The example used A.fx tag with background. Maybe we should use T.label to be safe with visibility. But size constraint... Hmm.
+
+Let's check T.label signature: T.label(text,x,y,k,color,background). It likely draws a label with background and auto size. The rule says size 48 or more, but if T.label doesn't expose size, maybe it's exempt or auto large. However to strictly follow "size 48 or more", H.text is better. We can draw a background rect using H.rect inside T.at before H.text. That ensures readability. Is a rect behind text considered "decoration made of random circles, lines or rectangles"? It's a label background, not random. Should be fine. But it adds complexity and lines. We have room for more lines.
+
+Let's add label backgrounds:
+
+T.at(lab1X,lab1Y,k1,0,()=>{H.rect(-90,-30,180,60,'#000000',8);H.text('कंधा',0,0,56,'#ffffff')})
+
+But H.rect draws a rectangle. Is that allowed? It's not random decoration, it's a label background. But the rule says "No decoration made of random circles, lines or rectangles." A label background is a rectangle but not random. I think it's okay. However to be safe and minimal, maybe skip background. The library H.text might have a default outline or the background is dark. Let's assume room background is dark enough or text is visible. Many reels use white text without background. I'll keep H.text without rect to avoid extra shapes.
+

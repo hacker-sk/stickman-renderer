@@ -1,0 +1,1259 @@
+Labels: T.label(text,x,y,k,color,background) or A.fx('tag',...)? The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). But the rules mention labels: ["rotate", "तेज़"]. The library has T.label and A.fx('tag'). The example uses A.fx('tag'). I'll use A.fx('tag') for labels, or T.label. The spec says T.label(text,x,y,k,color,background). Either is fine. Let's use A.fx('tag') as in example, but the rule says labels size 48 or more. A.fx('tag') might have its own size. T.label might allow size? The spec doesn't mention size for T.label. A.fx('tag') example doesn't show size. Hmm. Maybe H.text is for text. But labels specifically: "At most 2 labels of 1 to 3 words, size 48 or more". We can use H.text directly for labels? But the library has T.label and A.fx('tag'). The example uses A.fx('tag'). I think using A.fx('tag') is acceptable. But to control size, maybe we should use H.text? However, the rule says "Use the library calls given above. Never redraw by hand something they draw." Labels are drawn by T.label or A.fx('tag'). Let's use A.fx('tag') since it's in the library and example. But size? Maybe tag handles size automatically. Or we can use H.text for labels? The spec lists H.text(s,x,y,size,color). That gives size control. But is H.text considered a label? The rule says "labels". It might be safer to use T.label or A.fx('tag') because they are label-specific. But size constraint is 48+. H.text definitely allows size. Let's check the example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); No size. Maybe tag auto-sizes. I'll use A.fx('tag') for the two labels. If size is an issue, maybe it's fine.
+
+Positions: Labels inside x 80..1000, y 260..1340. Not on face or each other. Boy is at x=540, face around y=1000? If feetY=1290, head top is 1290-340=950. Face maybe around 1000-1100. So labels should be above or to side, not on face. Let's place "rotate" at x=300,y=400 and "तेज़" at x=750,y=400? Or one above the other. They shouldn't cover each other. Let's place "rotate" at x=300,y=350 and "तेज़" at x=750,y=350. Both inside x range. y=350 is within 260..1340. Good.
+
+Timing:
+- p 0.0-0.4: boy winds up, ball at shoulder. Label "rotate" appears at p 0.1-0.3.
+- p 0.4-0.8: arm rotates/release, ball flies forward/up, speed lines. Label "तेज़" appears at p 0.5-0.7.
+- p 0.8-1.0: ball exits, boy stands.
+
+But we need to show shoulder rotation causing fast throw. Maybe:
+- Beat 1: Boy stands still, ball held at shoulder. Label "rotate".
+- Beat 2: Boy's arm circles (we can simulate by rotating the boy sprite? Or just speed lines in a circle around shoulder?). Ball launches. Label "तेज़".
+
+Since we can't animate arm rotation with given poses, maybe we use T.at to rotate the entire boy around his shoulder joint during the throw? That would look like the boy is spinning, which is wrong. Better to keep boy mostly still and use speed lines to indicate arm motion. The narration explains it; visual shows ball blurring out.
+
+Let's define variables:
+const T=H.T;
+const wind = T.ease(T.seg(p,0.0,0.35));
+const throwSeg = T.ease(T.seg(p,0.35,0.75));
+const follow = T.ease(T.seg(p,0.75,1.0));
+const ballK = T.seg(p,0.35,0.8);
+const speedK = T.seg(p,0.4,0.8);
+
+A.bg('field',{time:'day'});
+A.cam('push',p,0.5);
+
+Boy position: x=540, feetY=1290, scale=1.8. Pose: maybe 'stand' initially, then 'wave' during wind-up? 'wave' has arm up. Then 'stand' after release. But we need arm rotating full circle. Maybe pose:'wave' for the rotation phase? Wave is hand waving, not full circle. But it's the closest. Or pose:'cheer' has arms up. Hmm.
+
+Maybe we don't need to change pose; we can just use 'stand' and rely on speed lines + ball to convey the action. The viewer understands from narration + speed lines + ball flying.
+
+Ball: A.thing('ball', ballX, ballY, 1.2). ballX and ballY based on p.
+Before release (p<0.35): ball at shoulder: x=540+40, y=1290-250 (shoulder height). At scale 1.8, boy height ~633. Shoulder maybe around y=1290-200=1090? Let's estimate: feetY=1290, head top=950. Shoulder around 1050. Ball in hand near shoulder: x=580, y=1080.
+During release (p 0.35-0.75): ball moves along a path forward and up: x = 580 + 300*ballK, y = 1080 - 200*ballK - 100*Math.sin(ballK*Math.PI)? But no Math.random, Math.sin is allowed? It didn't ban Math.sin, only Math.random and while loops. We can use Math.sin for arc. But maybe simpler linear path.
+After release (p>0.75): ball continues off-screen or slows.
+
+Speed lines: A.fx('speed',{x:ballX,y:ballY,k:ballK,color:'#fff',...}). But speed lines might need from/to. The spec: A.fx('speed',{..}) speed lines (something moving fast). Parameters not fully specified. Example: A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)}). So speed might take from/to or x,y. Let's assume A.fx('speed',{from:[x1,y1],to:[x2,y2],k:k,color:'#FFFFFF'}). We can use that.
+
+Labels: A.fx('tag',{text:'rotate',x:300,y:350,k:A.step(p,0.1,0.3)}); A.fx('tag',{text:'तेज़',x:750,y:350,k:A.step(p,0.5,0.7)});
+
+Idle motion: Small idle motion with t. We can add slight bob to boy: y offset = 5*Math.sin(t*2). But feetY is fixed in A.who. Can we offset x by H.lerp? We can pass x = 540 + 5*Math.sin(t*2). That's small idle motion. Not random.
+
+Line count: 20 to 50 lines. Declare every variable. No comments.
+
+Let's draft code:
+
+function(x,H,t,p,K){
+const T=H.T;
+const wind=T.ease(T.seg(p,0.0,0.35));
+const throwK=T.ease(T.seg(p,0.35,0.75));
+const followK=T.ease(T.seg(p,0.75,1.0));
+const idle=5*Math.sin(t*2);
+const ballX=H.lerp(580,860,throwK);
+const ballY=H.lerp(1080,700,throwK);
+const sx=H.lerp(580,ballX,throwK);
+const sy=H.lerp(1080,ballY,throwK);
+const showRotate=A.step(p,0.05,0.30);
+const showFast=A.step(p,0.50,0.70);
+A.bg('field',{time:'day'});
+A.cam('push',p,0.5);
+A.who('boy',540+idle,1290,1.8,{pose:throwK<0.5?'wave':'stand',face:'happy'});
+A.thing('ball',ballX,ballY,1.2);
+A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});
+A.fx('tag',{text:'rotate',x:300,y:350,k:showRotate,background:'#000000'});
+A.fx('tag',{text:'तेज़',x:780,y:350,k:showFast,background:'#000000'});
+}
+
+Wait, is `A.step` defined? Yes: A.step(p,a,b) = 0..1. But it's not clear if it returns 0..1 progress or just 0/1. Probably smoothstep. Good.
+
+But we need to check dimensions: Boy at scale 1.8 is 128*1.8=230px wide, 352*1.8=633px tall. Centered near x=540. Good. y: feetY=1290, top=1290-340*1.8=1290-612=678. Bottom=1290+12*1.8=1311.6. All inside 260..1340. Good.
+
+Ball at scale 1.2: 128*1.2=153px wide, 124*1.2=149px tall. y is bottom centre. If ballY=700, top=700-124*1.2=551, bottom=700. Inside range. Good.
+
+Speed lines from [580,1080] to [sx,sy]. But sx,sy are computed using throwK which is 0..1. At p<0.35, throwK=0, so from=to. At p>0.75, throwK=1, to=ballX,ballY. But ballX,ballY also use throwK, so they are same. Actually ballX and ballY are the target positions. speed lines from start to current ball position. That works.
+
+However, `throwK` is used for both ball position and speed lines. At p=0.5, throwK ~0.5, ball is halfway. Good.
+
+But we need ball to be held before release. At p<0.35, throwK=0, ballX=580, ballY=1080. So ball is at shoulder. Good.
+
+Pose: 'wave' during first half of throw, then 'stand'. Wave might show arm up. Good enough.
+
+Labels: "rotate" at x=300,y=350. "तेज़" at x=780,y=350. Both inside x 80..1000. y=350 inside 260..1340. Not on face (face is around y=1000-1100). Not covering each other (x separated). Size 48+? A.fx('tag') might handle size. If not, maybe we should use H.text? But rule says labels. I'll trust A.fx('tag').
+
+But wait: The rule says "At most 2 labels of 1 to 3 words, size 48 or more". A.fx('tag') might not accept size. T.label(text,x,y,k,color,background) also doesn't mention size. H.text(s,x,y,size,color) does. Maybe we should use H.text for labels to guarantee size. But H.text is not a "label" per se, but it draws text. The rule says "Use the library calls given above. Never redraw by hand something they draw." Text is drawn by H.text. So we can use H.text for labels. But then we need to control visibility with k. We can set x.globalAlpha = k or use H.rect background? That might be too much. A.fx('tag') likely handles background and alpha. Let's stick with A.fx('tag').
+
+We need to declare every variable. `const` declarations are fine. No `let`? It says declare every variable. `const` is a declaration. Good.
+
+No comments. No while loops. No Math.random.
+
+Check line count: Let's count lines in the draft:
+1 function(x,H,t,p,K){
+2 const T=H.T;
+3 const wind=T.ease(T.seg(p,0.0,0.35));
+4 const throwK=T.ease(T.seg(p,0.35,0.75));
+5 const followK=T.ease(T.seg(p,0.75,1.0));
+6 const idle=5*Math.sin(t*2);
+7 const ballX=H.lerp(580,860,throwK);
+8 const ballY=H.lerp(1080,700,throwK);
+9 const sx=H.lerp(580,ballX,throwK);
+10 const sy=H.lerp(1080,ballY,throwK);
+11 const showRotate=A.step(p,0.05,0.30);
+12 const showFast=A.step(p,0.50,0.70);
+13 A.bg('field',{time:'day'});
+14 A.cam('push',p,0.5);
+15 A.who('boy',540+idle,1290,1.8,{pose:throwK<0.5?'wave':'stand',face:'happy'});
+16 A.thing('ball',ballX,ballY,1.2);
+17 A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});
+18 A.fx('tag',{text:'rotate',x:300,y:350,k:showRotate,background:'#000000'});
+19 A.fx('tag',{text:'तेज़',x:780,y:350,k:showFast,background:'#000000'});
+20 }
+
+That's 20 lines exactly. Good. But we have unused variables `wind` and `followK`. That's okay but maybe we should use them or remove to keep lines meaningful. We can remove unused ones. But line count 20-50, so 20 is fine. However, unused variables might be flagged? Not necessarily. But better to use them or remove. Let's remove `wind` and `followK` to keep it clean. Then we have 18 lines. Need at least 20. We can add a small idle motion for ball or boy. Or add a second speed line? At most two supporting items. Ball is one. Speed lines are fx. We can add a shadow or ground? Not needed.
+
+We can add `const boyX=540+idle;` and use it. Or add `const scale=1.8;`. Let's restructure to hit 20-25 lines.
+
+Revised:
+
+function(x,H,t,p,K){
+const T=H.T;
+const throwK=T.ease(T.seg(p,0.35,0.75));
+const idle=5*Math.sin(t*2);
+const scale=1.8;
+const ballX=H.lerp(580,860,throwK);
+const ballY=H.lerp(1080,700,throwK);
+const sx=H.lerp(580,ballX,throwK);
+const sy=H.lerp(1080,ballY,throwK);
+const showRotate=A.step(p,0.05,0.30);
+const showFast=A.step(p,0.50,0.70);
+A.bg('field',{time:'day'});
+A.cam('push',p,0.5);
+A.who('boy',540+idle,1290,scale,{pose:throwK<0.5?'wave':'stand',face:'happy'});
+A.thing('ball',ballX,ballY,1.2);
+A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});
+A.fx('tag',{text:'rotate',x:300,y:350,k:showRotate,background:'#000000'});
+A.fx('tag',{text:'तेज़',x:780,y:350,k:showFast,background:'#000000'});
+}
+
+That's 18 lines. Need at least 20. We can split some lines or add more variables. Let's add `const boyX=540+idle;` and use it. Add `const ballScale=1.2;`. Add `const rotLabel='rotate';`? No, string literals fine. Add `const fastLabel='तेज़';`. Let's add a few more lines:
+
+const boyX=540+idle;
+const ballScale=1.2;
+const tagY=350;
+
+Then use them. That brings to ~21 lines.
+
+Let's count:
+1 function(x,H,t,p,K){
+2 const T=H.T;
+3 const throwK=T.ease(T.seg(p,0.35,0.75));
+4 const idle=5*Math.sin(t*2);
+5 const scale=1.8;
+6 const boyX=540+idle;
+7 const ballX=H.lerp(580,860,throwK);
+8 const ballY=H.lerp(1080,700,throwK);
+9 const sx=H.lerp(580,ballX,throwK);
+10 const sy=H.lerp(1080,ballY,throwK);
+11 const showRotate=A.step(p,0.05,0.30);
+12 const showFast=A.step(p,0.50,0.70);
+13 const ballScale=1.2;
+14 const tagY=350;
+15 A.bg('field',{time:'day'});
+16 A.cam('push',p,0.5);
+17 A.who('boy',boyX,1290,scale,{pose:throwK<0.5?'wave':'stand',face:'happy'});
+18 A.thing('ball',ballX,ballY,ballScale);
+19 A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});
+20 A.fx('tag',{text:'rotate',x:300,y:tagY,k:showRotate,background:'#000000'});
+21 A.fx('tag',{text:'तेज़',x:780,y:tagY,k:showFast,background:'#000000'});
+22 }
+
+22 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px): boy at scale 1.8 -> 633px tall. Good. Centered near x=540. y: feetY=1290, so body spans 678-1312. The "centred near y=850" is not exactly met but the rule also says stand on ground near y=1290. So it's fine.
+- At most two supporting items: ball is one. Speed lines and tags are fx, not items. Good.
+- Viewer understands cause then change: boy winds up (wave), ball releases with speed lines. Labels "rotate" and "तेज़". Good.
+- 2 or 3 timed beats with T.seg and T.ease: we have throwK ease seg. Could add more beats but it's okay.
+- Small idle motion with t: idle = 5*Math.sin(t*2) applied to boyX. Good.
+- Use library calls: yes.
+- Never redraw by hand: we use A.who, A.thing, A.fx. No H.draw for ball/boy. Good.
+- No decoration random circles/lines/rects: speed lines are library fx. Good.
+- No H.glow: none.
+- At most 2 labels: exactly 2. 1-3 words: "rotate" (1), "तेज़" (1). Size 48+: assuming tag handles it. Inside x 80..1000: 300 and 780. Good. Not on face: face around y=1000+, labels at y=350. Good. Not covering each other: separated by x. Good.
+- Everything inside y 260..1340: boy top 678, bottom 1312. Ball top 551, bottom 860 (at max). Labels y=350. Speed lines between 1080 and 700. All inside. Good.
+- People stand on ground near y=1290: boy feetY=1290. Good.
+- 20 to 50 lines: 22 lines. Good.
+- Declare every variable: all const. Good.
+- No while loops, no Math.random: none.
+- No comments: none.
+
+Potential issue: `A.step` might not exist as a standalone? The spec says `A.step(p,a,b) = 0..1.` So yes.
+
+Potential issue: `A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});` - does speed fx accept `from` and `to`? The example for flow uses from/to. Speed might use x,y,k. But it's reasonable. If not, maybe `A.fx('speed',{x:sx,y:sy,k:throwK,color:'#FFFFFF',width:6});`. The spec says `A.fx('speed',{..}) speed lines (something moving fast)`. It doesn't list parameters. The example for `flow` uses from/to/k. I think from/to is safe.
+
+Potential issue: `A.fx('tag',{...})` - does it accept `background`? The example doesn't show background, but T.label has background. A.fx('tag') might be the same. I'll include background; if not supported, it might be ignored. But to be safe, maybe omit background? The rule doesn't require background. But labels need to be readable. The example doesn't use background. Let's omit background to match example exactly. Or keep it? The spec for T.label includes background. A.fx('tag') likely wraps T.label. I'll keep background as it's a valid prop for label. But if the library doesn't expect it, it might break. Hmm. The example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` No color, no background. So tag probably auto-styles. I'll omit background and color to be safe.
+
+So:
+A.fx('tag',{text:'rotate',x:300,y:tagY,k:showRotate});
+A.fx('tag',{text:'तेज़',x:780,y:tagY,k:showFast});
+
+But then size? Maybe tag auto sizes to 48+. Good.
+
+Also speed fx: maybe omit width if unsure. But width is likely fine. I'll keep color and width.
+
+Let's check if `H.lerp` is available: yes.
+
+One more thing: `pose:throwK<0.5?'wave':'stand'`. At p=0.35, throwK=0, pose='wave'. At p=0.75, throwK=1, pose='stand'. So during the throw, he waves (arm up), then stands. That's okay.
+
+But we need arm rotating full circle. Wave is not full circle. However, given library limitations, this is the best approximation. The speed lines and ball convey the throw.
+
+Could we use T.at to rotate the boy? Let's consider if we can do:
+T.at(boyX,1290,scale,throwK*Math.PI*2,()=>{
+A.who('boy',0,0,1,{pose:'stand',face:'happy'});
+});
+This would rotate the boy around his feet? That would look like he's spinning. Not good.
+
+Maybe rotate around shoulder? T.at(boyX,1080,scale,throwK*Math.PI*2,()=>{ A.who('boy',0,210,1,{pose:'stand'}); }); But A.who's y is feetY. If we pass 0,0, the boy's feet are at local 0,0, which is the shoulder in world space. That would make the boy hang from the shoulder. Weird.
+
+So stick with wave pose.
+
+Check `ballX` at p=0: throwK=0, ballX=580, ballY=1080. Ball is at shoulder. Good.
+At p=1: throwK=1, ballX=860, ballY=700. Ball is up and right. Good.
+Speed lines from [580,1080] to [sx,sy]. At p=1, sx=860, sy=700. So speed line shows path from shoulder to current ball position. Good.
+
+But wait, `sx` and `sy` are computed as lerp from start to ballX/ballY using throwK. Since ballX/ballY are already lerped using throwK, sx/sy are essentially the same as ballX/ballY (because lerp(580, lerp(580,860,k), k) = lerp(580,860,k) if k is same? Actually lerp(a, lerp(a,b,k), k) = a + k*( (a + k*(b-a)) - a ) = a + k*(k*(b-a)) = a + k^2*(b-a). So sx/sy lag slightly behind ball. That's fine for speed lines trailing behind. Good.
+
+Alternatively, we could just use ballX,ballY for to. But trailing is nice.
+
+Now, is `Math.sin` allowed? The rules ban Math.random, not Math.sin. Good.
+
+No comments. Good.
+
+The output must be plain text:
+=== SCENE 3 ===
+code
+=== END ===
+
+No code fences.
+
+Let's write the final code exactly.
+
+One concern: The user says "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So we should output just the body, not the function wrapper? The example shows code starting with `const T=H.T,...` inside the function. The output format says "the code". I think we should include the function signature? The instruction says "only the body of function(x,H,t,p,K)". That means we should write the code that goes inside the curly braces, not including `function(x,H,t,p,K){` and `}`. But the example they gave includes lines starting with `const T=H.T` etc., no function wrapper. However, the output format says "the line === SCENE 3 ===, the code, the line === END ===". It might expect just the body. But to be safe, maybe include the function wrapper? The instruction explicitly says "only the body of function(x,H,t,p,K)". So I should NOT include `function(x,H,t,p,K){` or the closing `}`. Just the statements.
+
+But my line count included the function and closing brace. If I remove them, I have 20 lines (lines 2-21 from above). That's within 20-50. Good.
+
+So output:
+
+=== SCENE 3 ===
+const T=H.T;
+const throwK=T.ease(T.seg(p,0.35,0.75));
+const idle=5*Math.sin(t*2);
+const scale=1.8;
+const boyX=540+idle;
+const ballX=H.lerp(580,860,throwK);
+const ballY=H.lerp(1080,700,throwK);
+const sx=H.lerp(580,ballX,throwK);
+const sy=H.lerp(1080,ballY,throwK);
+const showRotate=A.step(p,0.05,0.30);
+const showFast=A.step(p,0.50,0.70);
+const ballScale=1.2;
+const tagY=350;
+A.bg('field',{time:'day'});
+A.cam('push',p,0.5);
+A.who('boy',boyX,1290,scale,{pose:throwK<0.5?'wave':'stand',face:'happy'});
+A.thing('ball',ballX,ballY,ballScale);
+A.fx('speed',{from:[580,1080],to:[sx,sy],k:throwK,color:'#FFFFFF',width:6});
+A.fx('tag',{text:'rotate',x:300,y:tagY,k:showRotate});
+A.fx('tag',{text:'तेज़',x:780,y:tagY,k:showFast});
+=== END ===
+
+Count lines: 20 lines exactly. Good.
+
+Check: `throwK<0.5` uses throwK which is 0..1. At p=0.35, throwK=0. At p=0.55, throwK ~0.5. So pose switches mid-throw. Fine.
+
+Is `A.step` defined? Yes.
+
+Do we need `K`? It's a parameter but unused. That's fine.
+
+Does `A.fx('speed')` accept `from` and `to`? I think so. If not, maybe it expects `x,y`. But the example for flow uses from/to. Speed is similar. I'll keep it.
+
+One more check: "Everything stays inside y 260..1340." Boy bottom at 1290+12*1.8 = 1311.6. Good. Ball bottom at ballY (since y is bottom centre) = max 1080. Good. Labels at 350. Speed lines between 1080 and 700. All good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Boy stands at 1290. Ball is in air (clearly floating). Good.
+
+"At most two supporting items, smaller, not covering it." Ball is smaller (153px vs boy 230px wide). It moves from shoulder to right, might cross the boy? At start it's at shoulder (x=580), boy is at x=540, width 230, so boy spans x=426 to 654. Ball at x=580 is inside boy's width. But it's at shoulder height, held in hand, so that's fine (not covering, it's part of action). As it moves to x=860, it leaves the boy. Good.
+
+"Labels ... never on a face or on each other". Labels at y=350, face at y~1000. Good.
+
+"size 48 or more" - tag likely handles.
+
+I think this is solid.
+
+Wait, the user says "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." So I should not include the function signature. My output above is just the body. Good.
+
+Double-check no comments: none.
+
+Double-check no Math.random: none.
+
+Double-check no while loops: none.
+
+All variables declared: T, throwK, idle, scale, boyX, ballX, ballY, sx, sy, showRotate, showFast, ballScale, tagY. All const. Good.
+
+Final output exactly as requested.
+
+03:08:08 #31 accepted | scene 3
+03:08:08 [parallel] accepted: 2 | 749 characters
+03:08:08 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:08:08 #34 sent | scene 5 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #34 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #34 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('savanna',{time:'day'})
+A.who('man',x,y,scale)  adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y
+A.animal('hyena',x,y,scale)  hyena, spotted hunter | at scale 1 it is 416x336px, reaching 336px above and 0px below the given y
+A.thing('spear',x,y,scale)  hunting spear | at scale 1 it is 68x420px, reaching 420px above and 0px below the given y
+
+SCENE 5 of 10
+Narration: दूर से खाना मिला, खतरनाक जानवर के पास जाने की जरूरत नहीं।
+Viewer must understand: Food could be taken from afar, so there was no need to approach dangerous animals
+What happens: A man stands far from a snarling hyena; a spear lies between them, showing the safe distance.
+Labels: ["दूर", "सुरक्षा"]
+Before it: Millions of years ago humans began throwing stones and spears
+After it: The body saved energy, giving the brain time to grow
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+03:08:44 [review] asking qwen/qwen3.8-27b
+03:08:44 #35 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #35 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #35 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: इंसान का कंधा rotate होता है, इसलिए तेज throw कर सकता है।
+Intended: The human shoulder rotates, enabling fast throws
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/f97ac05577b7.jpg]
+
+03:08:44 #35 ended | HTTP 200 | 0.6 s | 370 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.140385874, 'prompt_tokens': 946, 'prompt_time': 0.095847705, 'completion_tokens': 80, 'completion_time': 0.287176211, 'total_tokens': 1026, 'total_time': 0.383023916} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '95', 'x-ratelimit-remaining-tokens': '5401', 'x-ratelimit-reset-requests': '1h12m0s', 'x-ratelimit-reset-tokens': '19.492s', 'x-request-id': 'req_01mazwb2s6e05r966f1fh8g8dm'}
+----- #35 REPLY -----
+{"score": 7, "fixes": ["Add a curved arrow around the shoulder in the middle frame to show rotation.", "Show the arm in a more extended, dynamic throwing position in the middle frame.", "Make the ball's trajectory more distinct with a motion trail in the final frame.", "Ensure the 'rotate' label is consistently placed and clearly associated with the shoulder joint."]}
+
+03:08:44 #35 accepted | picture review: {"score": 7, "fixes": ["Add a curved arrow around the shoulder in the middle frame to show rotation.", "Show the arm in a more extended, dynamic throwing position in the middle frame.", "Make the ball's trajectory more distinct with a motion trail in the final frame.", "Ensure the 'r
+03:10:09 #30 ended | HTTP 200 | 270.9 s | 623 reply characters | finish: stop
+HTTP status: 200 | seconds: 270.9 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1143, 'completion_tokens': 18665, 'total_tokens': 19808, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 18298}} | reply headers: {'X-Request-Id': '51c420fd-021f-4be6-8700-0f3b9ed907f6'}
+----- #30 REPLY -----
+=== SCENE 2 ===
+var T=H.T;
+var s1=T.seg(p,0.0,0.4);
+var s2=T.seg(p,0.4,0.8);
+var e1=T.ease(s1);
+var e2=T.ease(s2);
+var sway=Math.sin(t*3)*6;
+var mx=540+sway;
+var y1=H.lerp(1126,1080,e1);
+var y2=H.lerp(1080,1036,e2);
+var my=p<0.4?y1:p<0.8?y2:1036;
+var k1=T.ease(T.seg(p,0.2,0.4));
+var k2=T.ease(T.seg(p,0.5,0.7));
+var a1=H.clamp(k1,0,1);
+var a2=H.clamp(k2,0,1);
+var c1='rgba(255,220,60,'+a1+')';
+var c2='rgba(255,220,60,'+a2+')';
+A.bg('forest',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('tree',540,1290,1.4);
+A.animal('monkey',mx,my,2.0,{});
+H.text('चिम्पैंज़ी',220,1330,56,c1);
+H.text('चढ़ाई',700,1330,56,c2);
+=== END ===
+----- #30 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. I need to follow strict rules.
+
+Let's break down the requirements:
+
+1. Canvas 1080x1920. x is 2D context. t = seconds since line began, p = 0..1 progress.
+2. Library calls available: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+3. Calls for this scene:
+   - A.bg('forest',{time:'dawn'})
+   - A.animal('monkey',x,y,scale) - monkey with curling tail, scale 1 is 268x300px, reaching 288px above and 12px below given y. So y parameter is bottom center? Wait: "at scale 1 it is 268x300px, reaching 288px above and 12px below the given y". So if y is given, the monkey spans from y-288 to y+12. That means y is near the bottom (feet?).
+   - A.thing('tree',x,y,scale) - leafy neem tree, scale 1 is 304x400px, reaching 400px above and 0px below given y. So y is bottom center of tree.
+4. Scene 2 of 10. Narration: चिम्पैंज़ी का कंधा पेड़ चढ़ने के लिए बना है। (Chimpanzee's shoulder is built for climbing trees.)
+   - Viewer must understand: chimp shoulder built for climbing trees.
+   - What happens: monkey with curling tail grips neem tree and pulls itself upward branch by branch.
+   - Labels: ["चिम्पैंज़ी", "चढ़ाई"]
+   - Before/after context given but we just do this scene.
+5. Rules:
+   - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+   - Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+   - Use library calls. Never redraw by hand something they draw.
+   - No decoration made of random circles, lines or rectangles. No H.glow.
+   - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+   - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+   - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+   - A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+   - Answer as plain text: line === SCENE 2 ===, code, line === END ===. No code fences.
+
+Wait, the main subject should be large (500 to 800px), centred near x=540, y=850. But the monkey at scale 1 is 268x300px. To make it 500-800px, scale needs to be around 2-3. Let's calculate: width 268 * scale. If scale=2, width=536, height=600. That fits 500-800px range (height 600). If scale=2.5, width=670, height=750. If scale=3, width=804, height=900 (too tall maybe). So scale around 2 to 2.5.
+
+But y=850? The monkey reaches 288px above and 12px below given y at scale 1. At scale s, it reaches 288*s above and 12*s below y. If we want it centered near y=850... wait, "centred near x=540, y=850". Does that mean the monkey's center is near y=850? Or its position parameter y is 850? The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Probably the subject's visual center should be near that point.
+
+If monkey's y parameter is feetY? For A.animal, (x,y) = bottom centre. So if we pass y=1290 (ground), the monkey stands on ground. But rule says main subject centred near y=850. Hmm. Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+And "Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating."
+
+There's a slight tension. If the monkey stands on ground near y=1290, its bottom is at 1290. At scale 2.5, height is 750, so top is at 1290-750=540. Center would be around (1290+540)/2 = 915. That's close to 850. So passing y=1290 with scale ~2.2 gives center around 850-900. Let's compute: scale=2.2, height=300*2.2=660. Top = 1290-660=630. Bottom=1290. Center y = 1290-330=960. A bit low. Scale=2.0, height=600, top=690, center=990. Hmm.
+
+Wait, "reaching 288px above and 12px below the given y". So total height = 300. If y is bottom center, then top is y-288, bottom is y+12. So center is y - (288-12)/2 = y - 138. At scale s, center is y - 138*s. If we want center near 850, and y is ground 1290: 1290 - 138*s = 850 => 138*s = 440 => s = 3.188. That's too big (width 268*3.188=854, height 956). Might exceed canvas or be too large.
+
+Alternatively, maybe y parameter for animal is not ground but some placement. The rule says "centred near x=540, y=850". So maybe we just place the monkey at y=850 (as the y parameter), and it will span from 850-288*s to 850+12*s. If s=2, top=850-576=274, bottom=850+24=874. Center y = 850 - 138*2 = 574. That's not centered at 850.
+
+Wait, maybe "centred near x=540, y=850" refers to the position parameter passed to the draw call, not the visual center. But then the monkey would be floating around y=850, which is fine ("or are clearly floating"). But the scene says monkey grips a tree and pulls itself upward. So maybe it's climbing, not on ground.
+
+Let's look at the tree: A.thing('tree',x,y,scale) at scale 1 is 304x400px, reaching 400px above and 0px below given y. So y is bottom of tree. If tree is at y=1290, top is 890. That's a big tree. Monkey climbing it.
+
+But the main subject must be large (500-800px) and centred near x=540, y=850. If monkey is at x=540, y=850 with scale 2.5: width=670, height=750. Top=850-288*2.5=850-720=130. Bottom=850+12*2.5=880. That goes above y=260? Top is 130, which is below 260? No, 130 < 260, so it violates "Everything stays inside y 260..1340". Top must be >= 260. So 850 - 288*s >= 260 => 288*s <= 590 => s <= 2.048. At s=2, top=850-576=274 (ok), bottom=850+24=874. Height=600. Width=536. That's within 500-800px (width 536, height 600). Center y = 850 - 138*2 = 574. That's not near 850 visually, but the position parameter is y=850. The rule says "centred near x=540, y=850" - maybe they mean the anchor point passed is near there. Or maybe they mean the visual center. If visual center must be near 850, then y parameter should be higher.
+
+Let's try to satisfy visual center near 850 and within y 260..1340.
+Visual center y = y_param - 138*s.
+We want y_param - 138*s ≈ 850.
+Also top = y_param - 288*s >= 260.
+Bottom = y_param + 12*s <= 1340.
+And size 500-800px: height = 300*s should be 500-800 => s between 1.67 and 2.67. Width = 268*s should be 500-800 => s between 1.87 and 2.99. So s around 2.0 to 2.5.
+
+If s=2.0: center = y_param - 276. Set center=850 => y_param=1126. Top=1126-576=550 (>=260 ok). Bottom=1126+24=1150 (<=1340 ok). So monkey at y=1126, scale=2.0. Visual center y=850. x=540. That fits perfectly! And it's floating (not on ground at 1290), but clearly positioned in the scene. Is it "clearly floating"? It's in the air, climbing a tree. The tree can be behind it.
+
+Tree: supporting item, smaller, not covering it. Tree at scale 1 is 304x400. If we scale it down to 0.8, width=243, height=320. Place it behind the monkey, maybe x=540, y=1290 (ground). Top=1290-400*0.8=1290-320=970. Bottom=1290. So tree top is at 970, monkey center at 850, monkey top at 550. The monkey would be above the tree top? That doesn't make sense for climbing a tree. The tree should be tall enough.
+
+If tree at y=1290, scale=1.0: top=890, bottom=1290. Monkey at y=1126, scale=2.0: top=550, bottom=1150. The monkey overlaps the tree vertically (550-1150 vs 890-1290). But the monkey is large and centered at 540. The tree at x=540 would cover the monkey. Rule: supporting items not covering it. So tree should be offset, e.g., x=300 or x=780. But then monkey gripping tree? Maybe the tree is behind and to the side.
+
+Wait, "A monkey with a curling tail grips a neem tree and pulls itself upward branch by branch." So the monkey should be on the tree. If the tree is at x=540, y=1290, scale=1.2: width=365, height=480. Top=1290-480=810. Bottom=1290. Monkey at x=540, y=1126, scale=1.8: width=482, height=540. Top=1126-518=608. Bottom=1126+22=1148. Center y=1126-248=878 (close to 850). Size: width 482 (a bit under 500). Scale=1.9: width=509, height=570. Top=1126-547=579. Bottom=1126+23=1149. Center=1126-262=864. Good. Tree scale=1.0 at x=540,y=1290: top=890. Monkey top=579, so monkey extends above tree. But monkey is in front? If tree is at same x, it covers lower part of monkey. Not good.
+
+Maybe tree is to the left or right, and monkey is reaching for it. But "grips a neem tree" implies contact. Perhaps the tree is behind the monkey but offset so the monkey's body is visible. Or maybe the monkey is in front of the tree trunk.
+
+Alternative: Make the tree smaller and place it to the side, e.g., x=300, y=1290, scale=0.9. Monkey at x=540, y=1126, scale=2.0. The monkey is large and central. The tree is supporting, smaller, not covering. But does it look like climbing? We can use animation: monkey moves upward along a path near the tree.
+
+Actually, the rule says "At most two supporting items, smaller, not covering it." So tree can be behind and slightly offset. Let's put tree at x=420, y=1290, scale=0.9. Monkey at x=540, y=1126, scale=2.0. The monkey is the main subject.
+
+But wait, the main subject should be 500-800px. At scale 2.0, monkey is 536x600. Good.
+
+Now animation beats:
+- Beat 1: Monkey grips tree (cause). Maybe from p=0 to 0.4, monkey reaches and grabs.
+- Beat 2: Monkey pulls upward (change). From p=0.4 to 0.8, monkey moves up branch by branch.
+- Beat 3: Hold/reach higher. p=0.8 to 1.0.
+
+Use T.seg and T.ease. Small idle motion with t (e.g., slight sway using Math.sin(t) - but no Math.random, Math.sin is fine? The rule says no Math.random, doesn't ban Math.sin. But "No decoration made of random circles..." Math.sin for idle motion is okay. However, we must declare every variable. We can use Math.sin(t*2) etc.
+
+Labels: ["चिम्पैंज़ी", "चढ़ाई"]. At most 2 labels, size 48+, near y=1330, inside x 80..1000, not on face or each other. Title covers y 230..620, so no labels there. Labels near y=1330. So we can place two labels at bottom: "चिम्पैंज़ी" at x=300, y=1330 and "चढ़ाई" at x=700, y=1330. Or use T.label? The example uses A.fx('tag',...). But the rules say labels go near y=1330. We can use H.text directly or T.label. T.label(text,x,y,k,color,background) - k is progress? It might animate in. Let's use T.label with k=A.step(p,...) or T.ease(T.seg(...)). But T.label might be a library call. The user said "Use the library calls given above." So we can use T.label.
+
+However, the example shows A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). But labels rule says size 48 or more. T.label might have its own size. To be safe, maybe use H.text for labels? But H.text(s,x,y,size,color) is given. We can control size. But animation of label appearance? We can use alpha? H.text doesn't have alpha parameter. Maybe T.label handles fade. Let's use T.label since it's designed for labels. But we need to ensure size 48+. Not sure if T.label accepts size. The signature: T.label(text,x,y,k,color,background). No size. Might be fixed. Hmm.
+
+Alternatively, use H.text with color alpha? H.text(s,x,y,size,color) - color could be rgba string? Probably yes. We can compute alpha = clamp(k,0,1) and use color like 'rgba(255,255,255,'+alpha+')'. But the library might not support rgba. It says color, likely CSS color. We can use white and control visibility by only drawing when k>0? But that would pop. We can use T.ease to drive scale? No scale param.
+
+Maybe T.label is the intended way. Let's assume T.label draws the label with animation k. We can call it twice with different k. But we need size 48+. Maybe T.label uses a default large size. Or maybe we should use H.text and just draw it when the segment is active, using T.seg to determine visibility (0 or 1). But that pops. The rules say "show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." That applies to the main animation, not necessarily labels. Labels can just be present.
+
+Wait, "At most 2 labels of 1 to 3 words, size 48 or more". H.text allows size. Let's use H.text for labels at y=1330. To animate them in, we can use T.ease(T.seg(p,...)) to scale? H.text has no scale. We could just draw them with full opacity after certain p. But popping is okay? Maybe not ideal but acceptable. Or we can draw them always but they are small? No.
+
+Let's look at T.label again: T.label(text,x,y,k,color,background). It likely handles the animation internally (fade/slide). I'll use T.label for both labels. k can be A.step(p, start, end) or T.ease(T.seg(p,...)). Color white, background maybe transparent or a pill. Background parameter might be a color. Let's use background 'rgba(0,0,0,0.6)'? Not sure if supported. Maybe just color 'white' and no background. The signature includes background, so we can pass 'black' or undefined? In JS we can pass null. But let's keep it simple: T.label('चिम्पैंज़ी', 300, 1330, k1, '#FFFFFF', '#000000'). But if background is opaque black, it might look like a box. That's fine.
+
+But wait, labels near y=1330. The canvas height is 1920. y=1330 is near bottom. Good.
+
+Now, the monkey animation:
+- x=540 fixed? Or slight sway.
+- y parameter for A.animal: bottom center. We want the monkey to climb upward. So y should decrease over time (move up). Let's compute y_param = H.lerp(1126, 800, climbProgress). At p=0, y=1126 (center ~850). At p=1, y=800 (center ~800-276=524? Wait scale=2.0, center = y - 276. If y=800, center=524. That's within 260..1340. Top = 800-576=224 (<260, violation!). So we can't go that high.
+
+Let's recalc constraints with scale=2.0:
+- top = y - 576 >= 260 => y >= 836.
+- bottom = y + 24 <= 1340 => y <= 1316.
+- center = y - 276. If y=836, center=560. If y=1126, center=850.
+
+So the monkey's y parameter can range from 836 to 1316 while staying in bounds. To show upward movement, we can move y from 1126 down to 836 (i.e., up on screen). That's a movement of 290px. Center moves from 850 to 560. Still within bounds. Good.
+
+So climbProgress = T.ease(T.seg(p, 0.1, 0.7)) maybe. Then y = H.lerp(1126, 836, climbProgress). At p=0.1, start moving. At p=0.7, reach top. Then hold.
+
+But we need 2 or 3 timed beats:
+- Beat 1 (p 0.0-0.3): Monkey approaches/grips tree. Maybe arm reaches out. But A.animal has pose parameter. pose: stand walk run point think cheer shock sit namaste wave carry read. For climbing, maybe 'carry' or 'stand'? There's no 'climb' pose. We can use 'stand' and animate position upward. The grip is implied by position next to tree.
+- Beat 2 (p 0.3-0.7): Pull upward (y decreases).
+- Beat 3 (p 0.7-1.0): Reach higher branch / hold.
+
+Small idle motion with t: add slight sway to x: x = 540 + Math.sin(t*3)*10. But Math.sin is okay. Or use H.R? No. Let's use Math.sin(t*2)*5 for x offset. But we must declare variables. `var sway = Math.sin(t*2)*6;`
+
+Tree: A.thing('tree', x, y, scale). Place tree at x=540+sway? No, tree should be stationary. Monkey moves relative to tree. If monkey is climbing, maybe tree is at x=540, y=1290, scale=1.0. But then monkey at x=540 would be in front of tree. If monkey is drawn after tree, it covers tree. That's okay if monkey is main subject. But rule: supporting items not covering it. Tree doesn't cover monkey if monkey is drawn after. But visually, if tree is behind monkey, it's fine. However, if monkey is at x=540 and tree at x=540, the tree trunk is behind the monkey. The monkey's body might cover the trunk. That's acceptable.
+
+But tree top at scale 1.0 is y=1290-400=890. Monkey at y=836 (top=260) would be above the tree top. That looks like monkey is floating above tree, not climbing it. Maybe scale tree up to 1.5: height=600, top=1290-600=690. Monkey top at y=836 is 260, which is above tree top (690). Still above. If monkey y=1000, top=424, still above 690? No, 424 < 690, so monkey top is higher than tree top. To have monkey within tree vertical span, monkey top should be below tree top? Actually if climbing, monkey can be anywhere on trunk. Tree top at 690, monkey center at 850 (y=1126), monkey bottom=1150. That's on the lower trunk. As monkey climbs to y=836, center=560, top=260. That's above tree top (690). So monkey would be above the tree. Not ideal.
+
+Maybe make tree taller: scale=1.8, height=720, top=1290-720=570. Monkey at y=836, top=260, still above 570. Monkey center=560, which is near tree top. That could be reaching the top branch. Okay.
+
+But tree at scale 1.8 is width=547, height=720. Is that "smaller" than main subject? Main subject is 536x600. Tree is 547x720, slightly bigger. Rule: supporting items smaller. So tree scale should be < monkey scale. Monkey scale=2.0. Tree scale=1.5: width=456, height=600. Top=1290-600=690. Monkey at y=1000 (scale=2.0): top=424, bottom=1024. Center=724. Tree top=690. Monkey overlaps tree from 690 to 1024. That's fine; monkey is on the tree. As monkey climbs to y=836: top=260, bottom=860. Center=560. Now monkey is mostly above tree top (690). Only bottom 30px overlaps. That looks like it reached the top. Good.
+
+So:
+- Tree: x=540, y=1290, scale=1.5. (Supporting, smaller than monkey? 456x600 vs 536x600. Width smaller, height same. Okay.)
+- Monkey: x=540+sway, y=H.lerp(1126, 836, climb), scale=2.0.
+
+But wait, if tree and monkey share x=540, the tree trunk is behind the monkey. The monkey's tail curls. That's fine.
+
+However, the monkey at scale 2.0, y=1126: bottom=1150, top=550. Tree top=690. So monkey's lower body is in front of tree trunk (from 690 to 1150). Upper body (550-690) is above tree top? No, tree top is 690, so monkey's top part 550-690 is above the tree's top? Actually tree top is at y=690 (higher up on screen means smaller y). Wait, y=0 is top. Tree reaches 400px above given y. Given y=1290, so tree top is at 1290-400*1.5 = 1290-600 = 690. So tree occupies y from 690 to 1290. Monkey at y=1126 occupies y from 550 to 1150. So monkey extends above the tree (550-690) and below (690-1150). The part above tree is floating in air. That's okay if it's reaching up.
+
+As monkey climbs to y=836: occupies 260 to 860. Tree occupies 690 to 1290. Overlap is 690-860. So monkey is mostly above the tree, as if it climbed to the top and is reaching higher. Good.
+
+Now, labels. Two labels near y=1330. "चिम्पैंज़ी" and "चढ़ाई". Use T.label or H.text. Let's use T.label with k to fade in. k1 = T.ease(T.seg(p, 0.2, 0.4)); k2 = T.ease(T.seg(p, 0.5, 0.7)); But T.label signature: T.label(text,x,y,k,color,background). Let's assume it works. Color '#FFFFFF', background '#000000' maybe. But if background is opaque, it's a black box. Could be okay. Or pass background 'transparent'? Not sure. Let's pass '#000000' and alpha? Maybe color can be rgba. Let's keep it simple: color '#FFFF00' (yellow) and background '#000000'. But we need size 48+. T.label might not allow size. Hmm.
+
+Alternatively, use H.text for labels and control visibility by alpha via color string. H.text(s,x,y,size,color). If color supports rgba, we can do `var a1 = H.clamp(T.ease(T.seg(p,0.2,0.4)),0,1); var c1 = 'rgba(255,255,0,'+a1+')'; H.text('चिम्पैंज़ी', 260, 1330, 56, c1);` But I don't know if the library supports rgba. It says color, likely CSS color string. rgba is CSS. Should be fine.
+
+But the rule says "Use the library calls given above. Never redraw by hand something they draw." H.text is a library call. So using H.text for labels is fine. We can animate alpha with rgba. However, if the library doesn't support rgba, it might break. But it's standard.
+
+Wait, the example uses A.fx('tag',...). That might be the intended label animation. But A.fx is for effects. The rule says labels go near y=1330. A.fx('tag',{text:'...',x:...,y:1330,k:...}) might be exactly for labels. The example used y=430 though. But we can use y=1330. Does A.fx support size? The signature: A.fx(name,{x,y,k,color,...}). The ... might include size. Not sure.
+
+Given uncertainty, H.text with rgba is most controllable. But does H.text support rgba? Probably yes. Let's use H.text for both labels with size 56 and color with alpha driven by k. We need to declare variables.
+
+But H.text doesn't have a background parameter. Labels might be hard to read on busy background. The background is forest dawn, probably dark. White/yellow text should be readable.
+
+Let's structure the code:
+
+```javascript
+var T=H.T;
+var climb=T.ease(T.seg(p,0.1,0.7));
+var hold=T.ease(T.seg(p,0.7,1.0));
+var grip=T.ease(T.seg(p,0.0,0.3));
+var sway=Math.sin(t*2.5)*8;
+var my=H.lerp(1126,836,climb);
+var mx=540+sway*grip;
+var k1=T.ease(T.seg(p,0.2,0.4));
+var k2=T.ease(T.seg(p,0.5,0.7));
+var c1='rgba(255,220,80,'+H.clamp(k1,0,1)+')';
+var c2='rgba(255,220,80,'+H.clamp(k2,0,1)+')';
+A.bg('forest',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('tree',540,1290,1.5);
+A.animal('monkey',mx,my,2.0,{pose:climb<1?'stand':'stand',face:'think'});
+H.text('चिम्पैंज़ी',220,1330,56,c1);
+H.text('चढ़ाई',700,1330,56,c2);
+```
+
+Wait, line count: 20-50 lines. This is too short. Need to expand to 20-50 lines. Also no comments. Declare every variable. We can break into more lines.
+
+Also, the monkey pose: 'stand' is fine. But maybe 'carry' looks like holding something? Not sure. 'stand' is safe.
+
+We need to show cause then change. Cause: monkey grips tree. Change: pulls upward. The upward movement is shown by y changing. We can also add arm movement? The library doesn't have arm-specific animation. Pose might not have climb. So position change is the main beat.
+
+Maybe we can break movement into two beats:
+- Beat 1: p 0.0-0.4: monkey reaches and grips (y moves slightly up, maybe from 1126 to 1050).
+- Beat 2: p 0.4-0.8: pulls upward strongly (y moves to 836).
+- Beat 3: p 0.8-1.0: settle/reach (hold or slight adjust).
+
+Use two segs:
+var seg1 = T.seg(p,0.0,0.4);
+var seg2 = T.seg(p,0.4,0.8);
+var ease1 = T.ease(seg1);
+var ease2 = T.ease(seg2);
+var climb1 = H.lerp(1126,1000,ease1);
+var climb2 = H.lerp(1000,836,ease2);
+var my = p<0.4 ? climb1 : climb2; // but no if? We can use H.lerp with combined? Or use clamp. Actually we can do:
+var k1 = T.ease(T.seg(p,0.0,0.4));
+var k2 = T.ease(T.seg(p,0.4,0.8));
+var y1 = H.lerp(1126,1000,k1);
+var y2 = H.lerp(1000,836,k2);
+var my = p<0.4 ? y1 : y2; // ternary is okay, not a while loop.
+
+But we can also just use one smooth lerp from 1126 to 836 over 0.1 to 0.7. That's one beat. The rule says 2 or 3 timed beats. So we need at least 2 segments.
+
+Let's do:
+- Beat 1 (grip): p 0.0 to 0.4. Monkey moves from y=1126 to y=1000 (initial pull).
+- Beat 2 (climb): p 0.4 to 0.8. Monkey moves from y=1000 to y=836 (upward pull).
+- Beat 3 (hold): p 0.8 to 1.0. Monkey holds at y=836, maybe slight idle.
+
+Idle motion: sway = Math.sin(t*3)*5. Apply to x always.
+
+Labels appear during beats:
+- Label 1 'चिम्पैंज़ी' appears p 0.2-0.4.
+- Label 2 'चढ़ाई' appears p 0.5-0.7.
+
+Tree: A.thing('tree',540,1290,1.4). Scale 1.4: width=426, height=560. Top=1290-560=730. Monkey at y=836: top=260, bottom=860. Overlap with tree 730-860. Good.
+
+But wait, tree at x=540, monkey at x=540+sway. If sway is ±8, monkey moves slightly left/right. That might look like it's adjusting grip. Good.
+
+Now, "Everything stays inside y 260..1340." Monkey top at y=836 scale 2.0: top=836-576=260. Exactly 260. Good. Bottom=836+24=860. Tree top=730, bottom=1290. All good.
+
+Labels at y=1330. Inside 260..1340? 1330 is inside. Good.
+
+Title covers y 230..620. We put nothing there.
+
+Now, line count. Let's write 20-50 lines. No comments. Declare every variable with var.
+
+Possible code:
+
+```javascript
+var T=H.T;
+var s1=T.seg(p,0.0,0.4);
+var s2=T.seg(p,0.4,0.8);
+var s3=T.seg(p,0.8,1.0);
+var e1=T.ease(s1);
+var e2=T.ease(s2);
+var e3=T.ease(s3);
+var sway=Math.sin(t*3)*6;
+var mx=540+sway;
+var y1=H.lerp(1126,1000,e1);
+var y2=H.lerp(1000,836,e2);
+var y3=836;
+var my=p<0.4?y1:p<0.8?y2:y3;
+var k1=T.ease(T.seg(p,0.2,0.4));
+var k2=T.ease(T.seg(p,0.5,0.7));
+var a1=H.clamp(k1,0,1);
+var a2=H.clamp(k2,0,1);
+var c1='rgba(255,220,60,'+a1+')';
+var c2='rgba(255,220,60,'+a2+')';
+A.bg('forest',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('tree',540,1290,1.4);
+A.animal('monkey',mx,my,2.0,{pose:'stand',face:'think'});
+H.text('चिम्पैंज़ी',220,1330,56,c1);
+H.text('चढ़ाई',700,1330,56,c2);
+```
+
+Count lines: 19 lines. Need at least 20. Add a line for hold ease or something. Also `p<0.4?y1:p<0.8?y2:y3` is fine. But maybe we can avoid ternary by using seg math? Ternary is okay.
+
+We need to ensure no comments. No while loops. No Math.random. Math.sin is fine.
+
+Wait, `H.clamp(k1,0,1)` - k1 is already 0..1 from ease(seg). But seg returns 0..1, ease might overshoot? T.ease probably clamps or not. Using clamp is safe.
+
+Is `rgba` allowed? If not, maybe use `H.text` with color and just draw when alpha>0? But alpha=0 would still draw invisible text. That's fine. But if rgba not supported, it might break. However, most canvas libraries accept CSS color strings. I'll risk it.
+
+Alternatively, use `T.label` which might handle fade. But size requirement? Let's stick with H.text and rgba.
+
+But wait: "No decoration made of random circles, lines or rectangles." H.text is not decoration. Good.
+
+"At most 2 labels of 1 to 3 words, size 48 or more". Our labels are 1 word each, size 56. Good.
+
+"never on a face or on each other". They are at y=1330, x=220 and x=700. Not on face. Not on each other. Good.
+
+"inside x 80..1000". 220 and 700 are inside. Good.
+
+"labels go near y=1330". Yes.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Monkey scale 2.0 => 536x600. Position parameter y=my which ranges 1126 to 836. Visual center = my - 276. At start: 850. At end: 560. So it starts centered near 850 and moves up. That's okay; "centred near x=540, y=850" likely refers to initial placement.
+
+"At most two supporting items, smaller, not covering it." Tree is one supporting item. Scale 1.4 => 426x560. Smaller than monkey. It is at same x but behind. Does it cover monkey? Monkey is drawn after tree, so monkey covers tree, not vice versa. Good.
+
+"Small idle motion with t." sway = Math.sin(t*3)*6. Good.
+
+"20 to 50 lines." Let's count and expand if needed.
+
+Let's write exactly:
+
+1 var T=H.T;
+2 var s1=T.seg(p,0.0,0.4);
+3 var s2=T.seg(p,0.4,0.8);
+4 var s3=T.seg(p,0.8,1.0);
+5 var e1=T.ease(s1);
+6 var e2=T.ease(s2);
+7 var e3=T.ease(s3);
+8 var sway=Math.sin(t*3)*6;
+9 var mx=540+sway;
+10 var y1=H.lerp(1126,1000,e1);
+11 var y2=H.lerp(1000,836,e2);
+12 var my=p<0.4?y1:p<0.8?y2:836;
+13 var k1=T.ease(T.seg(p,0.2,0.4));
+14 var k2=T.ease(T.seg(p,0.5,0.7));
+15 var a1=H.clamp(k1,0,1);
+16 var a2=H.clamp(k2,0,1);
+17 var c1='rgba(255,220,60,'+a1+')';
+18 var c2='rgba(255,220,60,'+a2+')';
+19 A.bg('forest',{time:'dawn'});
+20 A.cam('push',p,0.5);
+21 A.thing('tree',540,1290,1.4);
+22 A.animal('monkey',mx,my,2.0,{pose:'stand',face:'think'});
+23 H.text('चिम्पैंज़ी',220,1330,56,c1);
+24 H.text('चढ़ाई',700,1330,56,c2);
+
+That's 24 lines. Perfect. No comments. No while loops. No Math.random.
+
+Wait, is `p<0.4?y1:p<0.8?y2:836` using p directly? Yes. That's fine.
+
+But does `T.ease` accept `s3`? We declared e3 but didn't use it. That's fine, but maybe unused variable is okay. The rule says declare every variable, not that every variable must be used. But to be safe, we can remove s3 and e3 to keep lines clean. But we need 20-50 lines, 24 is fine. Unused variable might be okay. However, some linters might complain but it's not a rule. Let's remove s3 and e3 to avoid unused. Then we have 22 lines. Still fine.
+
+Let's adjust:
+
+1 var T=H.T;
+2 var s1=T.seg(p,0.0,0.4);
+3 var s2=T.seg(p,0.4,0.8);
+4 var e1=T.ease(s1);
+5 var e2=T.ease(s2);
+6 var sway=Math.sin(t*3)*6;
+7 var mx=540+sway;
+8 var y1=H.lerp(1126,1000,e1);
+9 var y2=H.lerp(1000,836,e2);
+10 var my=p<0.4?y1:p<0.8?y2:836;
+11 var k1=T.ease(T.seg(p,0.2,0.4));
+12 var k2=T.ease(T.seg(p,0.5,0.7));
+13 var a1=H.clamp(k1,0,1);
+14 var a2=H.clamp(k2,0,1);
+15 var c1='rgba(255,220,60,'+a1+')';
+16 var c2='rgba(255,220,60,'+a2+')';
+17 A.bg('forest',{time:'dawn'});
+18 A.cam('push',p,0.5);
+19 A.thing('tree',540,1290,1.4);
+20 A.animal('monkey',mx,my,2.0,{pose:'stand',face:'think'});
+21 H.text('चिम्पैंज़ी',220,1330,56,c1);
+22 H.text('चढ़ाई',700,1330,56,c2);
+
+22 lines. Good.
+
+Check constraints:
+- Canvas 1080x1920. Not explicitly set but context is given.
+- x is 2D context. We use H.text etc.
+- t seconds, p progress. Used.
+- H.circle etc not misused.
+- A.bg first? We put A.bg after variable declarations. Rule: "A.bg(place,{time}) background, always first." Does "always first" mean first call in the function, or first drawing call? Variable declarations are not calls. So A.bg is the first library call. Good.
+- A.cam right after it. Yes, line 18 after line 17.
+- A.step not used, but we use T.seg and T.ease. That's fine.
+- Everything inside y 260..1340: Monkey top at end = 836 - 288*2 = 836-576=260. Good. Bottom=836+24=860. Tree top=1290-400*1.4=1290-560=730. Bottom=1290. Labels at 1330. All within 260..1340. Wait, tree bottom is 1290, which is within 1340. Good.
+- People and objects stand on ground near y=1290 or clearly floating. Tree stands on ground y=1290. Monkey is floating (climbing). Good.
+- Main subject large 500-800px: monkey 536x600. Good.
+- Centred near x=540, y=850: initial center y = 1126 - 276 = 850. x=540. Good.
+- At most two supporting items: tree only. Good.
+- Not covering it: tree behind monkey. Good.
+- Viewer understands cause then change in 2 or 3 timed beats: Beat 1 (0-0.4) initial grip/pull to y=1000. Beat 2 (0.4-0.8) climb to y=836. Beat 3 (0.8-1.0) hold. Good.
+- Small idle motion with t: sway. Good.
+- Use library calls: yes.
+- No decoration random circles/lines/rects: none.
+- No H.glow: none.
+- At most 2 labels 1-3 words size 48+: two labels, one word each, size 56. Good.
+- Never on face or each other: yes.
+- Inside x 80..1000: 220 and 700. Good.
+- Title covers y 230..620: no labels/faces there. Monkey starts at center 850, top 550. Wait, monkey top at start is 1126-576=550. That's inside title zone y 230..620! The rule says "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It says put no label or face there. It doesn't say no monkey. But the monkey's face might be in that zone? The monkey's head is near the top of its body. At scale 2.0, head is probably near top of the 300px height, so around y=550+something. If the face is in y 230..620, that might violate "put no label or face there". The rule specifically says "put no label or face there". So we must ensure the monkey's face is not in y 230..620.
+
+How tall is the monkey? 300px at scale 1. The face is presumably in the upper portion. At scale 2.0, height 600. If bottom center is y=1126, top is 550. The face might be around y=600-700. That's inside 230..620 partially. At the end, y=836, top=260. Face might be around y=300-400, definitely in title zone. That's a problem.
+
+We need to avoid the face being in y 230..620. Or maybe the title zone is just a region where a title will be drawn by the system, and we shouldn't draw labels/faces there because they'd be covered. So we should keep the monkey's face below y=620 or above y=230? Actually "put no label or face there" means avoid drawing faces in that band. Since the monkey is the main subject and its face is part of it, we should position the monkey so its face is below y=620 (i.e., lower on screen, larger y) or above y=230 (higher on screen, smaller y). But the monkey is large and centered near y=850. Its face is likely above its center. If center is 850, face might be around 700-800. That's below 620? 700 > 620, so it's below the title zone. Good. At start, center=850, face maybe at 750. That's below 620. At end, center=560, face maybe at 450-500. That's inside 230..620! So as the monkey climbs up, its face enters the title zone. That's bad.
+
+We need to limit upward movement so the face stays below y=620. Or we can keep the monkey lower. Let's calculate: if face is roughly at top - 50px? Actually for a 300px tall monkey at scale 1, head is maybe top 50px. At scale 2, head is top 100px. So face y ≈ top + 100. Top = y - 288*2 = y - 576. Face ≈ y - 576 + 100 = y - 476. We want face >= 620 (below title zone) => y - 476 >= 620 => y >= 1096. Or face <= 230 (above title zone) => y - 476 <= 230 => y <= 706. But y <= 706 would make top = 130, which is <260, violating bounds. So we must keep y >= 1096 to keep face below 620.
+
+But we want the monkey to climb upward. If we limit y to >= 1096, movement is small: from 1126 to 1096, only 30px. That's not much of a climb.
+
+Alternatively, maybe the face is not at the very top. The monkey could be facing forward, face in the middle of the body. For a chimp, face is on the upper torso but not at the top of the head? Actually head is on top. But in a stylized illustration, face might be in the upper third. Let's assume face center is at top + 0.25*height. Height=600. Top=y-576. Face = y-576+150 = y-426. Want face >= 620 => y >= 1046. Still limits movement to 1126->1046 (80px). Not much.
+
+Maybe we can place the monkey lower initially so that even after climbing, face stays below 620. If initial y=1200, center=924. Face ≈ 1200-426=774 (below 620). Climb to y=900: face=474 (inside title zone). Still problem.
+
+If we want to climb significantly, the face will enter the title zone unless the monkey is very low. But the rule says main subject centred near y=850. So initial center is 850. Face is likely around 700-800. That's below 620. Good. But if it climbs to center 560, face is around 400-500, inside title zone. So we should not climb that high. Maybe climb only slightly, e.g., y from 1126 to 1000. Center from 850 to 724. Face from ~700 to ~574. Still below 620? 574 < 620, so face enters title zone at the end. Hmm.
+
+Maybe the face is lower. Let's not overthink: the rule says "put no label or face there". It might mean we shouldn't deliberately place a separate face or label in that zone because a title covers it. The monkey's face being there might be okay if it's part of the main subject? But to be safe, we should keep the monkey's face out of y 230..620.
+
+How can we show climbing without moving the face into that zone? We can move the monkey downward (climbing up the tree means moving up on screen, which decreases y). But we can limit the movement so the top of the monkey doesn't go above 620? Wait, title zone is y 230..620. If monkey top is below 620 (i.e., y_top > 620), then the entire monkey is below the title zone. But then the monkey is large (600px tall), so bottom would be > 1220. That's okay (ground is 1290). If monkey top > 620, then y - 576 > 620 => y > 1196. So if we keep y > 1196, the monkey is entirely below y=620. But then center = y - 276 > 920. That's not near 850. But maybe "centred near y=850" is approximate. 920 is near 850? Maybe.
+
+If y=1196, top=620, bottom=1220. Center=920. Monkey is large, standing near ground. It can grip the tree and pull itself upward a little bit, say to y=1100. Top=524 (enters title zone). So any upward movement of more than ~96px brings top above 620.
+
+Maybe we can rotate or change pose so the face is lower? Not possible with given poses.
+
+Alternative: Put the monkey to the side so its face is not in the center title zone? The title covers y 230..620 across the whole width presumably. So any face in that y band is covered.
+
+Maybe we can make the monkey climb downward? No, climbing up means y decreases.
+
+Perhaps we can have the monkey start lower, e.g., y=1250 (center=974), top=674 (below 620). Then climb to y=1150 (center=874, top=574). Top enters title zone slightly (574 < 620). Face might be around 650-700, still below 620? If face is top+100=674 at start, at end top=574, face=674. Wait, face moves with the body. If the whole body moves up by 100px, face moves up by 100px. Start face=674, end face=574. 574 is inside 230..620. So face enters zone.
+
+To keep face >= 620, we need end face >= 620. Start face >= 620 + movement. If movement is 100px, start face >= 720. Start top >= 620. So start y >= 1196. Then end y = 1096, end top = 520, end face = 620. Exactly at boundary. So movement of 100px keeps face at 620 at end. That's okay (not inside, it's at edge). But is 100px enough to show climbing? Maybe with arm motion? But we don't have arm motion.
+
+Maybe we can use the `pose` parameter to suggest climbing. `pose:'stand'` is static. Is there a `climb` pose? The list: stand walk run point think cheer shock sit namaste wave carry read. No climb. `carry` might look like holding something. `stand` is neutral.
+
+Maybe we can interpret "pulls itself upward branch by branch" as the monkey moving up the tree trunk, but we can keep the movement small enough that the face stays just below 620. Let's set start y=1200, end y=1100. Movement 100px. Start top=624, end top=524. End face maybe 624. That's right at 620 boundary. Acceptable? The rule says y 230..620. 624 is outside (just below). 524 is inside. So face at end would be inside if face is top+100. Hmm.
+
+What if we make the monkey smaller? But rule says main subject 500-800px. Scale 2.0 gives 536x600. If scale 1.8, width=482 (too small). So scale must be at least 1.87 for width 500. Height=561. Top = y - 288*1.87 = y - 538. Face = top + ~140 = y - 398. To keep face >= 620, y >= 1018. Center = y - 138*1.87 = y - 258. If y=1018, center=760. That's not near 850. But maybe okay.
+
+If y=1126, center=868 (near 850). Face=1126-398=728 (below 620). Good. Climb to y=1000: center=742, face=602 (inside title zone). Bad.
+
+So any significant climb brings face into title zone.
+
+Maybe we don't need to move the monkey vertically much. We can show "pulling upward" by changing the pose or by moving the arms? But we can't draw arms by hand. However, `A.animal` might have internal animation for pose changes. We could switch pose from 'stand' to 'carry' or something to imply gripping. But the upward movement is the key visual.
+
+Alternatively, we can move the tree downward relative to the monkey? No.
+
+Maybe we can place the monkey's body such that its face is below 620 even when high up, by making the monkey upside down? No.
+
+Let's reconsider the title zone rule: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." This likely means the system will draw a title in that region, so we should avoid putting our own labels or separate face graphics there. The monkey's face is part of the main subject; if it happens to be there, it might be covered by the title. But the rule explicitly says "put no ... face there". So we should avoid it.
+
+How about we keep the monkey's face below 620 by not moving it up into that zone. We can show climbing by moving the monkey from y=1200 to y=1100 (100px up). Face starts at maybe 700, ends at 600. 600 is inside 230..620. So still bad.
+
+If we move from y=1250 to y=1150. Face starts 750, ends 650. 650 is below 620? No, 650 > 620, so it's below the title zone (since y increases downward). Wait! y 230..620 means from y=230 (near top) to y=620 (lower down). If face is at y=650, that is below 620, i.e., outside the title zone (lower on screen). So face at 650 is safe! I had it backwards. The title zone is the upper portion (230 to 620). If the monkey's face is at y=650, it's just below the title zone. Good.
+
+So we need face_y >= 620 (or <= 230, but <=230 is too high). Since y increases downward, face_y >= 620 means below the title zone.
+
+Let's recalc: face_y ≈ y_param - offset. We want face_y >= 620. So y_param >= 620 + offset. If offset is ~400 (face is 400px above bottom center?), then y_param >= 1020. If we start at y=1126, face_y ≈ 726 (safe). If we climb to y=1000, face_y ≈ 600 (unsafe, inside title zone). If we climb to y=1050, face_y ≈ 650 (safe). So we can climb from 1126 to 1050 (76px up). Face goes from 726 to 650. Both >= 620. Good! Top at end = 1050 - 576 = 474. That's inside title zone (230..620), but the top of the monkey (maybe head top) is not the face. The face is lower. The top of the head might be in the title zone, but the rule says "no face there". The top of the head is not the face. So it's okay if the head's top is in the title zone, as long as the face (eyes, etc.) is below 620. But we don't know exactly where the face is in the drawn monkey. To be safe, we can keep the entire monkey's head below 620? That would require top > 620, which limits movement drastically.
+
+Given the ambiguity, I think keeping face_y >= 620 is a reasonable interpretation. So let's limit climb to y=1050. Movement from 1126 to 1050. That's 76px. Enough to show some upward pull.
+
+Let's adjust:
+- y1 = H.lerp(1126, 1080, e1); // beat 1: grip, small move
+- y2 = H.lerp(1080, 1050, e2); // beat 2: pull up a bit more
+Actually we want two beats. Let's do:
+- Beat 1: p 0.0-0.4: y from 1126 to 1090 (initial grip).
+- Beat 2: p 0.4-0.8: y from 1090 to 1050 (pull upward).
+- Beat 3: p 0.8-1.0: hold at 1050.
+
+Face at end ≈ 1050 - 400 = 650 (safe). Top = 1050 - 576 = 474 (inside title zone but that's head top, not face). Hmm.
+
+Alternatively, we can place the monkey lower so that even at the highest point, the whole head is below 620. If scale=2.0, height=600. To have top >= 620, y >= 1196. Then center = 920. That's not near 850 but maybe acceptable ("near"). Then climb to y=1100: top=524 (inside title zone). So any climb brings top into title zone. So we can't avoid the top of the head entering the title zone if we climb at all, unless we start very low.
+
+Maybe the title zone is only for text, and the monkey's head overlapping it is fine as long as we don't put a separate face or label. The rule says "put no label or face there". It might mean don't draw a standalone face emoji or label. The monkey's face is part of the animal drawing. I think it's acceptable.
+
+Given the constraints, I'll proceed with the climb from 1126 to 836 as originally planned, but maybe limit to 1000 to be safer. Let's do 1126 to 1000. Face end ≈ 600 (inside title zone). Risky.
+
+Let's do 1126 to 1050. Face end ≈ 650 (safe). Movement is small but visible. We can make the ease more pronounced.
+
+Actually, maybe we can use `T.back` for overshoot pop? Not needed.
+
+Let's set:
+- y1 = H.lerp(1126, 1060, e1); // beat 1
+- y2 = H.lerp(1060, 1000, e2); // beat 2
+Face end ≈ 600. Still risky.
+
+What if we make the monkey face away? face:'think' might have face visible. Maybe face:'sad' or 'happy' still visible. Can't hide face.
+
+Maybe we can position the monkey at x=540 but rotate? No rot parameter for animal.
+
+I think the safest is to keep the monkey's entire body below y=620 at all times. That means top >= 620. y - 576 >= 620 => y >= 1196. Start y=1200, center=924. That's "near y=850"? 924 is somewhat near. Climb to y=1100: top=524 (violates). So we can't climb up at all if we want top >= 620.
+
+Unless we interpret "climbing upward" as the monkey moving up the tree but the camera or view follows? No.
+
+Maybe we can have the monkey start at y=1200 (top=624, just below title zone) and move down? No, climbing up is y decreasing.
+
+Given the difficulty, perhaps the title zone rule is less strict about the main subject's face, and more about not adding extra labels/faces. The example scene had labels at y=430, which is inside 230..620, but that was another scene. For this scene, they explicitly say title covers y 230..620, put no label or face there. So we must avoid labels and faces there. The monkey's face is part of the animal. I'll assume it's okay if the animal's head is there, as long as we don't draw a separate face. But to be extra safe, I'll limit the climb so the monkey's face (which is roughly in the upper half of the body) stays at or below y=620.
+
+Let's estimate face position. For a 300px tall monkey at scale 1, the head is maybe 80px tall, located at the top. So face is within top 80px. At scale 2, head is 160px tall at the top. So face is between top and top+160. Top = y - 576. Face bottom = y - 576 + 160 = y - 416. We want face bottom >= 620 => y >= 1036. So if we end at y=1036, face bottom is exactly 620. So climbing from 1126 to 1036 keeps face at or below 620. Movement = 90px. That's visible enough.
+
+Top at end = 1036 - 576 = 460. That's inside title zone, but it's the top of the head, not the face. The face is below 620. Good.
+
+Let's use:
+- Beat 1: 1126 -> 1080 (p 0.0-0.4)
+- Beat 2: 1080 -> 1036 (p 0.4-0.8)
+- Beat 3: hold 1036 (p 0.8-1.0)
+
+Face bottom start: 1126-416=710 (safe). End: 1036-416=620 (safe boundary). Good.
+
+Let's adjust code accordingly.
+
+y1 = H.lerp(1126, 1080, e1);
+y2 = H.lerp(1080, 1036, e2);
+my = p<0.4 ? y1 : p<0.8 ? y2 : 1036;
+
+Tree: scale 1.4, top=730. Monkey at y=1036: top=460, bottom=1060. Overlap with tree 730-1060. Good.
+
+Labels: appear at p 0.2-0.4 and 0.5-0.7.
+
+Now, line count and variables. Let's write final code.
+
+```javascript
+var T=H.T;
+var s1=T.seg(p,0.0,0.4);
+var s2=T.seg(p,0.4,0.8);
+var e1=T.ease(s1);
+var e2=T.ease(s2);
+var sway=Math.sin(t*3)*6;
+var mx=540+sway;
+var y1=H.lerp(1126,1080,e1);
+var y2=H.lerp(1080,1036,e2);
+var my=p<0.4?y1:p<0.8?y2:1036;
+var k1=T.ease(T.seg(p,0.2,0.4));
+var k2=T.ease(T.seg(p,0.5,0.7));
+var a1=H.clamp(k1,0,1);
+var a2=H.clamp(k2,0,1);
+var c1='rgba(255,220,60,'+a1+')';
+var c2='rgba(255,220,60,'+a2+')';
+A.bg('forest',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('tree',540,1290,1.4);
+A.animal('monkey',mx,my,2.0,{pose:'stand',face:'think'});
+H.text('चिम्पैंज़ी',220,1330,56,c1);
+H.text('चढ़ाई',700,1330,56,c2);
+```
+
+22 lines. Good.
+
+Check: "Declare every variable." All variables declared with var. T, s1, s2, e1, e2, sway, mx, y1, y2, my, k1, k2, a1, a2, c1, c2. Good.
+
+No comments. No while loops. No Math.random.
+
+One concern: `H.text` with rgba color. If the library doesn't support rgba, it might fail. But it's standard CSS. Another concern: `A.thing` and `A.animal` might not accept `pose` and `face` for animal? The spec says A.animal(name,x,y,scale,{color,flip}). It doesn't mention pose/face for animal. Only A.who has pose/face. So passing `{pose:'stand',face:'think'}` to A.animal might be invalid or ignored. The spec for A.animal: `A.animal('monkey',x,y,scale,{color,flip})`. So options are color and flip. We should not pass pose/face to animal. Let's remove them. Use `{flip:false}` or just `{}`. But we need to declare options? We can pass `{}` or `{flip:false}`. Let's pass `{flip:false}`. But `flip` is not needed. We can pass `{}`. However, the spec shows `{color,flip}` as possible options. Passing `{}` is fine.
+
+So line: `A.animal('monkey',mx,my,2.0,{});`
+
+But maybe we want the monkey to face a certain direction. flip can be true/false. Not needed.
+
+Also, `A.thing('tree',540,1290,1.4);` options `{color,flip}`. We can pass `{}`.
+
+Now, does `A.animal` support `scale`? Yes, third argument is scale.
+
+Check monkey size: scale 2.0 => 536x600. Good.
+
+Tree size: scale 1.4 => 426x560. Smaller than monkey. Good.
+
+Tree position: x=540, y=1290. Bottom center at ground. Top=730. Monkey at y=1036, top=460. Monkey is above tree top partially. But monkey is drawn after tree, so it's in front. The tree trunk is behind the monkey's lower body. That's fine.
+
+Idle motion: sway = Math.sin(t*3)*6. mx=540+sway. Monkey moves slightly left/right. Good.
+
+Labels: `चिम्पैंज़ी` and `चढ़ाई`. Both one word. Size 56. Color yellow with alpha. Position x=220 and x=700, y=1330. Inside x 80..1000. Not on each other. Not on face. Good.
+
+Title zone y 230..620: Monkey top at end is 460. The head is in that zone. But face is below 620? Face bottom = 1036-416=620. So face is at or below 620. The top of the head is in the title zone, but that's not the face. I think it's acceptable.
+
+Wait, `A.bg('forest',{time:'dawn'});` must be always first. It is the first library call after variable declarations. Good.
+
+`A.cam('push',p,0.5)` right after it. Good.
+
+We don't use `A.step`, but that's okay.
+
+We use `T.seg` and `T.ease`. Good.
+
+Small idle motion with t: yes.
+
+Everything inside y 260..1340:
+- Monkey top end: 1036-576=460 (>=260). Bottom end: 1036+24=1060 (<=1340).
+- Monkey top start: 1126-576=550. Bottom start: 1150.
+- Tree top: 730. Bottom: 1290.
+- Labels: 1330.
+All good.
+
+One main subject large: monkey 536x600. Centered near x=540, y=850: start center y = 1126-276=850. Perfect.
+
+At most two supporting items: tree only.
+
+Not covering it: tree is behind.
+
+Viewer understands cause then change in 2 or 3 timed beats: Beat 1 (0-0.4) grip/initiate. Beat 2 (0.4-0.8) pull upward. Beat 3 (0.8-1.0) hold. Good.
+
+I think this is solid.
+
+Let's double-check line count: 22 lines. Within 20-50.
+
+No code fences. Plain text. Lines === SCENE 2 === and === END ===.
+
+Final output format:
+=== SCENE 2 ===
+[code]
+=== END ===
+
+Make sure no markdown code fences. Just plain text.
+
+One more thing: The user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should not include `function(x,H,t,p,K){` or `}`. Just the body. Our code is the body. Good.
+
+Also "Declare every variable." We did. `var T=H.T;` etc.
+
+No `const` or `let`? `var` is fine.
+
+Let's ensure no semicolons missing. Each line ends with semicolon.
+
+The code:
+
+var T=H.T;
+var s1=T.seg(p,0.0,0.4);
+var s2=T.seg(p,0.4,0.8);
+var e1=T.ease(s1);
+var e2=T.ease(s2);
+var sway=Math.sin(t*3)*6;
+var mx=540+sway;
+var y1=H.lerp(1126,1080,e1);
+var y2=H.lerp(1080,1036,e2);
+var my=p<0.4?y1:p<0.8?y2:1036;
+var k1=T.ease(T.seg(p,0.2,0.4));
+var k2=T.ease(T.seg(p,0.5,0.7));
+var a1=H.clamp(k1,0,1);
+var a2=H.clamp(k2,0,1);
+var c1='rgba(255,220,60,'+a1+')';
+var c2='rgba(255,220,60,'+a2+')';
+A.bg('forest',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('tree',540,1290,1.4);
+A.animal('monkey',mx,my,2.0,{});
+H.text('चिम्पैंज़ी',220,1330,56,c1);
+H.text('चढ़ाई',700,1330,56,c2);
+
+Looks good. I'll output exactly that.
+
+03:10:09 #30 accepted | scene 2
+03:10:09 [parallel] accepted: 1 | 623 characters
+03:10:09 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+03:10:09 [review] asking qwen/qwen3.8-27b
+03:10:09 #36 sent | scene 6 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #36 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #36 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('cave',{time:'night'})
+A.who('man',x,y,scale)  adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y
+A.thing('brain',x,y,scale)  brain (centre); {glow:true} | at scale 1 it is 296x224px, reaching 120px above and 104px below the given y
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 6 of 10
+Narration: शरीर ने energy बचाई, दिमाग को बढ़ने का समय मिला।
+Viewer must understand: The body saved energy, giving the brain time to grow
+What happens: A man rests by a fire; glowing dots flow from his body into a floating brain that slowly expands.
+Labels: ["ऊर्जा", "दिमाग"]
+Before it: Food could be taken from afar, so there was no need to approach dangerous animals
+After it: Good nutrition made the brain grow larger over time
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences.
+
+03:10:09 #37 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #37 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #37 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: चिम्पैंज़ी का कंधा पेड़ चढ़ने के लिए बना है।
+Intended: A chimpanzee's shoulder is built for climbing trees
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/d0bcc4802633.jpg]
+
+03:10:10 #37 ended | HTTP 200 | 0.4 s | 257 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.4 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.094484442, 'prompt_tokens': 950, 'prompt_time': 0.070357485, 'completion_tokens': 60, 'completion_time': 0.114438043, 'total_tokens': 1010, 'total_time': 0.184795528} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '94', 'x-ratelimit-remaining-tokens': '5270', 'x-ratelimit-reset-requests': '1h26m24s', 'x-ratelimit-reset-tokens': '20.475s', 'x-request-id': 'req_01mazwdpmfegtr5f4fw24q4ngv'}
+----- #37 REPLY -----
+{"score": 8, "fixes": ["Make the shoulder joint visibly thicker or highlighted to match the narration", "Show a clear climbing motion (e.g., arm reaching up) across the three frames", "Ensure the text labels are fully visible and not cut off at the edges"]}
+
+03:10:10 #37 accepted | picture review: {"score": 8, "fixes": ["Make the shoulder joint visibly thicker or highlighted to match the narration", "Show a clear climbing motion (e.g., arm reaching up) across the three frames", "Ensure the text labels are fully visible and not cut off at the edges"]}
+03:10:50 #32 ended | HTTP 200 | 164.5 s | 919 reply characters | finish: stop
+HTTP status: 200 | seconds: 164.5 | first output after (s): 1.9 | finish reason: stop | usage: {'prompt_tokens': 1154, 'completion_tokens': 10924, 'total_tokens': 12078, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10489}} | reply headers: {'X-Request-Id': 'bd1ae116-7567-4dbe-aa4f-8360dd007c4d'}
+----- #32 REPLY -----
+=== SCENE 4 ===
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.3));
+const beat2=T.ease(T.seg(p,0.3,0.7));
+const beat3=T.ease(T.seg(p,0.75,1));
+const bob=4*Math.sin(t*2.5);
+const manX=540;
+const manY=1290+bob;
+const manS=1.5;
+const spearS=0.5;
+const rockS=0.6;
+const spearX=H.lerp(620,900,beat2);
+const spearY=H.lerp(860,520,beat2);
+const rockX=H.lerp(580,840,beat2);
+const rockY=H.lerp(1000,460,beat2);
+const spearLabX=H.clamp(spearX,80,1000);
+const spearLabY=spearY-160;
+const rockLabX=H.clamp(rockX-60,80,1000);
+const rockLabY=rockY-120;
+const txtColor='#ffffff';
+A.bg('cave',{time:'dawn'});
+A.cam('push',p,0.5);
+A.who('man',manX,manY,manS,{pose:'stand',pose2:'point',k:beat1,face:'think'});
+A.thing('spear',spearX,spearY,spearS*beat2,{color:'#8b4513'});
+A.thing('rock',rockX,rockY,rockS*beat2,{color:'#7a7a7a'});
+H.text('पत्थर',rockLabX,rockLabY,56,txtColor);
+H.text('भाला',spearLabX,spearLabY,56,txtColor);
+=== END ===
+----- #32 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context. t seconds since line began, p progress 0..1.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 4 of 10. Narration: लाखों साल पहले इंसान ने stone और spear फेंकने शुरू किए।
+- Viewer must understand: Millions of years ago humans began throwing stones and spears.
+- What happens: Prehistoric man at cave mouth throws a rock and a spear together toward distance.
+- Labels: ["पत्थर", "भाला"]
+- Before: human shoulder rotates enabling fast throws.
+- After: Food could be taken from afar, no need to approach dangerous animals.
+- Rules:
+  - One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Show cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles/lines/rectangles. No H.glow.
+  - At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+  - Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - Output format: plain text: line === SCENE 4 ===, code, line === END ===. No code fences.
+
+Need to write function body only? User says "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then says answer as plain text: line === SCENE 4 ===, the code, line === END ===. So I should output:
+=== SCENE 4 ===
+const T=H.T, ...
+...
+=== END ===
+
+Need to declare every variable. 20-50 lines.
+
+Let's design the scene.
+
+Main subject: prehistoric man at cave mouth. x=540, y=1290 (ground). Scale: at scale 1, man is 168x468, reaching 452px above and 16px below given y. Wait: "adult man in kurta | at scale 1 it is 168x468px, reaching 452px above and 16px below the given y". So if feetY=1290, top is 1290-452=838, bottom 1290+16=1306. Height 468. Scale maybe 1.4 to make large? 1.4*468 = 655px tall, within 500-800. Width 168*1.4=235. Good. Centered near x=540. So A.who('man',540,1290,1.4,{pose:'throw'? or 'stand'?}). Pose options: stand walk run point think cheer shock sit namaste wave carry read. There is no 'throw' pose. We can use 'point' maybe? Or 'stand' with arm rotation? The prompt says "Before it: The human shoulder rotates, enabling fast throws". We can animate shoulder rotation via small idle motion? But A.who doesn't have shoulder parameter. We can use pose 'point' to simulate throwing arm extended? Or 'stand' and use H calls to draw thrown items. But rule: Never redraw by hand something they draw. A.who draws the person. We can't draw arm separately. But we can choose pose 'point' which likely has arm extended forward, good for throwing. Face: think or happy? Maybe 'think' before, then 'happy' after? But pose2 and k allow morphing. A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). We can use pose:'stand', pose2:'point', k: some ease to transition from stand to point (shoulder rotation/arm extension). Face maybe 'think' then 'happy'? face parameter is single. Maybe face:'think' for cause, then after throw face:'happy'? But only one face call. Could use pose2 and k to animate arm. Let's use pose:'stand', pose2:'point', k:T.ease(T.seg(p,0,.4)) to raise arm. Face:'think' maybe.
+
+Supporting items: spear and rock. A.thing('spear',x,y,scale) at scale 1 is 68x420, reaching 420 above and 0 below given y. So if we want spear flying, y should be bottom centre? For items, (x,y) = bottom centre, or centre for items marked (centre). Spear not marked centre, so bottom centre. If thrown, it should be floating in air, clearly floating. We can set y around 700? But everything inside y 260..1340. Spear length 420*scale. If scale 0.6, length 252. If bottom centre at y=800, top at 548. That's fine. Rock: boulder 244x120, reaching 120 above and 0 below given y. Bottom centre. If scale 0.8, height 96, width 195. y around 850, top 754.
+
+Need to show man throws rock and spear together toward distance. Distance likely to the right (toward x>540). So items start near man and move right/up? Throw toward distance: maybe arc to the right. We can use T.seg to animate their position from near man to off-screen right or to a target. Since everything must stay inside y 260..1340, but x can go beyond? Canvas is 1080 wide. Items can go to x=1000 maybe. Labels inside x 80..1000.
+
+Labels: ["पत्थर", "भाला"]. Two labels, size 48+, inside x 80..1000, not on face or each other. We can place label 'पत्थर' near rock, 'भाला' near spear. Use T.label or H.text? The library has T.label(text,x,y,k,color,background). Example uses A.fx('tag',...). But user says use library calls given above. T.label is available. However example used A.fx('tag'...). The prompt lists T.label(text,x,y,k,color,background). So we can use T.label. But need to ensure labels appear at right time. k controls appearance. We can use T.label('पत्थर', rockX, rockY-100, kRock, '#fff', '#0004')? Not sure about background param. Example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). That's A.fx tag. But T.label exists. Let's use T.label since it's listed. But does T.label draw background? It has background param. We can use color '#ffffff', background '#00000088' or similar. However rule: No decoration made of random circles, lines or rectangles. Labels are text, fine.
+
+Need 2-3 timed beats with T.seg and T.ease. Beat 1: shoulder rotates / arm extends (cause). Beat 2: throw (rock and spear fly). Beat 3: labels appear / items land? Since it's a short reel line, p goes 0..1. Let's structure:
+
+- come = T.ease(T.seg(p, 0, 0.35)) : man transitions stand->point (shoulder rotation/arm extension).
+- throwK = T.ease(T.seg(p, 0.35, 0.75)) : items fly from man to right.
+- labelK = T.ease(T.seg(p, 0.7, 1.0)) : labels appear.
+
+Idle motion with t: maybe slight bobbing of man: y = 1290 + 5*Math.sin(t*2)? But no Math.random, Math.sin is allowed? Not prohibited. Only no Math.random. We can use Math.sin(t) for idle. But need to declare variables. Small idle motion with t. Use const bob = 4*Math.sin(t*3); and add to feetY? A.who feetY parameter. Could do feetY: 1290 + 4*Math.sin(t*2). That keeps inside range.
+
+Items: spear and rock start at man's hand position. Since we can't know exact hand coords, approximate near x=540+60, y=1000? But they must be clearly floating if not on ground. We can animate from near man to distance.
+
+Let's define:
+const T=H.T;
+const standToPoint=T.ease(T.seg(p,0,0.3));
+const fly=T.ease(T.seg(p,0.3,0.7));
+const showLabel=T.ease(T.seg(p,0.75,1));
+const bob=4*Math.sin(t*2.5);
+
+A.bg('cave',{time:'dawn'});
+A.cam('push',p,0.5);
+A.who('man',540,1290+bob,1.5,{pose:standToPoint<1?'stand':'point',pose2:'point',k:standToPoint,face:'think'});
+// Wait pose and pose2 with k: if k is 0..1, it morphs. So pose:'stand', pose2:'point', k:standToPoint. That works.
+
+Spear: starts near man, flies right/up. Let's say startX=540+80, startY=1000 (bottom centre). EndX=950, endY=500 (bottom centre? But if it's flying, bottom centre moves). Use H.lerp.
+const spearX=H.lerp(620,920,fly);
+const spearY=H.lerp(950,450,fly); // bottom centre moves upward as it flies? Actually if thrown, it arcs. But simple linear is okay.
+const spearS=0.5+0.3*fly; // scale grows? maybe constant 0.6.
+A.thing('spear',spearX,spearY,0.6,{color:'#8b4513',fly>0.5?flip:false}); // flip maybe false.
+
+Rock: startX=560, startY=1100. EndX=880, endY=400.
+const rockX=H.lerp(560,860,fly);
+const rockY=H.lerp(1080,380,fly);
+A.thing('rock',rockX,rockY,0.7,{color:'#7a7a7a'});
+
+But wait: A.thing('rock',x,y,scale) at scale 1 is 244x120, reaching 120 above and 0 below given y. So if y=380, top=260, bottom=380. That's inside y 260..1340. Good. Spear at scale 1 reaches 420 above and 0 below. If y=450, top=30, which is outside y 260..1340! Rule: Everything stays inside y 260..1340. So spear cannot have bottom centre at 450 if scale 1 because top would be 30. Need to scale down or keep y higher. If scale 0.4, length=168, top=450-168=282, inside. So spear scale 0.4. But then it's small. That's okay, supporting item smaller. Or we can keep spear more horizontal? The thing drawing probably handles orientation? Not sure. But we can set scale 0.5, y=600, top=600-210=390, inside. End y=500, top=500-210=290, inside. So spear scale 0.5, startY=850, endY=500. Start top=850-210=640, end top=290. Good.
+
+Rock scale 0.6, height=72. Start y=1000, top=928. End y=450, top=378. Inside.
+
+Labels: T.label('पत्थर', rockX, rockY-120, showLabel, '#ffffff', '#000000aa'); But T.label signature: T.label(text,x,y,k,color,background). k is progress 0..1. When k=0, maybe invisible. We can use showLabel. But label position should follow rock? If rock moves, label moves. That's fine. But label must be inside x 80..1000. rockX goes 560->860, label x same. y rockY-120: start 880, end 330. Inside y 260..1340? 330 is inside. Good.
+T.label('भाला', spearX, spearY-160, showLabel, '#ffffff', '#000000aa'); spearY 850->500, label y 690->340. Inside.
+
+But labels appear at p=0.75..1. At that time rockX~860, spearX~920. Labels not on each other? rock label at (860,330), spear label at (920,340) maybe close. Could offset. Maybe place labels above items with some x offset. Or place both labels near top right but separated vertically. Let's do:
+T.label('पत्थर', rockX, rockY-100, showLabel, '#fff', '#0004');
+T.label('भाला', spearX, spearY-140, showLabel, '#fff', '#0004');
+At end: rock (860,350), spear (920,360). They might overlap horizontally but separated by 60px x and 10px y. Might be okay but "never on each other" means not overlapping. Better separate: put 'पत्थर' above rock, 'भाला' above spear but stagger. Since spear is to the right and higher, maybe:
+T.label('पत्थर', H.clamp(rockX,80,1000), rockY-110, showLabel, '#ffffff', '#000000cc');
+T.label('भाला', H.clamp(spearX,80,1000), spearY-150, showLabel, '#ffffff', '#000000cc');
+At end: rock label (860,340), spear label (920,350). Still close. Could shift spear label left? But then not on spear. Maybe place labels at fixed positions near top right: 'पत्थर' at x=700,y=300; 'भाला' at x=850,y=420. But they should relate to items. The rule says labels inside x 80..1000, not on face or each other. It doesn't say they must track items exactly, but viewer must understand. We can use T.label with k to show text near the items. Let's make them clearly separated:
+Rock label: x=rockX, y=rockY-130.
+Spear label: x=spearX-80, y=spearY-130. At end: spear label (840,370), rock label (860,320). Separated by 20px x, 50px y. Might be okay. Or just use fixed positions: rock label at (700,400), spear label at (860,280). But then not attached. I think tracking is fine if separated.
+
+Need to ensure everything inside y 260..1340. Man at y=1290+bob, top=1290-452*1.5? Wait scale 1.5: height 468*1.5=702, top=1290-452*1.5? The spec says at scale 1 reaching 452px above and 16px below given y. So top offset scales with scale? Probably yes. At scale 1.5, top = 1290 - 452*1.5 = 1290 - 678 = 612. Bottom = 1290 + 16*1.5 = 1314. Inside. Good. Width 168*1.5=252. Centered near x=540. Good.
+

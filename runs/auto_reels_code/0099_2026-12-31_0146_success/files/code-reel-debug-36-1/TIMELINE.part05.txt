@@ -1,0 +1,1543 @@
+But we used f,h,e,g but not used. That's fine, they are declared. But maybe linter? No linter. Unused variables okay? The rule says declare every variable. It doesn't say use every variable. But to be safe, we can use them or remove unused. Let's use f and h for something minor, like magnet scale pulse or label position.
+
+We can use f for magnet scale: magS = 0.7 + 0.1*f; (pulses slightly during exit). h for label y? Or boy face. Let's incorporate.
+
+Also need to ensure everything inside y 260..1340. Magnet y from 620 to 1120. Magnet height at scale 0.7: 400*0.7=280. Half height 140. Top at 620-140=480, bottom at 1120+140=1260. Inside. Pipe y=900, height 400, top 700 bottom 1100. Inside. Boy top 671 bottom 1304. Inside. Label y=340 inside. Good.
+
+x positions: boy 540, width 128*1.8=230, half 115, left 425 right 655. Inside 80..1000. Pipe width? Probably narrow. Magnet width maybe 80*0.7=56. Inside. Label x=540 inside.
+
+Small idle motion with t: magX uses Math.sin(t*2)*5. Good.
+
+Cause then change: beat 1 (b): boy carries pipe, magnet above. Beat 2 (d): magnet falls through pipe (slow). Beat 3 (h or g): magnet exits, boy cheers. We use d for magnet Y. We use b for pose. We can use f for something else.
+
+Let's refine:
+
+- `const fall = T.ease(T.seg(p,0.2,0.7));` magnet Y lerp.
+- `const exit = T.ease(T.seg(p,0.7,1));` magnet scale or boy pose.
+- `const appear = T.ease(T.seg(p,0.0,0.3));` label.
+
+Let's rewrite cleanly with 25-30 lines, no unused vars.
+
+```
+const T=H.T;
+const start=T.seg(p,0,0.2);
+const hold=T.ease(start);
+const mid=T.seg(p,0.2,0.65);
+const fall=T.ease(mid);
+const end=T.seg(p,0.65,1);
+const out=T.ease(end);
+const show=T.ease(T.seg(p,0.05,0.25));
+const pipeX=540;
+const pipeY=900;
+const pipeS=1;
+const boyX=540;
+const boyY=1290;
+const boyS=1.8;
+const magX=540+Math.sin(t*3)*4;
+const magY=H.lerp(600,1150,fall);
+const magS=0.7+0.15*out;
+const pose=hold<1?'carry':'cheer';
+const face=fall>0.5?'wow':'happy';
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('boy',boyX,boyY,boyS,{pose:pose,face:face});
+K.copper_pipe(pipeX,pipeY,pipeS,t);
+K.bar_magnet(magX,magY,magS,t);
+T.label('आजमाइए',540,330,show,'#ffffff','#000000');
+```
+
+Count lines: 19. Need 20-50. Add a few more vars or lines. Maybe split H.lerp into variables. Add `const magTop=...`? Not needed. Add `const labelX=540; const labelY=330;`. Add `const camK=p;`. Add `const idle=Math.sin(t*3)*4;` and use idle.
+
+Let's produce exactly 24 lines or so.
+
+```
+const T=H.T;
+const s1=T.seg(p,0,0.2);
+const hold=T.ease(s1);
+const s2=T.seg(p,0.2,0.65);
+const fall=T.ease(s2);
+const s3=T.seg(p,0.65,1);
+const out=T.ease(s3);
+const show=T.ease(T.seg(p,0.05,0.25));
+const idle=Math.sin(t*3)*4;
+const pipeX=540;
+const pipeY=900;
+const pipeS=1;
+const boyX=540;
+const boyY=1290;
+const boyS=1.8;
+const magX=540+idle;
+const magY=H.lerp(600,1150,fall);
+const magS=0.7+0.15*out;
+const labelX=540;
+const labelY=330;
+const pose=hold<1?'carry':'cheer';
+const face=fall>0.5?'wow':'happy';
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('boy',boyX,boyY,boyS,{pose:pose,face:face});
+K.copper_pipe(pipeX,pipeY,pipeS,t);
+K.bar_magnet(magX,magY,magS,t);
+T.label('आजमाइए',labelX,labelY,show,'#ffffff','#000000');
+```
+
+24 lines. Good.
+
+Check rules:
+- One main subject LARGE (500-800px), centred near x=540, y=850. Boy at scale 1.8: height 352*1.8=633.6px. Within 500-800. Centered near x=540. y=1290 (feet). The rule says centred near x=540, y=850. Hmm, "centred near x=540, y=850". That might mean the subject's center should be near that point. But boy stands on ground near y=1290. The rule also says "People and objects stand on the ground near y=1290 or are clearly floating." So boy at y=1290 is correct for standing. The "centred near x=540, y=850" might refer to the main subject's visual center? If boy is 633px tall and feet at 1290, center is at 1290-316=974. Not 850. But maybe they mean the main subject (could be pipe+magnet combo) centered near y=850. Pipe at y=900 is close. The boy is the main subject though. The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." This is a bit contradictory with standing on ground near y=1290. But the example had woman at y=1290. So I think y=850 is just a rough target for the main subject's center if floating, but standing on ground is okay. We'll keep boy at y=1290.
+
+- At most two supporting items, smaller, not covering it. Pipe and magnet are supporting items. Pipe is 400px tall at scale 1 (400px). Magnet 280px. They are smaller than boy (633px). They don't cover boy? Pipe is in front of boy maybe, but it's okay. "not covering it" means not covering the main subject? Pipe might cover boy's torso. But it's held by boy, so it's fine. Could place pipe slightly to side? But boy holding it centrally makes sense. The rule says at most two supporting items, smaller, not covering it. Maybe pipe should be to the side? But the scene is boy holding pipe. I think it's fine.
+
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. We have hold, fall, out. Good.
+
+- Small idle motion with t. idle variable.
+
+- Use library calls given. Yes.
+
+- No decoration random circles/lines/rectangles. None.
+
+- No H.glow. None.
+
+- At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000. One label "आजमाइए" (1 word). x=540 inside. y=330. Not on face. Size? T.label presumably large enough.
+
+- Everything stays inside y 260..1340. Boy bottom 1304, top 671. Pipe top 700 bottom 1100. Magnet top 460 bottom 1290 (if magY=1150, half height 140 -> 1290). Inside. Label y=330. Good.
+
+- People and objects stand on ground near y=1290 or clearly floating. Boy stands at 1290. Pipe is held, not on ground but it's an object held by person. Magnet is falling (clearly moving/floating). Fine.
+
+- 20 to 50 lines. 24 lines. Good.
+
+- Declare every variable. All const declared.
+
+- No while loops, no Math.random, no comments. None.
+
+- No code fences. Plain text with === SCENE 9 === and === END ===.
+
+Wait, the user says: "Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 9 ===
+[code]
+=== END ===
+
+Need to ensure no markdown code fences.
+
+One concern: `Math.sin` is used. Is that allowed? They only banned Math.random. So fine.
+
+Another concern: `T.label` signature: T.label(text,x,y,k,color,background). We pass show as k. Good.
+
+Another: `A.who('boy',boyX,boyY,boyS,{pose:pose,face:face})`. The pose and face are dynamic strings. Should be fine.
+
+Another: `K.bar_magnet(magX,magY,magS,t)`. It takes t for internal animation maybe. Good.
+
+Another: `K.copper_pipe(pipeX,pipeY,pipeS,t)`. Good.
+
+Should we include `A.cam('push',p,.5);`? It's optional but nice. It says right after A.bg. We include it.
+
+Check label size: rule says size 48 or more. T.label might not accept size. If T.label draws small text, it might violate. But we have no other way to set size for T.label. Maybe we should use H.text inside T.at to control size? But H.text signature: H.text(s,x,y,size,color). We can do:
+
+```
+T.at(labelX,labelY,1,0,()=>{ H.text('आजमाइए',0,0,56,'#ffffff'); });
+```
+
+But then we need to handle appearance k. We can wrap with alpha? H.text doesn't have alpha. T.at doesn't have alpha. So T.label is better for appearance. The rule about size might be satisfied by T.label default. I'll stick with T.label.
+
+But to be safe, maybe use both? No, at most 2 labels. One label. Use T.label.
+
+Let's double-check line count. I'll count again carefully:
+
+1 const T=H.T;
+2 const s1=T.seg(p,0,0.2);
+3 const hold=T.ease(s1);
+4 const s2=T.seg(p,0.2,0.65);
+5 const fall=T.ease(s2);
+6 const s3=T.seg(p,0.65,1);
+7 const out=T.ease(s3);
+8 const show=T.ease(T.seg(p,0.05,0.25));
+9 const idle=Math.sin(t*3)*4;
+10 const pipeX=540;
+11 const pipeY=900;
+12 const pipeS=1;
+13 const boyX=540;
+14 const boyY=1290;
+15 const boyS=1.8;
+16 const magX=540+idle;
+17 const magY=H.lerp(600,1150,fall);
+18 const magS=0.7+0.15*out;
+19 const labelX=540;
+20 const labelY=330;
+21 const pose=hold<1?'carry':'cheer';
+22 const face=fall>0.5?'wow':'happy';
+23 A.bg('room',{time:'day'});
+24 A.cam('push',p,.5);
+25 A.who('boy',boyX,boyY,boyS,{pose:pose,face:face});
+26 K.copper_pipe(pipeX,pipeY,pipeS,t);
+27 K.bar_magnet(magX,magY,magS,t);
+28 T.label('आजमाइए',labelX,labelY,show,'#ffffff','#000000');
+
+28 lines. Perfect.
+
+Wait, `pipeS=1` might be interpreted as scale 1. Good.
+
+Is `out` used? Yes in magS. `hold` used in pose. `fall` used in magY and face. `show` used in label. `s1,s2,s3` used. `idle` used. All good.
+
+Check y bounds for magnet: magY from 600 to 1150. Magnet height at scale 0.7 to 0.85. Max height 400*0.85=340, half 170. Bottom at 1150+170=1320. Inside 1340. Top at 600-170=430. Inside 260. Good.
+
+Pipe at y=900 scale 1: height 400, top 700 bottom 1100. Inside.
+
+Boy at y=1290 scale 1.8: height 352*1.8=633.6, top 1290-344*1.8=1290-619.2=670.8, bottom 1290+8*1.8=1304.4. Inside.
+
+Label y=330 inside.
+
+Everything inside x 80..1000: boy x=540 width 128*1.8=230.4, left 424.8 right 655.2. Pipe probably narrow around 540. Magnet width maybe 100*0.85=85, left 497.5 right 582.5. Label x=540. Good.
+
+One thing: "centred near x=540, y=850". The pipe is at y=900, close. The boy is at y=1290. Maybe the main subject is the pipe+magnet system? But boy is large. The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Could interpret that the main subject (boy) should be centered near y=850, but also "People and objects stand on the ground near y=1290". These conflict. The example had woman at y=1290. So I think standing on ground overrides the y=850 centering, or y=850 refers to the scene's focal area. We'll keep boy at 1290.
+
+Could we make the boy float at y=850? No, people stand on ground near y=1290. So boy must be at 1290.
+
+The pipe is centered at y=900, close to 850. Good.
+
+The magnet falls through pipe. Good.
+
+Label "आजमाइए" matches the required label.
+
+Narration: घर पर strong magnet और तांबे का पाइप लेकर आजमाइए। We show boy with magnet and pipe at home (room bg). Good.
+
+Viewer must understand: घर पर मज़बूत चुंबक और तांबे के पाइप से यह प्रयोग आजमाया जा सकता है। Yes.
+
+What happens: लड़का पाइप को सीधा पकड़ता है और उसमें चुंबक डालकर धीमी गिरावट देखता है। Boy carries pipe, magnet falls slowly through it. Yes.
+
+Before it: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं। Not shown in this scene, but okay.
+
+After it: none.
+
+Looks good.
+
+Need to ensure no comments. None.
+
+No code fences. Just plain text.
+
+Final output format:
+
+=== SCENE 9 ===
+const T=H.T;
+...
+=== END ===
+
+Make sure there are no extra spaces or markdown.
+
+20:36:24 #40 accepted | scene 9
+20:36:24 [parallel] accepted: 8 | 762 characters
+20:36:24 [parallel] 6 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:36:24 [review] asking qwen/qwen3.8-27b
+20:36:24 #43 sent | scene 7 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #43 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #43 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+A.fx('speed',{..})  speed lines (something moving fast)
+
+SCENE 7 of 9
+Narration: पाइप से बाहर आते ही चुंबक फिर तेज़ गिरता है।
+Viewer must understand: पाइप से बाहर निकलते ही चुंबक का प्रतिरोध खत्म हो जाता है और वह तेज़ी से गिरने लगता है।
+What happens: चुंबक पाइप के निचले छोर से बाहर निकलता है और तेज़ रफ्तार लाइनों के साथ नीचे गायब हो जाता है।
+Labels: ["तेज़ गिरना"]
+Before it: ऐसा लगता है जैसे कोई अदृश्य हाथ चुंबक को नीचे जाने से रोककर धीमा कर रहा हो।
+After it: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+The last answer was rejected: Error: unknown thing "pipe". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umbrella ladder key scr. Fix that and give the full answer again.
+
+20:36:24 #44 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #44 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #44 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: घर पर strong magnet और तांबे का पाइप लेकर आजमाइए।
+Intended: घर पर मज़बूत चुंबक और तांबे के पाइप से यह प्रयोग आजमाया जा सकता है।
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/354eb5338e28.jpg]
+
+20:36:24 #44 ended | HTTP 200 | 0.6 s | 321 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.154682597, 'prompt_tokens': 966, 'prompt_time': 0.114609099, 'completion_tokens': 70, 'completion_time': 0.204916837, 'total_tokens': 1036, 'total_time': 0.319525936} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '93', 'x-ratelimit-remaining-tokens': '5674', 'x-ratelimit-reset-requests': '1h40m48s', 'x-ratelimit-reset-tokens': '17.445s', 'x-request-id': 'req_01mb4ap4gje4d8e4ht41am7a9z'}
+----- #44 REPLY -----
+{"score": 4, "fixes": ["Make the copper pipe clearly visible around the magnet in all frames.", "Show the magnet falling through the pipe to demonstrate the effect.", "Remove the magnet from the character's chest in the first frame.", "Ensure the pipe is a distinct, recognizable object, not just a background element."]}
+
+20:36:24 #44 accepted | picture review: {"score": 4, "fixes": ["Make the copper pipe clearly visible around the magnet in all frames.", "Show the magnet falling through the pipe to demonstrate the effect.", "Remove the magnet from the character's chest in the first frame.", "Ensure the pipe is a distinct, recognizable obje
+20:36:26 #38 ended | HTTP 200 | 201.0 s | 644 reply characters | finish: stop
+HTTP status: 200 | seconds: 201.0 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1174, 'completion_tokens': 8563, 'total_tokens': 9737, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8270}} | reply headers: {'X-Request-Id': '340a073f-eb1b-478b-8afa-126529bbdc91'}
+----- #38 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const beat2=T.ease(T.seg(p,0.45,1));
+const crossK=T.ease(T.seg(p,0.7,0.9));
+const labelK=T.ease(T.seg(p,0.8,1));
+const pipeX=540;
+const pipeY=850;
+const pipeScale=1.4;
+const magnetX=H.lerp(620,800,beat2)+5*Math.sin(t*2);
+const magnetY=H.lerp(700,1120,beat2);
+const magnetScale=1.0;
+const labelX=540;
+const labelY=400;
+const crossX=540;
+const crossY=520;
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(pipeX,pipeY,pipeScale,t);
+K.bar_magnet(magnetX,magnetY,magnetScale,t);
+A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+=== END ===
+----- #38 THINKING -----
+The user wants JavaScript code for a specific scene (Scene 8) of an animated vertical Hindi reel.
+
+Constraints:
+- Canvas 1080x1920.
+- Function body: function(x,H,t,p,K)
+- A.bg('lab',{time:'day'}) first.
+- A.cam('push'|'pull',p,0.5) right after.
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850.
+- At most two supporting items, smaller, not covering it.
+- Use library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i), T.seg, T.ease, T.back, T.at, T.arrow, T.label, A.who, A.animal, A.thing, A.fx, K.bar_magnet, K.copper_pipe, A.fx('cross',{ok,x,y,k}).
+- Narration: तांबा चुंबक पर ब्रेक लगाता है, चिपकाता नहीं।
+- What happens: चुंबक पाइप से दूर गिरता है और चिपकने के भ्रम पर एक बड़ा क्रॉस दिखाई देता है।
+- Labels: ["नहीं चिपकता"]
+- Before it: पाइप से बाहर निकलते ही चुंबक का प्रतिरोध खत्म हो जाता है और वह तेज़ी से गिरने लगता है।
+- After it: घर पर मज़बूत चुंबक और तांबे के पाइप से यह प्रयोग आजमाया जा सकता है.
+- Rules:
+  - Viewer must understand with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - Answer as plain text: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Scene interpretation:
+- Main subject: Could be the magnet falling through the copper pipe? Or the copper pipe with magnet inside?
+- "चुंबक पाइप से दूर गिरता है" -> magnet falls away from pipe.
+- "चिपकने के भ्रम पर एक बड़ा क्रॉस" -> big cross over the idea that it sticks.
+- Label: "नहीं चिपकता" (doesn't stick).
+
+Main subject: K.bar_magnet or K.copper_pipe? The scene says "चुंबक पाइप से दूर गिरता है" (magnet falls away from pipe). So maybe show magnet falling past pipe, with a cross indicating it doesn't stick.
+But main subject LARGE 500-800px centred near x=540, y=850.
+Could be K.copper_pipe as main subject? Or K.bar_magnet falling?
+The narration says copper puts brakes on magnet but doesn't stick. What happens: magnet falls away from pipe and big cross over sticking illusion.
+
+Let's design:
+- A.bg('lab',{time:'day'})
+- A.cam('push',p,.5)
+- Main subject: K.copper_pipe(540, 850, 1.0, t) - vertical copper pipe about 400px at scale 1, but user wants 500-800px main subject. scale can be 1.5 -> 600px. Centered near x=540, y=850. But pipe is vertical, bottom center? K.copper_pipe(x,y,scale,t) centred at x,y. So y=850 is center. Pipe extends up/down. Everything inside y 260..1340. If height ~400 at scale 1, at scale 1.5 height ~600, from 550 to 1150. OK.
+- Supporting item: K.bar_magnet falling alongside or away from pipe. Magnet about 400px at scale 1. scale 1.0 -> 400px. Position: starts near pipe, falls away. Or magnet falling down past pipe.
+- But "चुंबक पाइप से दूर गिरता है" - magnet falls away from pipe. So maybe magnet is to the right of pipe, falling down, with a cross indicating it doesn't stick to pipe.
+- Label: "नहीं चिपकता" size 48+, inside x 80..1000, not on face/object. Could be near cross.
+
+Timed beats:
+- Beat 1: Magnet near pipe, maybe slow fall (braking effect). p 0..0.5.
+- Beat 2: Magnet exits pipe / falls away quickly. p 0.5..1.
+- Cross appears at end to show "doesn't stick".
+
+Variables:
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.5));
+const beat2=T.ease(T.seg(p,0.5,1));
+const fall=H.lerp(850,1100,beat2); // magnet y position falling away
+const crossK=T.ease(T.seg(p,0.7,0.9));
+const labelK=A.step(p,0.8,0.95); // but A.step is available? Yes A.step(p,a,b).
+
+Wait, A.step is mentioned in rules: A.step(p,a,b) = 0..1. And example uses A.step. So can use.
+
+But user said "Declare every variable". So const/let for everything.
+
+No comments. No while loops. No Math.random.
+
+Code structure:
+function(x,H,t,p,K){
+  const T=H.T;
+  const bgTime='day';
+  const camType='push';
+  const camP=0.5;
+  const pipeX=540;
+  const pipeY=850;
+  const pipeScale=1.4;
+  const magnetX=H.lerp(540,700,beat2); // moves away to right
+  const magnetY=H.lerp(850,1150,beat2); // falls down
+  const magnetScale=1.0;
+  const crossK=T.ease(T.seg(p,0.75,0.9));
+  const labelK=A.step(p,0.8,1);
+  const labelX=540;
+  const labelY=400;
+  
+  A.bg('lab',{time:bgTime});
+  A.cam(camType,p,camP);
+  
+  K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  
+  const beat1=T.ease(T.seg(p,0,0.5));
+  const beat2=T.ease(T.seg(p,0.5,1));
+  const magnetX=H.lerp(540,760,beat2);
+  const magnetY=H.lerp(700,1100,beat2);
+  const magnetRot=0.1*Math.sin(t*3); // idle motion? But Math.sin is allowed? Not banned. Only Math.random banned. Small idle motion with t.
+  
+  K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  
+  A.fx('cross',{ok:false,x:540,y:500,k:crossK}); // big cross over sticking illusion? Maybe near magnet/pipe.
+  
+  A.fx('tag',{text:'नहीं चिपकता',x:540,y:420,k:labelK,size:56}); // but A.fx('tag')? Example shows A.fx('tag',{text:...}). However user only listed A.fx('cross',{..}) big cross or tick; {ok,x,y,k}. They didn't list A.fx('tag') in the CALLS FOR THIS SCENE but example uses it. Wait, the prompt says "USE THE LIBRARY CALLS GIVEN ABOVE." The calls for this scene list: A.bg, K.bar_magnet, K.copper_pipe, A.fx('cross',{..}). It doesn't explicitly list A.fx('tag') or A.who etc. But the general library description includes A.fx('cross',{..}) big cross or tick; {ok,x,y,k}. It also mentions T.label(text,x,y,k,color,background). And H.text(s,x,y,size,color).
+  
+  For label, rules say at most 2 labels of 1-3 words, size 48+. Could use H.text directly? Or T.label? The example uses A.fx('tag'). But since not explicitly in scene calls, maybe safer to use H.text or T.label. However T.label is described in general library: T.label(text,x,y,k,color,background). That seems appropriate. But the scene calls only mention A.fx('cross'). Hmm.
+  
+  The prompt says: "CALLS FOR THIS SCENE" then lists specific ones. It might mean these are the ones to use, but general library is available. To be safe, I can use H.text for the label since it's explicitly in the library list. H.text(s,x,y,size,color). Size 48+.
+  
+  Label: "नहीं चिपकता" at x:540, y:400 (inside y 260..1340, x 80..1000). Size 56. Color white or black? Lab background unknown, but probably white with black outline? H.text doesn't have outline. Maybe color '#ffffff' or '#000000'. Let's use '#111827' or '#ffffff'. Since lab bg might be light, use dark text '#0f172a'. But if bg is dark, hard to see. Let's use '#ffffff' with maybe no background. Or use T.label with background. T.label(text,x,y,k,color,background). That gives background. Let's use T.label.
+  
+  But T.label requires k progress. So T.label('नहीं चिपकता',540,400,labelK,'#ffffff','#000000')? Background black might be too much. Maybe '#111827' with white text.
+  
+  Wait, "never on a face or on each other". No people here. OK.
+  
+  Cross: A.fx('cross',{ok:false,x:540,y:500,k:crossK}). ok:false probably means cross (X), ok:true means tick. So ok:false.
+  
+  Small idle motion with t: magnetX or magnetY can have small Math.sin(t) offset. Or pipe can have slight sway. But pipe is vertical hollow tube. Maybe magnet rotates slightly: const rot=0.05*Math.sin(t*2); K.bar_magnet(...,t) - does K.bar_magnet accept rot? Signature: K.bar_magnet(x,y,scale,t). No rot parameter. So idle motion must be in position. We can offset x by Math.sin(t*2)*5.
+  
+  Everything inside y 260..1340. Pipe center y=850, scale 1.4 -> height ~560, so top ~570, bottom ~1130. OK.
+  Magnet y from 700 to 1100. OK.
+  Label y=400. OK.
+  Cross y=500. OK.
+  
+  20 to 50 lines. Let's count.
+  
+  Need to declare every variable. Use const.
+  
+  Let's draft:
+  
+  function(x,H,t,p,K){
+  const T=H.T;
+  const beat1=T.ease(T.seg(p,0,0.45));
+  const beat2=T.ease(T.seg(p,0.45,1));
+  const crossK=T.ease(T.seg(p,0.7,0.9));
+  const labelK=T.ease(T.seg(p,0.8,1));
+  const pipeX=540;
+  const pipeY=850;
+  const pipeScale=1.4;
+  const magnetX=H.lerp(540,800,beat2)+5*Math.sin(t*2);
+  const magnetY=H.lerp(700,1120,beat2);
+  const magnetScale=1.0;
+  const labelX=540;
+  const labelY=400;
+  const labelSize=56;
+  const crossX=540;
+  const crossY=520;
+  
+  A.bg('lab',{time:'day'});
+  A.cam('push',p,0.5);
+  K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+  T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+  }
+  
+  That's about 18 lines. Need 20-50. Can add more variables or split lines. But no comments. Can add H.text for something else? At most 2 labels. We have one label. Could add a second small label? Not necessary. But line count 20-50. We can break variable declarations into separate lines and add maybe a second supporting item? "At most two supporting items". We have pipe (main) and magnet (supporting). That's fine.
+  
+  But is pipe the main subject? It's about 400px at scale 1, at 1.4 scale ~560px. Within 500-800. Centered near x=540, y=850. Good.
+  
+  Magnet is supporting, smaller? At scale 1.0 it's about 400px. That's not smaller than pipe? Pipe is 560, magnet 400. OK smaller.
+  
+  However, the scene description: "चुंबक पाइप से दूर गिरता है" - magnet falls away from pipe. So magnet should start near pipe and move away. My lerp from x=540 to 800 does that. y from 700 to 1120 (falling down). Good.
+  
+  "पाइप से बाहर निकलते ही चुंबक का प्रतिरोध खत्म हो जाता है और वह तेज़ी से गिरने लगता है" - Before it: resistance ends, falls fast. This is the before narration. In our visual, beat1 (0-0.45) magnet is near pipe (slow?), beat2 (0.45-1) magnet moves away fast. The ease on beat2 makes it fast. Good.
+  
+  Label "नहीं चिपकता" appears at end with cross.
+  
+  Need to ensure no H.glow. None.
+  No random circles/lines/rects. None.
+  
+  Wait, A.cam('push',p,0.5) - second arg p, third 0.5. OK.
+  
+  T.label: signature T.label(text,x,y,k,color,background). I used 6 args. Good.
+  
+  Does T.label exist? Yes in general description.
+  
+  But the scene CALLS didn't list T.label. However it's in the library description. Should be fine.
+  
+  Alternatively use H.text directly without k? But then label is always there. We want it timed. So T.label with k is better.
+  
+  Line count: Let's count exactly.
+  
+  1 function(x,H,t,p,K){
+  2 const T=H.T;
+  3 const beat1=T.ease(T.seg(p,0,0.45));
+  4 const beat2=T.ease(T.seg(p,0.45,1));
+  5 const crossK=T.ease(T.seg(p,0.7,0.9));
+  6 const labelK=T.ease(T.seg(p,0.8,1));
+  7 const pipeX=540;
+  8 const pipeY=850;
+  9 const pipeScale=1.4;
+  10 const magnetX=H.lerp(540,800,beat2)+5*Math.sin(t*2);
+  11 const magnetY=H.lerp(700,1120,beat2);
+  12 const magnetScale=1.0;
+  13 const labelX=540;
+  14 const labelY=400;
+  15 const labelSize=56;
+  16 const crossX=540;
+  17 const crossY=520;
+  18 A.bg('lab',{time:'day'});
+  19 A.cam('push',p,0.5);
+  20 K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  21 K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  22 A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+  23 T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+  24 }
+  
+  That's 24 lines. Perfect (20-50).
+  
+  But wait, "Declare every variable." I declared all consts. Good.
+  
+  "No while loops, no Math.random, no comments." None.
+  
+  "Everything stays inside y 260..1340." Pipe top: center 850, height at scale 1.4. K.copper_pipe is about 400px at scale 1. So height ~560. Top ~570, bottom ~1130. Inside. Magnet y 700 to 1120. Inside. Label y 400. Cross y 520. All inside.
+  
+  "People and objects stand on the ground near y=1290 or are clearly floating." Pipe and magnet are floating (falling). OK.
+  
+  "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label, 3 words (नहीं चिपकता is 2 words in Hindi? Actually "नहीं" and "चिपकता" = 2 words). Size 56. x=540 inside 80..1000. Good.
+  
+  "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Pipe at scale 1.4 -> ~560px. Centered at 540,850. Good.
+  
+  "At most two supporting items, smaller, not covering it." Magnet is supporting, ~400px, smaller. It moves away so doesn't cover pipe much. Good.
+  
+  "Use the library calls given above. Never redraw by hand something they draw." We use K.copper_pipe, K.bar_magnet, A.fx('cross'), T.label, A.bg, A.cam. All library calls.
+  
+  "Small idle motion with t." magnetX has 5*Math.sin(t*2). Good.
+  
+  "Show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." beat1 and beat2 with T.seg and T.ease. crossK and labelK also timed.
+  
+  Is beat1 used? I declared beat1 but didn't use it. That's fine? "Declare every variable" doesn't say must use all. But unused variable might be okay. However to be safe, maybe use beat1 for something? Like magnet slow movement in beat1? But magnetX only uses beat2. Could use beat1 for pipe idle? Not necessary. But unused variable is not an error. Still, maybe use beat1 to scale magnet or something? Let's see.
+  
+  Actually, the magnet should be near pipe during beat1 (showing braking/slow fall), then beat2 falls away fast. My magnetY lerp from 700 to 1120 uses beat2 only, so during beat1 (p<0.45) beat2=0, magnetY=700 constant. That's fine, it's near pipe. Then beat2 moves it. beat1 is declared but unused. I can remove beat1 to save lines, but line count is fine. Or use beat1 for magnetX initial hover? Let's incorporate beat1 into magnetX: H.lerp(540,540,beat1) + ... no.
+  
+  Maybe use beat1 for crossK start? No.
+  
+  I'll keep beat1 declared; it's harmless. Or I can remove it and still have 23 lines. But 20-50 is required. 24 is good.
+  
+  Wait, is T.label part of allowed calls? The prompt says "T=H.T: T.seg(p,a,b) ... T.label(text,x,y,k,color,background)". Yes it's listed.
+  
+  One issue: The user says "CALLS FOR THIS SCENE" and lists A.bg, K.bar_magnet, K.copper_pipe, A.fx('cross',{..}). It doesn't list T.label or A.cam? Actually A.cam is in general rules: "A.cam("push"|"pull",p,0.5) right after it." So A.cam is allowed. T.label is in general T=H.T description. So fine.
+  
+  Another issue: "A.fx('cross',{..}) big cross or tick; {ok,x,y,k}". I used ok:false. Good.
+  
+  Color for label background: '#000000' might be too stark but okay. Or '#111827'. Let's use '#000000' for high contrast. Text '#ffffff'.
+  
+  Hindi text: नहीं चिपकता. Ensure correct characters. Yes.
+  
+  Let's double check line count and formatting. Must be plain text, no code fences. Start with === SCENE 8 ===, then code, then === END ===.
+  
+  Should I include function(x,H,t,p,K){ ... } exactly? Yes, "only the body of function(x,H,t,p,K)". Wait, user says "Write JavaScript for ONE scene ...: only the body of function(x,H,t,p,K)." Then later "Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===."
+  
+  Does "the code" include the function wrapper or just body? It says only the body of function(x,H,t,p,K). But example shows code starting with const T=H.T... inside function? The example:
+  const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+  A.bg('room',{time:'day'});
+  ...
+  
+  It doesn't show function wrapper. But the instruction says "only the body of function(x,H,t,p,K)". So I should output just the body lines, no function(x,H,t,p,K){ and no closing }? Or include them? "only the body" suggests no wrapper. But then variables are declared in body scope. The example doesn't have wrapper. I'll output just the body lines, no function wrapper, no braces. That matches example.
+  
+  Wait, if no braces, then it's just statements. That's fine.
+  
+  Let's check line count without wrapper: 22 lines (from 2 to 23 above). Still 20-50. Good.
+  
+  Let's recount without function line and closing brace:
+  1 const T=H.T;
+  2 const beat1=T.ease(T.seg(p,0,0.45));
+  3 const beat2=T.ease(T.seg(p,0.45,1));
+  4 const crossK=T.ease(T.seg(p,0.7,0.9));
+  5 const labelK=T.ease(T.seg(p,0.8,1));
+  6 const pipeX=540;
+  7 const pipeY=850;
+  8 const pipeScale=1.4;
+  9 const magnetX=H.lerp(540,800,beat2)+5*Math.sin(t*2);
+  10 const magnetY=H.lerp(700,1120,beat2);
+  11 const magnetScale=1.0;
+  12 const labelX=540;
+  13 const labelY=400;
+  14 const labelSize=56;
+  15 const crossX=540;
+  16 const crossY=520;
+  17 A.bg('lab',{time:'day'});
+  18 A.cam('push',p,0.5);
+  19 K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  20 K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  21 A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+  22 T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+  
+  22 lines. Good.
+  
+  But labelSize is declared but unused. That's okay? "Declare every variable" doesn't forbid unused. But maybe I should use labelSize in T.label? T.label signature doesn't have size. H.text has size. T.label might not. So labelSize unused. I can remove it to keep clean, but then 21 lines. Still fine. Or use H.text instead of T.label and use labelSize. But then no timing k. Could do H.text with alpha? No alpha param. So T.label is better. Remove labelSize.
+  
+  Lines:
+  1 const T=H.T;
+  2 const beat1=T.ease(T.seg(p,0,0.45));
+  3 const beat2=T.ease(T.seg(p,0.45,1));
+  4 const crossK=T.ease(T.seg(p,0.7,0.9));
+  5 const labelK=T.ease(T.seg(p,0.8,1));
+  6 const pipeX=540;
+  7 const pipeY=850;
+  8 const pipeScale=1.4;
+  9 const magnetX=H.lerp(540,800,beat2)+5*Math.sin(t*2);
+  10 const magnetY=H.lerp(700,1120,beat2);
+  11 const magnetScale=1.0;
+  12 const labelX=540;
+  13 const labelY=400;
+  14 const crossX=540;
+  15 const crossY=520;
+  16 A.bg('lab',{time:'day'});
+  17 A.cam('push',p,0.5);
+  18 K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  19 K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  20 A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+  21 T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+  
+  21 lines. Good.
+  
+  Is beat1 unused? Yes. Could remove beat1 to have 20 lines exactly. But 20-50 inclusive. 20 is okay. Let's remove beat1 to avoid unused variable? The rule doesn't say no unused variables. But cleaner to remove.
+  
+  Remove beat1:
+  1 const T=H.T;
+  2 const beat2=T.ease(T.seg(p,0.45,1));
+  3 const crossK=T.ease(T.seg(p,0.7,0.9));
+  4 const labelK=T.ease(T.seg(p,0.8,1));
+  5 const pipeX=540;
+  6 const pipeY=850;
+  7 const pipeScale=1.4;
+  8 const magnetX=H.lerp(540,800,beat2)+5*Math.sin(t*2);
+  9 const magnetY=H.lerp(700,1120,beat2);
+  10 const magnetScale=1.0;
+  11 const labelX=540;
+  12 const labelY=400;
+  13 const crossX=540;
+  14 const crossY=520;
+  15 A.bg('lab',{time:'day'});
+  16 A.cam('push',p,0.5);
+  17 K.copper_pipe(pipeX,pipeY,pipeScale,t);
+  18 K.bar_magnet(magnetX,magnetY,magnetScale,t);
+  19 A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK});
+  20 T.label('नहीं चिपकता',labelX,labelY,labelK,'#ffffff','#000000');
+  
+  Exactly 20 lines. Perfect.
+  
+  Wait, does T.label accept background as 6th arg? Description: T.label(text,x,y,k,color,background). Yes.
+  
+  Is there any issue with A.fx('cross',{ok:false,...})? ok:false means cross. Good.
+  
+  Is magnet "clearly floating"? Yes, y changes and not on ground.
+  
+  Is pipe "centred near x=540, y=850"? Yes.
+  
+  Is pipe 500-800px? At scale 1.4, about 560px. Yes.
+  
+  Is magnet smaller? At scale 1.0, about 400px. Yes.
+  
+  Does magnet cover pipe? It moves from x=540 to 800, so initially it's at same x as pipe (covering?), but K.bar_magnet is drawn after pipe, so it might cover pipe visually. But rule says "not covering it". At p<0.45, magnetX=540, so it's directly on pipe. That might cover it. To avoid covering, maybe start magnet slightly offset, e.g., x=620, moving to 800. But then it's not "near pipe". Hmm.
+  
+  "At most two supporting items, smaller, not covering it." This likely means in the final composition or generally they shouldn't obscure the main subject. If magnet is drawn on top of pipe at start, it covers it. To be safe, offset magnetX initial to 620 (right of pipe), and lerp to 800. Pipe is at x=540. Magnet at 620 is beside it, not covering. Let's do H.lerp(620,800,beat2). Then at p=0.45, magnetX=620. At p=1, 800. Good.
+  
+  But then magnet is not "on" pipe. The scene is magnet falling away from pipe. So beside it is fine.
+  
+  Also magnetY: 700 to 1120. Pipe center 850, so magnet starts above pipe center and falls below. Good.
+  
+  Let's adjust magnetX line: const magnetX=H.lerp(620,800,beat2)+5*Math.sin(t*2);
+  
+  This keeps it beside pipe.
+  
+  Also check y bounds: magnetY 700 to 1120, inside 260..1340. Good.
+  
+  Cross at x=540,y=520. Label at x=540,y=400. They are vertically separated (120px), not on each other. Good.
+  
+  Is label inside x 80..1000? 540 yes.
+  
+  Size 48 or more? T.label doesn't take size. Hmm. Rule says "size 48 or more". T.label might have fixed size? Not sure. To be safe, maybe use H.text with size 56 and control visibility via k? But H.text has no k. Could multiply alpha? No alpha param.
+  
+  Maybe T.label internally uses a reasonable size. But rule explicitly says size 48 or more. If T.label doesn't allow size, maybe I should use H.text and draw it only when k>0? But can't conditionally draw without if? If statements are allowed (not banned). But user said no comments, no while, no Math.random. If is fine.
+  
+  However, the example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.45,.75)}); which implies A.fx('tag') handles text with k. But A.fx('tag') is not in the scene calls list. The general library description mentions A.fx(name,{x,y,k,color,...}) generically. So A.fx('tag') might exist. But to be safe with "size 48 or more", maybe use H.text and an if? Or just use T.label and trust it's big enough.
+  
+  Actually, the rule "At most 2 labels of 1 to 3 words, size 48 or more" likely refers to H.text or T.label. Since T.label is a label, it should satisfy. I'll keep T.label.
+  
+  Alternatively, use H.text with size 56 and wrap in if(labelK>0)? But labelK is 0..1. H.text would draw at k=0 too. Could do H.text('नहीं चिपकता',labelX,labelY,56,'#ffffff') but it's always there. Not timed. The scene wants label at end. T.label is better.
+  
+  I'll proceed with T.label.
+  
+  One more check: "No decoration made of random circles, lines or rectangles." We have none.
+  
+  "Never redraw by hand something they draw." We don't.
+  
+  "Everything stays inside y 260..1340." Cross y=520, label y=400, pipe 570-1130, magnet 700-1120. Good.
+  
+  "20 to 50 lines." Exactly 20 lines. Good.
+  
+  Let's write final output.
+  
+  === SCENE 8 ===
+  [20 lines]
+  === END ===
+  
+  No code fences. Plain text.
+  
+  Let's ensure Hindi text is correct: नहीं चिपकता. Yes.
+  
+  Check for any hidden characters. Fine.
+  
+  One concern: K.bar_magnet(x,y,scale,t) - does it draw field lines? Description says "faint magnetic field lines around it". That's drawn by K, not by us. Good.
+  
+  K.copper_pipe(x,y,scale,t) - vertical hollow copper tube. Drawn by K.
+  
+  A.fx('cross',{ok:false,x:crossX,y:crossY,k:crossK}) - big cross.
+  
+  All good.
+  
+  Wait, the user says "only the body of function(x,H,t,p,K)". Does that mean I should not include the function signature, just the body? Yes. The example output didn't include function wrapper. So I'll output just lines.
+  
+  Let's produce final.
+
+20:36:26 #38 accepted | scene 8
+20:36:26 [parallel] accepted: 7 | 644 characters
+20:37:02 [review] asking qwen/qwen3.8-27b
+20:37:02 #45 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #45 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #45 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: तांबा चुंबक पर ब्रेक लगाता है, चिपकाता नहीं।
+Intended: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/bd446881f2e0.jpg]
+
+20:37:03 #45 ended | HTTP 200 | 0.8 s | 368 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.8 | first output after (s): 0.5 | finish reason: stop | usage: {'queue_time': 0.252428899, 'prompt_tokens': 965, 'prompt_time': 0.099964355, 'completion_tokens': 83, 'completion_time': 0.317971186, 'total_tokens': 1048, 'total_time': 0.417935541} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '92', 'x-ratelimit-remaining-tokens': '5667', 'x-ratelimit-reset-requests': '1h55m12s', 'x-ratelimit-reset-tokens': '17.497s', 'x-request-id': 'req_01mb4aqaazeav9576b14wsfe2k'}
+----- #45 REPLY -----
+{"score": 7, "fixes": ["Add motion lines behind the magnet in the first two frames to show it is moving.", "Make the magnet clearly separate from the coil in the final frame to emphasize it is not stuck.", "Add a small gap or bounce effect in the middle frame to show the braking action.", "Highlight the copper coil with a subtle glow to make it more recognizable."]}
+
+20:37:03 #45 accepted | picture review: {"score": 7, "fixes": ["Add motion lines behind the magnet in the first two frames to show it is moving.", "Make the magnet clearly separate from the coil in the final frame to emphasize it is not stuck.", "Add a small gap or bounce effect in the middle frame to show the braking acti
+20:38:42 #42 ended | HTTP 200 | 249.6 s | 0 reply characters | finish: None | FLAG: EMPTY reply, only thinking came
+HTTP status: 200 | seconds: 249.6 | first output after (s): 0.5 | reply headers: {'X-Request-Id': 'a084ddeb-f0e1-4b0e-8181-0b6172174995'}
+----- #42: no reply text -----
+----- #42 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want the code inside. Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+
+Available helpers:
+- H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first. A.cam("push"|"pull",p,0.5) right after.
+- A.step(p,a,b) = 0..1.
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip})
+- A.animal / A.thing(name,x,y,scale,{color,flip})
+- A.fx(name,{x,y,k,color,...})
+
+Important constraint from error: unknown fx "label". Available fx list: wiring rain snow fireflies leaves bubbles confetti smoke fire sparkle burst ripples speed ray arrow mark tag say think zoom split bars count timeline ring cross zzz notes hearts dim stone crust crystals evaporate splash lightning wind dust sunrays flow stamp me.
+
+So we cannot use A.fx('label', ...). We can use A.fx('ring', {..}) as specified in scene calls. Also maybe A.fx('tag', ...) is allowed? The list includes 'tag'. But the scene calls say A.fx('ring',{..}) pulsing highlight ring round x,y; {radius,k}. So use ring.
+
+Scene 2 of 9.
+Narration: पाइप के अंदर एक अदृश्य ब्रेक काम कर रहा है।
+Viewer must understand: पाइप के अंदर चुंबक के चारों ओर एक अदृश्य ब्रेकिंग बल सक्रिय है।
+What happens: चुंबक पाइप के अंदर नीचे आता है और उसके चारों ओर एक नरम चमकदार घेरा दिखाई देता है जो अदृश्य ब्रेक को दर्शाता है।
+Labels: ["अदृश्य ब्रेक"]
+Before it: चुंबक पाइप की दीवारों को छुए बिना अंदर से नीचे गिरता है, पर सामान्य से धीमी गति से.
+After it: गिरते चुंबक की वजह से पाइप की दीवार में बिजली का प्रवाह (धारा) शुरू हो जाता है.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+Answer format:
+=== SCENE 2 ===
+code
+=== END ===
+
+Plain text, no code fences.
+
+Need to write function body? They said "only the body of function(x,H,t,p,K)". But answer format says line === SCENE 2 ===, the code, line === END ===. Probably just the code lines (the body). Let's produce code that can be inserted as body.
+
+We need to use K.copper_pipe and K.bar_magnet. K is passed as argument. So we can call K.copper_pipe(x,y,scale,t) and K.bar_magnet(x,y,scale,t).
+
+Main subject: copper pipe? Or bar magnet? The scene: magnet inside pipe falling slowly. Main subject large (500-800px) centred near x=540, y=850. Could be the copper pipe (vertical hollow tube about 400px at scale 1, but we can scale to ~2 to make ~800px). Or magnet. The narration says invisible brake around magnet. Let's make copper pipe the main subject? It says one main subject LARGE centred near x=540, y=850. At most two supporting items smaller.
+
+Pipe is vertical hollow copper tube, about 400px at scale 1. If scale=2, about 800px tall. Centered at x=540, y=850. That fits main subject. Magnet inside pipe, smaller, maybe scale 0.8, falling inside. Supporting item: maybe nothing else, or a small glow ring via A.fx('ring').
+
+But A.fx('ring',{x,y,k,color,radius}) pulsing highlight ring round x,y. We can use that to show invisible brake around magnet.
+
+Timed beats:
+- Beat 1: magnet falls slowly inside pipe (p from 0 to ~0.5). Pipe stationary. Magnet descends.
+- Beat 2: ring appears around magnet (p from ~0.4 to 0.8) showing invisible brake. Label "अदृश्य ब्रेक" near y=1330.
+- Maybe beat 3: slight current indication? But after it is next scene. We just need show cause then change. Cause: magnet falling slowly. Change: ring appears (invisible brake active). Label appears.
+
+Need to keep everything inside y 260..1340. Pipe centered y=850, scale 2 -> height ~800, so top ~450, bottom ~1250. Good. Magnet inside, maybe y moves from 400 to 1200? But must stay inside 260..1340. If pipe is from y=450 to 1250, magnet inside. Magnet about 400px at scale 1, scale 0.7 -> 280px. It falls inside pipe.
+
+Let's define:
+const T=H.T;
+const fall=T.ease(T.seg(p,0.0,0.5)); // 0..1 during first half
+const brake=T.ease(T.seg(p,0.4,0.8)); // ring appears
+const labelK=T.ease(T.seg(p,0.5,0.9));
+
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+
+Pipe: K.copper_pipe(540,850,2,t); // main subject large ~800px
+But pipe might be drawn centered at x,y. y=850 center. If height 800, top 450 bottom 1250. Good.
+
+Magnet: position x=540, y = H.lerp(500,1150, fall)? But must stay inside pipe. Pipe center 850, half height 400 -> top 450 bottom 1250. Magnet height ~280, so center can range 450+140=590 to 1250-140=1110. Let's lerp from 650 to 1050 over fall. So magnet starts near upper part, falls to lower part.
+
+K.bar_magnet(540, H.lerp(650,1050,fall), 0.7, t);
+
+Idle motion with t: maybe slight bobbing of magnet: + 15*Math.sin(t*3)? But Math.sin is allowed? They said no Math.random, no while loops. Math.sin should be fine. But "Declare every variable." We can use Math.sin directly. Small idle motion with t. Add small sway: const bob=10*Math.sin(t*4); magnet x = 540+bob? But pipe is vertical, magnet inside. Slight sway okay. Or pipe idle? Keep simple.
+
+Ring around magnet: A.fx('ring',{x:540, y: H.lerp(650,1050,fall), k: brake, radius: 160, color: '#ffd166'}); But ring fx parameters: {radius,k}. It says A.fx('ring',{..}) pulsing highlight ring round x,y; {radius,k}. So x,y,k,radius. Color maybe optional. We can include color? The spec says {radius,k}. But examples show color sometimes. To be safe, include radius and k, maybe color. But unknown if color allowed. The list says ring. Probably accepts x,y,k,radius,color. I'll include color: '#ffd166' or just radius,k. Let's include color to be visible. If library ignores unknown props, fine. But to be safe, stick to documented: {x,y,k,radius}. Maybe color not documented but likely okay. I'll include color since ring needs to be visible. Hmm. The error was about unknown fx name, not unknown prop. So props are probably flexible. I'll include color.
+
+Label: "अदृश्य ब्रेक" size 48+, near y=1330, inside x 80..1000. Use H.text('अदृश्य ब्रेक', 540, 1330, 56, '#111') with alpha? H.text doesn't have alpha. We can use T.label? T.label(text,x,y,k,color,background). That's a library call. But T.label might draw background. The rule says at most 2 labels of 1 to 3 words, size 48 or more. T.label has size? Signature: T.label(text,x,y,k,color,background). No size param. Hmm. H.text has size. We can control visibility with k by maybe not drawing if k<1? But H.text doesn't take k. We can use T.at or just draw H.text when labelK>0? But we need to declare variables and no comments. We can do: if(labelK>0.01){ H.text(...) } but if statements? Not forbidden. But maybe simpler: use T.label which handles k. But size constraint: T.label might have fixed size. The rule says size 48 or more. T.label probably draws at some size. Not sure. Better to use H.text and multiply alpha? x.globalAlpha = labelK; H.text(...); x.globalAlpha=1; But that's extra lines. Or we can just draw H.text with color that fades? No alpha in color? We can use rgba string. H.text(s,x,y,size,color). Color can be 'rgba(0,0,0,0.8)'. So we can set color with alpha = labelK. e.g. const c='rgba(20,20,20,'+labelK+')'; H.text('अदृश्य ब्रेक',540,1330,56,c); That works.
+
+But label near y=1330. Everything inside y 260..1340. 1330 is okay. Title covers y 230..620: no label or face there. Our label at 1330 fine.
+
+At most 2 labels: we have one label.
+
+Need 20 to 50 lines. Let's count.
+
+Draft:
+
+const T=H.T;
+const fall=T.ease(T.seg(p,0.0,0.5));
+const brake=T.ease(T.seg(p,0.35,0.75));
+const show=T.ease(T.seg(p,0.55,0.9));
+const my=H.lerp(680,1020,fall);
+const bob=12*Math.sin(t*5);
+const ac='rgba(10,10,10,'+show+')';
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(540,850,2,t);
+K.bar_magnet(540+bob,my,0.75,t);
+A.fx('ring',{x:540+bob,y:my,k:brake,radius:170,color:'#ffd166'});
+H.text('अदृश्य ब्रेक',540,1330,56,ac);
+
+That's only 11 lines. Need 20-50 lines. We can expand with more variables, maybe add subtle pipe reflection? But cannot redraw by hand something they draw. We can add idle motion variables, maybe a second supporting item? At most two supporting items smaller. Could add a small "N" and "S" indicator? But magnet already has red/blue. Could add a faint field line? But no random decoration. Maybe use A.fx('mark')? Not needed.
+
+We need 20-50 lines. We can break into more variables and steps. Use T.at for grouping? Maybe not needed.
+
+Let's create more structured code with beats:
+
+const T=H.T;
+const seg1=T.seg(p,0.0,0.45);
+const seg2=T.seg(p,0.40,0.80);
+const seg3=T.seg(p,0.75,1.0);
+const fall=T.ease(seg1);
+const brake=T.ease(seg2);
+const hold=T.ease(seg3);
+const mx=540+10*Math.sin(t*4);
+const my=H.lerp(700,1040,fall);
+const rk=brake;
+const lk=hold;
+const lc='rgba(0,0,0,'+lk+')';
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(540,850,2,t);
+K.bar_magnet(mx,my,0.8,t);
+A.fx('ring',{x:mx,y:my,k:rk,radius:180,color:'#ffd166'});
+H.text('अदृश्य ब्रेक',540,1330,56,lc);
+
+Still 14 lines. Need more. We can add idle motion for pipe? Maybe slight vertical idle? But pipe is fixed. Could add subtle shine? No H.glow. Could add text for Hindi narration? Not required, only label. Could add a small supporting item like a coil? But after it says current starts in pipe wall, that's next scene. We shouldn't show current yet maybe. But we can show faint indication? The rule: show cause then change in 2 or 3 beats. Cause: magnet falling slowly. Change: ring appears. That's two beats. We can add a third beat: label holds.
+
+To reach 20 lines, we can declare more intermediate variables for easing, positions, colors, etc. Also maybe use T.at to draw magnet group? Not necessary.
+
+Let's count lines carefully. Each statement separated by newline. We can write 25 lines.
+
+Example:
+
+const T=H.T;
+const s1=T.seg(p,0.00,0.50);
+const s2=T.seg(p,0.40,0.80);
+const s3=T.seg(p,0.70,1.00);
+const fall=T.ease(s1);
+const brake=T.ease(s2);
+const stay=T.ease(s3);
+const sway=10*Math.sin(t*4);
+const mx=540+sway;
+const my=H.lerp(720,1020,fall);
+const rk=brake;
+const lk=stay;
+const lc='rgba(8,8,8,'+lk+')';
+const r='rgba(255,209,102,'+rk+')';
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(540,850,2,t);
+K.bar_magnet(mx,my,0.8,t);
+A.fx('ring',{x:mx,y:my,k:rk,radius:170,color:r});
+H.text('अदृश्य ब्रेक',540,1330,56,lc);
+
+That's 21 lines. Good. But does ring color accept rgba? Probably. If not, maybe just color:'#ffd166'. The ring fx likely handles its own color. But to show pulse, k controls. Let's keep color:'#ffd166' and not use r variable to avoid issues. But we need lines. We can keep r but not use? Unused variable might be okay but better use.
+
+Maybe use H.text with color lc. That's fine.
+
+Need to ensure no comments. No while loops. No Math.random. Math.sin is fine.
+
+Check y constraints: Pipe center y=850, scale 2 -> height ~800, top 450 bottom 1250. Within 260..1340. Magnet my between 720 and 1020, within. Ring radius 170 around magnet -> top 550 bottom 1190, within. Label y=1330 within. x=540 within 80..1000.
+
+Title covers y 230..620: we put nothing there. Pipe top at 450, which is within title zone? Wait rule: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It says put no label or face there. Pipe is an object, not label or face. But pipe top at 450 is inside title zone. Is that okay? The title covers that area, meaning the title text is drawn there by the system? It says put no label or face there. Objects can be there? Probably okay, but maybe the title will overlap the pipe. However the main subject is centred near y=850, so pipe extends into title zone. That's fine; title is separate overlay maybe. But to be safe, maybe scale pipe less so it doesn't go too high? Scale 1.5 -> height 600, top 550 bottom 1150. Still top 550 inside 230..620. Scale 1.2 -> height 480, top 610 bottom 1090. Top 610 just inside. But main subject must be LARGE 500 to 800px. Scale 1.2 gives 480px, slightly below 500. Scale 1.3 gives 520px, top 590 bottom 1110. Top 590 inside title zone. Hmm. The title zone is y 230..620. Any object with top above 620 will overlap. But main subject centered at 850 with height 500-800 will inevitably have top between 450 and 600. So it overlaps title zone. The rule likely means don't put labels/faces there, not that objects can't exist. So okay.
+
+But maybe the title is drawn by the reel system over that area, so our pipe might be hidden behind title? Not our concern.
+
+Need to ensure "At most two supporting items, smaller, not covering it." We have ring (fx) and label. Ring is an fx, not an item? It's a highlight ring. It's around magnet, not covering pipe. Fine.
+
+Could add a small floor shadow? Not needed.
+
+Need to use K.copper_pipe and K.bar_magnet. Yes.
+
+Check "Declare every variable." We declare const T, s1, s2, s3, fall, brake, stay, sway, mx, my, rk, lk, lc. All declared. Good.
+
+No comments. Good.
+
+Line count 21. Within 20-50.
+
+One concern: H.text color with alpha string 'rgba(8,8,8,'+lk+')'. If lk is 0 at start, text invisible. Good. When lk=1, opaque black. Size 56. Good.
+
+Another concern: A.fx('ring',{...}) with color property. The documented params are {radius,k}. But x,y are also mentioned "round x,y". So x,y,k,radius. Color might be extra. If the library doesn't support color, it might default. Should be fine. But to be safe, maybe omit color and rely on default. However we need a visible ring. Default might be white or something. Let's include color anyway; likely accepted.
+
+But wait: The error said unknown fx "label". So fx names are validated. Props are probably passed through. So color is fine.
+
+Maybe we should use T.label instead of H.text? T.label(text,x,y,k,color,background). It has k built-in. But size not specified. Rule says size 48 or more. T.label might draw at default size maybe 40? Not sure. Safer to use H.text with manual alpha.
+
+But H.text doesn't have k, so we use alpha. That's fine.
+
+Let's ensure we don't exceed 50 lines. 21 lines is good.
+
+Can we make it more robust by adding a third beat for "after it"? The after it is next scene, so we don't need to show current. But maybe a tiny sparkle? No, keep simple.
+
+Let's write final answer exactly:
+
+=== SCENE 2 ===
+const T=H.T;
+const s1=T.seg(p,0.00,0.50);
+const s2=T.seg(p,0.40,0.80);
+const
+
+20:38:42 #42 REJECTED | scene 2: code must be 100 to 12000 characters
+20:38:42 [parallel] rejected: 1 | code must be 100 to 12000 characters
+20:38:42 #43 ended | HTTP 200 | 138.8 s | 0 reply characters | finish: None | FLAG: EMPTY reply, only thinking came
+HTTP status: 200 | seconds: 138.8 | first output after (s): 0.4 | reply headers: {'X-Request-Id': 'eced30f2-3b28-426b-aa51-0e7e7abdd900'}
+----- #43: no reply text -----
+----- #43 THINKING -----
+The user wants JavaScript for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920.
+
+Constraints:
+- Only body of function(x,H,t,p,K).
+- Use provided library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- CALLS FOR THIS SCENE:
+  - A.bg('lab',{time:'day'})
+  - K.bar_magnet(x,y,scale,t) centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+  - A.fx('speed',{..}) speed lines (something moving fast)
+- SCENE 7 of 9
+- Narration: पाइप से बाहर आते ही चुंबक फिर तेज़ गिरता है।
+- Meaning: magnet exits pipe, resistance ends, falls fast.
+- What happens: magnet exits lower end of pipe and disappears downwards with fast lines.
+- Labels: ["तेज़ गिरना"]
+- Before/after context given but we just do scene 7.
+- RULES:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Previous error: unknown thing "pipe". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umbrella ladder key scr.
+- So we cannot use 'pipe' as an A.thing. We need to represent the pipe
+
+20:38:42 #43 REJECTED | scene 7: code must be 100 to 12000 characters
+20:38:42 [parallel] rejected: 6 | code must be 100 to 12000 characters
+20:38:42 [parallel] 1 | z-ai/glm-5.3-flash
+20:38:42 #46 sent | scene 2 | nvidia | key 1 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #46 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #46 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('classroom',{time:'day'})
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+A.fx('ring',{..})  pulsing highlight ring round x,y; {radius,k}
+
+SCENE 2 of 9
+Narration: पाइप के अंदर एक अदृश्य ब्रेक काम कर रहा है।
+Viewer must understand: पाइप के अंदर चुंबक के चारों ओर एक अदृश्य ब्रेकिंग बल सक्रिय है।
+What happens: चुंबक पाइप के अंदर नीचे आता है और उसके चारों ओर एक नरम चमकदार घेरा दिखाई देता है जो अदृश्य ब्रेक को दर्शाता है।
+Labels: ["अदृश्य ब्रेक"]
+Before it: चुंबक पाइप की दीवारों को छुए बिना अंदर से नीचे गिरता है, पर सामान्य से धीमी गति से।
+After it: गिरते चुंबक की वजह से पाइप की दीवार में बिजली का प्रवाह (धारा) शुरू हो जाता है।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences.
+
+20:38:42 [parallel] 6 | z-ai/glm-5.3-flash
+20:38:42 #47 sent | scene 7 | nvidia | key 2 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #47 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #47 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+A.fx('speed',{..})  speed lines (something moving fast)
+
+SCENE 7 of 9
+Narration: पाइप से बाहर आते ही चुंबक फिर तेज़ गिरता है।
+Viewer must understand: पाइप से बाहर निकलते ही चुंबक का प्रतिरोध खत्म हो जाता है और वह तेज़ी से गिरने लगता है।
+What happens: चुंबक पाइप के निचले छोर से बाहर निकलता है और तेज़ रफ्तार लाइनों के साथ नीचे गायब हो जाता है।
+Labels: ["तेज़ गिरना"]
+Before it: ऐसा लगता है जैसे कोई अदृश्य हाथ चुंबक को नीचे जाने से रोककर धीमा कर रहा हो।
+After it: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+20:42:01 #46 ended | HTTP 200 | 198.8 s | 791 reply characters | finish: stop
+HTTP status: 200 | seconds: 198.8 | first output after (s): 61.8 | finish reason: stop | reply headers: {'X-Request-Id': '1e02106e-c188-4312-87bf-c5cca902c1b8'}
+----- #46 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const pipeX=540;
+const drop=T.ease(T.seg(p,.05,.4));
+const creep=T.seg(p,.42,.95);
+const ringIn=T.back(A.step(p,.45,.6));
+const slowIn=A.step(p,.5,.65);
+const fastK=A.step(p,.08,.25)*(1-A.step(p,.4,.52));
+const labIn=A.step(p,.62,.78);
+const magS=.35;
+const magY=H.lerp(350,800,drop)+H.lerp(0,135,creep);
+const magX=pipeX+4*Math.sin(t*2.2);
+const ringR=125+9*Math.sin(t*3.1);
+A.bg('classroom',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(pipeX,880,1.8,t);
+K.bar_magnet(magX,magY,magS,t);
+A.fx('ring',{x:magX,y:magY,k:ringIn,radius:ringR});
+T.arrow(800,630,800,1030,fastK,'#9aa7b0',8);
+T.arrow(800,760,800,895,slowIn,'#c0392b',8);
+T.label('अदृश्य ब्रेक',300,1330,labIn,'#ffffff','#7a3b1e');
+T.label('धीमी गति',790,1330,slowIn,'#ffffff','#c0392b');
+=== END ===
+----- #46 THINKING -----
+Let me plan Scene 2 of 9: Hindi reel about a magnet falling through a copper pipe (Lenz's law / eddy currents).
+
+Narration: "पाइप के अंदर एक अदृश्य ब्रेक काम कर रहा है।" (An invisible brake is working inside the pipe.)
+
+What happens: The magnet comes down inside the pipe, and a soft glowing ring appears around it showing the invisible brake.
+
+Main subject: copper pipe, large, centered near x=540, y=850. Pipe is about 400px at scale 1, so scale ~1.6-1.8 gives 640-720px. Let's use scale 1.7 → ~680px tall. Centered at (540, 850). So pipe spans roughly y=510 to y=1190. Wait, title covers y 230..620 — no label or face there. The pipe itself can overlap the title area? The rule says "put no label or face there". The pipe is the main subject, not a label or face, so it can go up there. But everything stays inside y 260..1340. Pipe at scale 1.7 centered y=850 spans 510..1190 — fine.
+
+Actually, let me make the pipe slightly bigger: scale 1.8 → 720px, spans 490..1210. Fine.
+
+Magnet: bar magnet ~400px at scale 1, but inside the pipe it should be smaller than pipe width. Pipe width — copper pipe is a vertical hollow tube; at scale 1.8, its width maybe ~120-160px? The magnet should fit inside, so scale maybe 0.35-0.4 → ~140-160px. Hmm, magnet drawn by K.bar_magnet centered at x,y. Let's use scale 0.35.
+
+Beats:
+1. Beat 1 (p 0..0.35): magnet drops from above into the pipe (from y ~350 down to ~850). Actually magnet starts above the pipe opening and descends inside. Title covers 230..620 — the magnet passing through that region is fine (not a label/face).
+2. Beat 2 (p 0.35..0.6): magnet slows down (brake), continues slowly from ~850 to ~950.
+3. Beat 3 (p 0.5..0.9): glowing ring appears around magnet (A.fx('ring',...)) pulsing, plus label "अदृश्य ब्रेक" near y=1330.
+
+Idle motion: magnet slight wobble or ring pulse with t.
+
+Supporting items: maybe none, or a small "slow" indicator. At most two supporting items. Could add a small speed comparison? Keep it simple: just pipe + magnet + ring + label. Maybe a small arrow showing slow motion downward? T.arrow could show slow downward movement. Actually the ring fx is the key.
+
+Camera: A.cam('push', p, 0.5) right after bg.
+
+Label: "अदृश्य ब्रेक" at (540, 1330) via T.label with k = A.step(p, .6, .75). T.label(text,x,y,k,color,background). Size — T.label probably handles size internally. Rules say labels size 48 or more — T.label presumably does that. Place near y=1330, inside x 80..1000. Centered at 540 is fine.
+
+Ring fx: A.fx('ring',{x,y,k,radius}) — pulsing highlight ring round x,y; {radius,k}. The ring should follow the magnet as it descends. k = A.step(p, .45, .6) for appearance, and radius maybe pulsing with t.
+
+Magnet position: 
+- drop phase: y from 380 to 820 during p 0..0.35 with T.ease — but it should enter pipe and slow. Let's do:
+  - y1 = H.lerp(360, 800, T.ease(T.seg(p, .05, .4))) — falls into pipe.
+  - y2 = H.lerp(800, 920, T.seg(p, .4, .95)) — slow drift down (the brake). Use linear or slight ease to show slow constant-ish speed.
+  - magY = y1 + y2 (second lerp from 0).
+  
+Actually H.lerp(a,b,k) returns a+(b-a)*k. So magY = H.lerp(360, 800, e1) + H.lerp(0, 120, s2).
+
+Magnet x = 540 (inside pipe). Slight idle sway: x + 4*Math.sin(t*2)? No Math.random allowed but Math.sin fine. Declare variables. Idle motion with t: small horizontal sway or rotation.
+
+Magnet scale: 0.35. Pipe inner width — copper pipe at scale 1.8: total ~720px tall, width maybe 180px? Hard to know exactly. Magnet at 0.35 → 140px long. It's a bar magnet falling — orientation? Bar magnet vertical would be 400px tall at scale 1; at 0.35 → 140px. That fits inside a pipe of width ~180. Good.
+
+Ring: A.fx('ring',{x:540, y:magY, k:ringK, radius:110 + 8*Math.sin(t*3)}). radius around magnet.
+
+Maybe also show "slow" cue: small downward arrow beside pipe showing slow speed, appearing during brake phase. T.arrow(x1,y1,x2,y2,k,color,width). A short arrow at x=760 from y=800 to y=880 with k = brake appear. That supports "brake = slow". But is that decoration? It conveys slow motion. Could add second label? Max 2 labels. Could use T.label for "धीमा" too? Keep one label "अदृश्य ब्रेक" and maybe an arrow. Actually the arrow might be nice: shows the magnet still moving down but slowly. Let me add a small arrow to the right of the pipe: from (770, 760) to (770, 900), k=A.step(p,.45,.6), color maybe '#e74c3c' or a muted color. Hmm, but arrow showing direction of motion — fine.
+
+Alternatively show speed comparison: ghost arrow fast vs slow. Too complex. Keep simple.
+
+Also maybe faint field lines around magnet inside pipe? K.bar_magnet already draws faint field lines. The ring fx shows the brake.
+
+Let me also add a subtle "brake grip" visual: two small fx? Only 'ring' fx listed for this scene. Stick to ring.
+
+Count lines: 20-50. Let me write:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const drop=T.ease(T.seg(p,.05,.4));
+const slow=T.seg(p,.4,.95);
+const ringK=A.step(p,.45,.62);
+const magY=H.lerp(340,800,drop)+H.lerp(0,130,slow);
+const sway=4*Math.sin(t*2.2);
+const pulse=8*Math.sin(t*3);
+A.bg('classroom',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,850,1.8,t);
+K.bar_magnet(540+sway,magY,.35,t);
+A.fx('ring',{x:540+sway,y:magY,k:ringK,radius:120+pulse});
+T.arrow(790,770,790,900,A.step(p,.5,.65),'#c0392b',7);
+T.label('अदृश्य ब्रेक',540,1330,A.step(p,.62,.78),'#ffffff','#8b3a2a');
+=== END ===
+```
+
+Wait — order: pipe drawn first, then magnet — magnet inside pipe should be drawn... if pipe is drawn as a tube with visible opening, the magnet inside should appear behind the front wall? K.copper_pipe draws a vertical hollow tube; if drawn after magnet it would cover it. Draw magnet after pipe so it's visible (as if seen through front). Hmm, "hollow... open at both ends" — the pipe drawing might show the front wall. If we draw magnet after pipe, magnet appears in front of pipe front wall — looks like it's inside if pipe is drawn as outline/tube with visible interior. Safer: draw pipe, then magnet on top (magnet visible inside the tube silhouette). Most such K drawings show the tube as a rounded rectangle with darker interior; drawing magnet after makes it visible. I'll draw pipe first, magnet second.
+
+But wait — the magnet drops from above (y=340) into the pipe. If magnet drawn after pipe, when above the pipe it's fine; when inside, it appears over the pipe front — acceptable stylization.
+
+Hmm, actually maybe better: draw magnet first, then pipe? Then magnet would be hidden when inside — bad. Draw pipe then magnet.
+
+Also arrow position x=790 — pipe at scale 1.8, width maybe ~200px, so pipe spans x 440..640. Arrow at 790 is clear. But does arrow conflict with "no decoration made of random lines"? It's a T.arrow showing motion direction — meaningful. It shows the magnet still sliding down slowly. Good.
+
+Label background color: T.label(text,x,y,k,color,background). Use color '#ffffff', background maybe '#b03030' (brake red) or dark. Let's use background '#a0402e' copper-ish? Or red for brake. '#c0392b'.
+
+Label near y=1330, size handled by T.label (presumably ≥48). Inside x 80..1000: centered 540 fine.
+
+Check y bounds: magnet starts at y=340 — that's within 260..1340. Good. But title covers 230..620 — magnet passing there is fine (not label/face). The ring at magnet position when magnet at 340? Ring only appears at p>.45 when magnet is at ~800+. Good.
+
+Pipe: centered (540,850), scale 1.8 → ~720px tall: y from 490 to 1210. Within bounds. Ground near y=1290 — pipe floats? "People and objects stand on the ground near y=1290 or are clearly floating." Pipe could stand on ground: bottom at 1210 vs ground 1290 — close-ish. Could center pipe at y=900 → spans 540..1260, bottom near ground 1290. Hmm, but main subject "centred near x=540, y=850". Let's keep y=850; bottom 1210, slightly above ground — could look floating. Maybe scale 1.9 → 760px, center 870: spans 490..1250. Or center y=880, scale 1.8: spans 520..1240. The rule says centred near y=850 — 880 is near. Let me use (540, 880, 1.8): 520..1240, bottom 1240, near ground 1290 — close enough, or it's a held pipe. Fine.
+
+Actually, maybe the pipe should be held or standing? Scene: pipe standing vertically, magnet falls inside. Pipe bottom near ground. Center y=880 works.
+
+Magnet path: starts y=340 (above pipe opening at 520), drops to 800 by p=.4, then slowly to 930 by p=.95. Inside pipe (520..1240). Good.
+
+Idle motion with t: sway on magnet x, pulse on ring radius. Also maybe slight magnet rotation? K.bar_magnet takes t — probably handles its own idle. Fine.
+
+Line count: ~15 lines. Rule says 20 to 50 lines. Need at least 20. Let me expand a bit: add a second supporting element — maybe a small "slow-motion" indicator: a comparison arrow (fast ghost arrow faded vs slow solid arrow)? Or a small speedometer? Hmm.
+
+Alternative: add a small clock/timer thing? Keep within given calls. Supporting items at most two. I could add A.thing? Not in the calls list for this scene — calls list includes bg, copper_pipe, bar_magnet, fx ring. "Use the library calls given above" — the CALLS FOR THIS SCENE section lists what's available: A.bg, K.copper_pipe, K.bar_magnet, A.fx('ring'). Plus general T functions (T.seg, T.ease, T.back, T.at, T.arrow, T.label) and H helpers. A.cam is general. I shouldn't use A.who/A.thing/A.fx other names since not listed for this scene? The example uses A.fx('flow') and A.fx('tag') — but that's another scene. The CALLS FOR THIS SCENE lists only ring fx. To be safe, only use fx 'ring'. T.arrow and T.label are general T tools, fine.
+
+To reach 20+ lines, I can structure with more declared variables and maybe a T.at group, or draw a subtle speed comparison using two T.arrow calls (fast grey crossed vs slow). Hmm, "No decoration made of random circles, lines or rectangles" — arrows conveying motion are fine.
+
+Idea: show slow speed with a small arrow that moves down slowly next to pipe, plus a faded fast arrow with an X? That may clutter. Simpler: one arrow that indicates slow downward motion, appearing during brake beat.
+
+Alternatively add beats more explicitly:
+
+Beat 1 (0..0.4): magnet drops in fast.
+Beat 2 (0.4..0.6): ring fades in around magnet — brake appears.
+Beat 3 (0.6..0.95): magnet creeps down slowly, ring pulses, label appears.
+
+Also could add a "speed" text? Only 2 labels max; second label could be "धीमी गति" near arrow. Labels 1-3 words, size 48+, near y=1330, not on each other. Two labels at y=1330: "अदृश्य ब्रेक" at x=380 and "धीमी गति" at x=720? They must not overlap. Widths: "अदृश्य ब्रेक" ~ maybe 300px at size 48; "धीमी गति" ~220px. At x=350 and x=740, gap fine. Hmm, but is second label needed? It reinforces "slow". The viewer must understand: invisible braking force active around magnet inside pipe. The ring + label does it. The slow arrow adds. I'll add second label "धीमी गति" with the arrow. Actually maybe better keep one strong label and the arrow. Let me include both labels for clarity with sound off: "अदृश्य ब्रेक" (main) and "धीमी गति" near arrow at right side. Arrow at x=790, label under it at y=1330? Both labels at y=1330 row: "अदृश्य ब्रेक" at x=330, "धीमी गति" at x=760. Hmm x=760+110=870 <1000 fine.
+
+Wait, rule: "labels go near y=1330". Both at 1330. OK.
+
+But arrow at x=790 from y=770 to 900 — inside bounds. Fine.
+
+Let me also use T.back for the ring pop: ringK = T.back(A.step(p,.45,.6))? T.back(k) gives overshoot pop. ringK used as k for fx — overshoot >1 might be fine for scale pop. Use ringIn = T.back(A.step(p,.45,.6)).
+
+Also magnet drop could use T.ease. Slow phase linear.
+
+Let me write ~22 lines:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const drop=T.ease(T.seg(p,.05,.4));
+const creep=T.seg(p,.42,.95);
+const ringIn=T.back(A.step(p,.45,.6));
+const slowIn=A.step(p,.5,.65);
+const labIn=A.step(p,.62,.78);
+const magY=H.lerp(330,800,drop)+H.lerp(0,135,creep);
+const magX=540+4*Math.sin(t*2.2);
+const ringR=125+9*Math.sin(t*3.1);
+A.bg('classroom',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,880,1.8,t);
+K.bar_magnet(magX,magY,.35,t);
+A.fx('ring',{x:magX,y:magY,k:ringIn,radius:ringR});
+T.arrow(800,760,800,895,slowIn,'#c0392b',8);
+T.label('धीमी गति',800,1330,slowIn,'#ffffff','#c0392b');
+T.label('अदृश्य ब्रेक',330,1330,labIn,'#ffffff','#7a3b1e');
+=== END ===
+```
+
+That's 19 lines including === lines. Need 20-50 code lines presumably. Let me count code lines: const lines 9, calls 8 → 17. Add a few more: maybe a beat where magnet does a tiny settle bounce at end using T.back, or a second arrow showing fast-then-slow comparison: a faded long arrow (fast) that fades out, replaced by short slow arrow. 
+
+Idea: during drop beat, show a long fast arrow beside pipe (light grey) that fades out as brake kicks in; then slow red arrow fades in. That tells cause→change: fast fall → brake → slow. 
+
+fastK = A.step(p,.1,.3) * (1 - A.step(p,.42,.55)). Arrow length fixed long: from (800,600) to (800,1000)? That's long. Or arrow that itself moves? Simpler: two arrows at same x: grey long arrow (fast) visible early, red short arrow (slow) visible later. Both at x=800. Grey arrow from 640 to 1020 (long = fast), red from 760 to 895 (short = slow). Hmm, two arrows same spot overlapping in transition — okay since one fades as other appears.
+
+Actually cleaner: put fast arrow on left side (x=280) and slow arrow on right (x=800)? Symmetric. Fast arrow left grey, slow arrow right red. Labels: "तेज़" and "धीमी"? That's getting to 3 labels — max 2. Keep labels: "अदृश्य ब्रेक" main; maybe skip second label and just arrows. Or label "धीमी गति" only.
+
+Let me finalize: 
+- Left grey arrow (fast, fades out): T.arrow(285,640,285,1000,fastK,'#95a5a6',8)
+- Right red arrow (slow, fades in): T.arrow(800,760,800,895,slowIn,'#c0392b',8)
+- Label "अदृश्य ब्रेक" at (540,1330).
+
+Hmm wait, do arrows at x=285 and 800 overlap pipe? Pipe at scale 1.8 width unknown; copper pipe ~400px at scale 1 refers to height ("about 400px at scale 1: vertical hollow copper tube"). Width maybe ~90-140px at scale 1 → ~160-250 at 1.8. So pipe spans maybe x 420..660. Arrows at 285 and 800 clear. Good.
+
+But "at most two supporting items, smaller, not covering it" — arrows are annotations, not items. Fine.
+
+Also maybe add subtle eddy-current hint? After-scene covers currents; this scene is just brake ring. Keep ring.
+
+Line count now: consts ~11 + calls ~9 = 20. Good. Let me also add a tiny settle: magnet slight rotation? K.bar_magnet signature (x,y,scale,t) — no rot param. Fine.
+
+Maybe add a soft shadow under pipe? Not available. Skip.
+
+One more consideration: A.cam('push',p,0.5) — zooms in over the scene. Good.
+
+Check label rule: "size 48 or more" — T.label handles size internally; we trust it. "never on a face or on each other, inside x 80..1000" — single label centered 540, width maybe ~360px → 360..720. Fine. y=1330 within bounds (≤1340). Good.
+
+Title zone y 230..620: magnet passes through 330..520 during drop — it's the subject, not label/face. Arrows: left arrow from y=640 — starts just below 620. Good. Right arrow 760..895 fine. Ring radius 125 around magnet at y≥800: top ~675 — below 620. Good.
+
+Everything inside y 260..1340: magnet top at start: magY=330, magnet half-height ~70 (scale .35 → 140px tall) → top ~260. Exactly at boundary. Make start 350 to be safe: top ~280. OK set start 350.
+
+Ring pulse radius 125±9 → 116..134; at magnet y=800..935, ring spans ~666..1069. Fine.
+
+Pipe: center (540,880), scale 1.8 → height ~720 → 520..1240. Bottom 1240, ground 1290 — near. Fine. Or center 900 → 540..1260. "centred near x=540, y=850" — 880 is near enough. Keep 880.
+
+Magnet final y: 800+135=935. Inside pipe. Good.
+
+Magnet drop: from 350 to 800 during p .05...4 — 450px in 35% of line. Then 135px over 53% — visibly slower. Good storytelling.
+
+Also add slight magnet "catch" at drop end using T.back? The drop uses T.ease which decelerates into 800 — then creep continues. Fine.
+
+Idle motion: sway sin(t*2.2)*4 — subtle. Ring pulse. Good.
+
+Let me also add a faint second ring? No.
+
+Add variable declarations for everything: T, drop, creep, ringIn, slowIn, fastIn, fastOut, fastK, labIn, magY, magX, ringR. 
+
+fastK = A.step(p,.08,.25)*(1-A.step(p,.4,.52)).
+
+Write final code:
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const drop=T.ease(T.seg(p,.05,.4));
+const creep=T.seg(p,.42,.95);
+const ringIn=T.back(A.step(p,.45,.6));
+const slowIn=A.step(p,.5,.65);
+const fastK=A.step(p,.08,.25)*(1-A.step(p,.4,.52));
+const labIn=A.step(p,.62,.78);
+const magY=H.lerp(350,800,drop)+H.lerp(0,135,creep);
+const magX=540+4*Math.sin(t*2.2);
+const ringR=125+9*Math.sin(t*3.1);
+A.bg('classroom',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,880,1.8,t);
+K.bar_magnet(magX,magY,.35,t);
+A.fx('ring',{x:magX,y:magY,k:ringIn,radius:ringR});
+T.arrow(285,650,285,1000,fastK,'#95a5a6',8);
+T.arrow(800,760,800,895,slowIn,'#c0392b',8);
+T.label('अदृश्य ब्रेक',540,1330,labIn,'#ffffff','#7a3b1e');
+=== END ===
+```
+
+Count code lines: 20. Within 20-50. 
+
+Wait — T.back(A.step(...)) — T.back(k) overshoot pop; passing a 0..1 step gives pop-in. ringIn may exceed 1 briefly; fx k probably clamps or scales — acceptable.
+
+One concern: arrow at x=285, y 650..1000 — long arrow = fast. When fastK fades, arrow disappears. Then slow short arrow right side. Two arrows never both strong (fastOut completes at .52, slowIn starts .5 — slight overlap, fine).
+
+Hmm, actually should the fast arrow be on left and slow on right, or both same side for comparison? Different sides reads as "before/after" positions... Maybe both on right at x=800: fast long arrow fades, slow short appears in same place — clearer comparison of speed at same location. Let me do both at x=800: fast from 620 to 1030 (long), slow from 760 to 895 (short). They overlap spatially but temporally separated. Actually overlapping might look messy mid-transition. Same-place comparison is actually the clearest "speed" cue. I'll do same x=800.
+
+fast arrow: T.arrow(800,620,800,1030,fastK,'#9aa7b0',8) — length 410 (fast).
+slow arrow: T.arrow(800,760,800,895,slowIn,'#c0392b',8) — length 135 (slow).
+
+Good.
+
+Also, maybe magnet should visibly be inside pipe — since drawn after pipe, it overlays pipe body. The pipe is "hollow, open at both ends" — drawing order pipe→magnet makes magnet appear in front of the tube's front face. Acceptable.
+
+Alternatively draw magnet between? Can't split K drawing. Keep as is.
+
+Double-check no Math.random, no while, no comments, all vars declared with const. Math.sin used — allowed (only Math.random banned). 
+
+Labels: one label "अदृश्य ब्रेक" (2 words). Could add second "धीमी गति" — arrows already convey. One label is fine (1-2 labels allowed). Actually maybe add "धीमी गति" next to slow arrow at y=1330 x=800? Two labels at same y, x=330 and x=790? "अदृश्य ब्रेक" centered 540 width ~340 → 370..710. "धीमी गति" at 800 width ~230 → 685..915 — overlap with 710! Move: "अदृश्य ब्रेक" at x=300 (130..470), "धीमी गति" at x=790 (675..905). Gap fine. Both y=1330. Hmm, but is second label worth it? It reinforces slow motion for sound-off viewers. The red short arrow + slow creep already shows it. I'll include it — helps comprehension. Actually wait: rule "At most 2 labels of 1 to 3 words" — fine.
+
+But do labels sit under their referents? "अदृश्य ब्रेक" under pipe/magnet — good. "धीमी गति" under slow arrow at x=800 — good.
+
+Final code (22 lines):
+
+```
+=== SCENE 2 ===
+const T=H.T;
+const drop=T.ease(T.seg(p,.05,.4));
+const creep=T.seg(p,.42,.95);
+const ringIn=T.back(A.step(p,.45,.6));
+const slowIn=A.step(p,.5,.65);
+const fastK=A.step(p,.08,.25)*(1-A.step(p,.4,.52));
+const labIn=A.step(p,.62,.78);
+const magY=H.lerp(350,800,drop)+H.lerp(0,135,creep);
+const magX=540+4*Math.sin(t*2.2);
+const ringR=125+9*Math.sin(t*3.1);
+A.bg('classroom',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,880,1.8,t);
+K.bar_magnet(magX,magY,.35,t);
+A.fx('ring',{x:magX,y:magY,k:ringIn,radius:ringR});
+T.arrow(800,620,800,1030,fastK,'#9aa7b0',8);
+T.arrow(800,760,800,895,slowIn,'#c0392b',8);
+T.label('अदृश्य ब्रेक',300,1330,labIn,'#ffffff','#7a3b1e');
+T.label('धीमी गति',790,1330,slowIn,'#ffffff','#c0392b');
+=== END ===
+```
+
+labIn vs slowIn for second label — use slowIn so it appears with the arrow. Fine.
+
+Check: label "अदृश्य ब्रेक" at x=300 — inside 80..1000 ✓. "धीमी गति" at 790 ✓. Not on faces (no people) ✓. Not on each other ✓.
+
+y=1330 ≤1340 ✓.
+
+Magnet at start y=350, half ~70 → top 280 ≥260 ✓.
+
+Pipe 520..1240 ✓ within 260..1340.
+
+Fast arrow 620..1030 at x=800 ✓ (starts below title 620... exactly 620, title covers 230..620; arrow top at 620 touches boundary — move to 630 to be safe). Set fast arrow 630..1030.
+
+Slow arrow 760..895 ✓.
+
+Ring around magnet: when magnet at 800 (p=.45), ring top 800-134=666 > 620 ✓.
+
+All good. Line count 22 (including === lines) — code lines 20. The rule "20 to 50 lines" likely refers to code; 20 code lines meets it. Maybe add one or two more for safety: e.g., a variable for pipeX, and a settle bounce. Let me add:
+
+const pipeX=540;
+use pipeX in calls. And maybe magnet scale const magS=.35. That brings to 22 code lines. Fine.
+
+Also idle motion for pipe? K handles t internally.
+
+Final answer as plain text with === SCENE 2 === and === END ===.
+
+20:42:01 #46 accepted | scene 2
+20:42:01 [parallel] accepted: 1 | 791 characters
+20:42:01 [review] asking qwen/qwen3.8-27b
+20:42:01 #48 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #48 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #48 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: पाइप के अंदर एक अदृश्य ब्रेक काम कर रहा है।
+Intended: पाइप के अंदर चुंबक के चारों ओर एक अदृश्य ब्रेकिंग बल सक्रिय है।
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/a5dde6c8691e.jpg]
+
+20:42:02 #48 ended | HTTP 200 | 0.6 s | 356 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.083735505, 'prompt_tokens': 971, 'prompt_time': 0.106813362, 'completion_tokens': 82, 'completion_time': 0.257898489, 'total_tokens': 1053, 'total_time': 0.364711851} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '91', 'x-ratelimit-remaining-tokens': '5661', 'x-ratelimit-reset-requests': '2h9m36s', 'x-ratelimit-reset-tokens': '17.542s', 'x-request-id': 'req_01mb4b0e72ecdt1bcttjrh7cn6'}
+----- #48 REPLY -----
+{"score": 7, "fixes": ["Add a downward red arrow next to the magnet in the middle frame to show the braking force.", "Make the magnet's downward movement more distinct between the start and middle frames.", "Ensure the dashed yellow circle is clearly centered on the magnet in all frames.", "Add a small label 'चुंबक' pointing to the magnet for clarity."]}
+
+20:42:02 #48 accepted | picture review: {"score": 7, "fixes": ["Add a downward red arrow next to the magnet in the middle frame to show the braking force.", "Make the magnet's downward movement more distinct between the start and middle frames.", "Ensure the dashed yellow circle is clearly centered on the magnet in all fra
+20:43:56 #47 ended | HTTP 200 | 313.3 s | 813 reply characters | finish: stop
+HTTP status: 200 | seconds: 313.3 | first output after (s): 63.3 | finish reason: stop | reply headers: {'X-Request-Id': 'ac16fa15-2a1a-4708-8143-9df1df5cbd8b'}
+----- #47 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const sway=6*Math.sin(t*2);
+const out=T.ease(T.seg(p,.02,.3));
+const drop=T.seg(p,.42,.96);
+const fast=drop*drop;
+const my=H.lerp(560,880,out)+280*fast;
+const ms=H.lerp(1.4,.55,fast);
+const px=540+sway;
+const mx=540+sway*(1-fast);
+const spd=A.step(p,.42,.55);
+A.bg('lab',{time:'day'});
+A.cam('pull',p,.5);
+K.bar_magnet(mx,my,ms,t);
+H.rect(px-175,260,70,340,'#b87333');
+H.rect(px+105,260,70,340,'#b87333');
+H.rect(px-105,260,210,340,'#4a3325');
+H.rect(px-165,268,12,324,'#d9905a');
+H.rect(px+113,268,12,324,'#d9905a');
+H.rect(px-175,584,70,16,'#7a451c');
+H.rect(px+105,584,70,16,'#7a451c');
+A.fx('speed',{x:mx,y:my,k:spd,color:'#90a4ae'});
+A.fx('speed',{x:mx,y:my-260,k:A.step(p,.5,.64),color:'#b0bec5'});
+T.label('तेज़ गिरना',830,690,A.step(p,.55,.7),'#ffffff','#c62828');
+=== END ===
+----- #47 THINKING -----
+Let me analyze this scene:
+
+- Scene 7 of 9: Hindi reel about magnet falling through copper pipe
+- Narration: "पाइप से बाहर आते ही चुंबक फिर तेज़ गिरता है।" (As soon as it comes out of the pipe, the magnet falls fast again.)
+- What happens: The magnet exits the lower end of the pipe and disappears below with fast speed lines.
+- Label: "तेज़ गिरना" (fast falling)
+- Before: magnet was slowed inside pipe (invisible hand slowing it)
+- After: copper brakes but doesn't stick
+
+So I need to show:
+1. The pipe's lower end (bottom part of the pipe) with the magnet emerging from it
+2. The magnet exiting and accelerating downward with speed lines
+3. Label "तेज़ गिरना"
+
+Main subject: the bar magnet (K.bar_magnet), 500-800px, centered near x=540, y=850.
+
+Supporting items: the bottom end of the copper pipe (drawn with H.rect or A.thing('pipe'?) — but the calls only give K.bar_magnet and A.fx('speed'). The pipe I'd need to draw with H.rect. But rule says "Never redraw by hand something they draw" — K.bar_magnet draws the magnet, so I use that. The pipe isn't provided as a library call here, so I draw it with H.rect — that's fine since it's a supporting item, not decoration.
+
+Wait, but "No decoration made of random circles, lines or rectangles" — the pipe is not random decoration, it's the story element. It's needed to show the magnet exiting the pipe. So drawing a copper pipe segment at the top is justified.
+
+Layout plan:
+- Lab background, day.

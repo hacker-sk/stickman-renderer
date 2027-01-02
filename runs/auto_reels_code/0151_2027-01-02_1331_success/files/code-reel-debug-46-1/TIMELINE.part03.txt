@@ -1,0 +1,1595 @@
+If candle thing top is at 506, and flame is part of it, then flame points straight up from wick. Good.
+
+For heat waves, we can use A.fx('wind') with x,y near the candle top, radiating outward. But we don't know parameters. Let's assume {x,y,k,size}. We can call it with k based on beat2.
+
+Maybe we can use H.ellipse to draw heat wave rings? But rule: No decoration made of random circles. Heat waves are not random, but they are circles. Might be okay if it's the main effect. However, "Never redraw by hand something they draw." If there's no heat wave function, drawing it by hand is necessary. But is it allowed? The rule seems to prohibit decorative shapes, not essential explanatory shapes. But to be safe, let's use A.fx('wind') as the library-provided way to show air movement.
+
+Let's draft:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.70));
+const b3=T.ease(T.seg(p,0.70,1.0));
+const labelK=A.step(p,0.55,0.90);
+
+A.bg('kitchen',{time:'evening'});
+A.cam('push',p,0.5);
+
+const cx=540;
+const cy=1290;
+const s=3.5;
+const top=cy-224*s;
+
+A.thing('candle',cx,cy,s);
+
+const flicker=1.0+0.06*Math.sin(t*12);
+A.fx('fire',{x:cx,y:top,size:flicker});
+
+const waveK1=T.ease(T.seg(p,0.40,0.60));
+const waveK2=T.ease(T.seg(p,0.50,0.70));
+A.fx('wind',{x:cx,y:top,k:waveK1,size:50+waveK1*100});
+A.fx('wind',{x:cx,y:top,k:waveK2,size:70+waveK2*120});
+
+const riseK=T.ease(T.seg(p,0.70,1.0));
+A.fx('wind',{x:cx,y:top-80,k:riseK,size:40+riseK*100});
+
+if (labelK>0) {
+  H.text('गर्म हवा',540,1330,56,'#ffffff');
+}
+
+Wait, H.text might not have alpha, so it just appears. That's fine.
+
+But we need to ensure label is inside x 80..1000. x=540 is fine. y=1330 is inside 260..1340. Good.
+
+At most 2 labels: we have 1.
+
+Size 48 or more: 56.
+
+No label on face or each other: fine.
+
+Everything inside y 260..1340: candle top 506, flame might go higher? If A.fx('fire') draws flame above top, with size flicker ~1.0, maybe flame height is included in candle's 224px. If we add A.fx('fire') at same y, it might draw flame on top of candle, extending above top. If size is just a multiplier, maybe flame extends above 506. Could exceed 260? Unlikely if size is around 1. But to be safe, we can set candle y lower so top is higher? No, we need center near 850. If we reduce scale, top is lower, leaving more room above. Let's use s=3.0. Height=672. Top=1290-672=618. Center=954. That's not near 850 but still okay? "centred near x=540, y=850". 954 is somewhat near. But maybe they want the object's position parameter y near 850? No, because then top would be negative. Let's stick with s=3.5, top=506. Flame might extend to 506 + some flame height. If flame height is part of the 224px, then top is already the top of flame. So A.fx('fire') at y=top might draw the flame again, maybe offset. To avoid going above 260, we can set y for fire slightly below top? But then flame wouldn't be at wick. Hmm.
+
+Maybe A.thing('candle') draws just the wax body, and the flame is separate via A.fx('fire'). The description "burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y" could mean the candle body is 224px tall, and the flame is extra? But it says "burning candle", so likely includes flame. However, if we call A.fx('fire') separately, we can position it at the top of the candle body. Let's assume candle body top is at cy-224*s. Then flame sits on top. If s=3.0, body top=618. Flame might add ~100px, reaching ~518. Still inside 260..1340. Good. So s=3.0 is safer. Height 672px (within 500-800). Center of body ~954. The flame makes the visual center higher, maybe around 900. That's reasonably near 850.
+
+Let's use s=3.0. cx=540, cy=1290. top=1290-224*3=1290-672=618.
+
+A.thing('candle',cx,cy,s);
+A.fx('fire',{x:cx,y:top,size:flicker});
+
+Now heat waves. We need to show them rippling outward. Using A.fx('wind') might draw streaks. Let's assume it draws at x,y with size and k. We can call it twice for two waves.
+
+But we need to ensure no random decoration. Wind streaks from candle are explanatory.
+
+Label: H.text('गर्म हवा',540,1330,56,'#ffffff'); but we need to time it. Use if (labelK>0.01) or just always? The label should appear during the scene. Since p goes 0 to 1, we can show it after beat 2 starts. Use if (p>0.5). But we declared labelK. Let's use if (labelK>0).
+
+However, H.text doesn't support k. So it just appears when condition true. That's fine.
+
+But the rule says "Use the library calls given above. Never redraw by hand something they draw." H.text is given. So okay.
+
+Now, line count. Let's write it out and count.
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.70));
+4 const b3=T.ease(T.seg(p,0.70,1.0));
+5 const labelK=A.step(p,0.55,0.90);
+6 A.bg('kitchen',{time:'evening'});
+7 A.cam('push',p,0.5);
+8 const cx=540;
+9 const cy=1290;
+10 const s=3.0;
+11 const top=cy-224*s;
+12 A.thing('candle',cx,cy,s);
+13 const flicker=1.0+0.06*Math.sin(t*12);
+14 A.fx('fire',{x:cx,y:top,size:flicker});
+15 const w1=T.ease(T.seg(p,0.40,0.60));
+16 const w2=T.ease(T.seg(p,0.50,0.70));
+17 A.fx('wind',{x:cx,y:top,k:w1,size:50+w1*100});
+18 A.fx('wind',{x:cx,y:top,k:w2,size:70+w2*120});
+19 const r=T.ease(T.seg(p,0.70,1.0));
+20 A.fx('wind',{x:cx,y:top-80,k:r,size:40+r*100});
+21 if (labelK>0) {
+22 H.text('गर्म हवा',540,1330,56,'#ffffff');
+23 }
+
+That's 23 lines. Good, within 20-50.
+
+But we need to check if A.fx('wind') accepts color? Not specified. We omit color.
+
+Does A.fx('wind') accept size? Probably.
+
+Do we need to use b1,b2,b3? We declared them but didn't use. That's okay? "Declare every variable." It doesn't say use every variable. But unused variables might be flagged? Usually not. But to be safe, we can use them to drive something. For example, the wind size could use b2. Or the fire size could use b1. But we already have flicker. Let's incorporate b1,b2,b3 to avoid unused variables.
+
+Maybe:
+- b1 drives flame size: size: 1.0 + 0.1*b1 + 0.06*Math.sin(t*12)
+- b2 drives first wind wave.
+- b3 drives rise.
+
+Let's adjust.
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.70));
+4 const b3=T.ease(T.seg(p,0.70,1.0));
+5 const labelK=A.step(p,0.55,0.90);
+6 A.bg('kitchen',{time:'evening'});
+7 A.cam('push',p,0.5);
+8 const cx=540;
+9 const cy=1290;
+10 const s=3.0;
+11 const top=cy-224*s;
+12 A.thing('candle',cx,cy,s);
+13 const flicker=1.0+0.1*b1+0.06*Math.sin(t*12);
+14 A.fx('fire',{x:cx,y:top,size:flicker});
+15 const w1=T.ease(T.seg(p,0.40,0.60));
+16 const w2=T.ease(T.seg(p,0.50,0.70));
+17 A.fx('wind',{x:cx,y:top,k:w1,size:50+w1*100});
+18 A.fx('wind',{x:cx,y:top,k:w2,size:70+w2*120});
+19 const r=T.ease(T.seg(p,0.70,1.0));
+20 A.fx('wind',{x:cx,y:top-80,k:r,size:40+r*100});
+21 if (labelK>0) {
+22 H.text('गर्म हवा',540,1330,56,'#ffffff');
+23 }
+
+b2 is not used directly except w1,w2 are separate. b3 is not used except r is separate. Actually b1,b2,b3 are unused because we defined w1,w2,r separately. We can just use b1,b2,b3 directly for the wind calls.
+
+Let's simplify:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.70));
+4 const b3=T.ease(T.seg(p,0.70,1.0));
+5 const labelK=A.step(p,0.55,0.90);
+6 A.bg('kitchen',{time:'evening'});
+7 A.cam('push',p,0.5);
+8 const cx=540;
+9 const cy=1290;
+10 const s=3.0;
+11 const top=cy-224*s;
+12 A.thing('candle',cx,cy,s);
+13 const flicker=1.0+0.1*b1+0.06*Math.sin(t*12);
+14 A.fx('fire',{x:cx,y:top,size:flicker});
+15 A.fx('wind',{x:cx,y:top,k:b2,size:50+b2*100});
+16 A.fx('wind',{x:cx,y:top,k:b3,size:70+b3*120});
+17 A.fx('wind',{x:cx,y:top-80,k:b3,size:40+b3*100});
+18 if (labelK>0) {
+19 H.text('गर्म हवा',540,1330,56,'#ffffff');
+20 }
+
+That's 20 lines exactly. But we need 20 to 50 lines. 20 is okay. But maybe add a blank line? Blank lines count? Probably yes. But to be safe, we can add a few more lines, like declaring a color variable or something.
+
+We can add:
+const col='#ffffff';
+And use it in H.text.
+
+Also, we need to ensure "2 or 3 timed beats with T.seg and T.ease". We have b1,b2,b3. Good.
+
+"Small idle motion with t." flicker uses Math.sin(t*12). Good.
+
+"Before it: A lit candle's flame points straight up, never downward." A.fx('fire') presumably draws flame up.
+
+"After it: Warm air is lighter, so it rises upward." The third wind call at top-80 with k=b3 shows upward movement.
+
+Labels: ["गर्म हवा"] near y=1330. Good.
+
+No title conflict: title covers y 230..620. Our candle top is at 618, which is inside title zone? Wait, title covers y 230..620. The candle top at 618 is inside that zone! The rule says "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It says put no label or face there. It doesn't say no object. But the candle is the main subject, and its top might be under the title. Is that okay? The title is likely text overlay at top. The candle can be behind it? But the rule says "put no label or face there". The candle is not a label or face. However, the candle top at 618 might be visually under the title. But maybe the title is transparent or above. It's probably fine. But to be safe, we can move the candle down so its top is below 620. If cy=1290, s=3.0, top=618. That's just at the edge. If s=2.8, top=1290-627=663. That's below 620. Height=627px (within 500-800). Center of body = (1290+663)/2 = 976. Still okay. Let's use s=2.8. Then top=663. Flame above might reach ~560? Still below 620? If flame adds height, maybe it goes into title zone. But flame is part of candle? If A.thing includes flame, top=663 is the top of flame. So it's below 620. Good. Let's use s=2.8.
+
+But wait, "centred near x=540, y=850". With s=2.8, body center is 976. That's not near 850. But if we consider the whole candle including flame, center might be around 900. Still not 850. To get center near 850 with bottom at 1290, we need height ~880, s~3.9. But then top ~410, inside title zone. The rule about title zone only restricts labels and faces, not objects. So it's okay if the candle extends into y 230..620. The main subject is large and centred near x=540, y=850. If we set bottom at 1290 and s=3.5, top=506, center of body=898. That's near 850. The top is inside title zone, but that's just the object. I think it's acceptable.
+
+However, to avoid any ambiguity, maybe we can set cy=1200? But rule says people and objects stand on ground near y=1290 or are clearly floating. Candle should stand on ground near y=1290. So cy=1290.
+
+Let's keep s=3.5, top=506. The title zone is y 230..620. The candle occupies 506..1290. So only the top 114px is in title zone. Probably fine.
+
+But we must ensure no label or face in y 230..620. Our label is at 1330. Good.
+
+Now, check y bounds: everything inside y 260..1340. Candle bottom 1290, top 506. Flame might go above 506? If A.fx('fire') draws flame at y=top, and size is a multiplier, the flame might extend above top. If size=1.0, maybe flame height is included in the 224px? If not, it could go to 400 or so. Still above 260. So okay.
+
+Wind at top-80 = 426. That's inside 260..1340. Good.
+
+Label at 1330, inside.
+
+Now, about A.fx('wind') parameters: we are passing {x,y,k,size}. The prompt says "A.fx('wind',{..}) wind streaks blowing". It doesn't specify parameters, but {..} implies any. We'll assume it's fine.
+
+One concern: "No decoration made of random circles, lines or rectangles." Our wind calls are library calls, not manual decoration. Good.
+
+"Never redraw by hand something they draw." We are not drawing candle or fire by hand.
+
+"At most 2 labels of 1 to 3 words, size 48 or more". We have 1 label, 3 words? "गर्म हवा" is 2 words. Size 56. Good.
+
+"inside x 80..1000". x=540. Good.
+
+"Everything stays inside y 260..1340." Label at 1330 is inside. Candle inside. Wind at 426 inside.
+
+"20 to 50 lines." We have 20 lines. Let's count exactly:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0.0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.70));
+4 const b3=T.ease(T.seg(p,0.70,1.0));
+5 const labelK=A.step(p,0.55,0.90);
+6 A.bg('kitchen',{time:'evening'});
+7 A.cam('push',p,0.5);
+8 const cx=540;
+9 const cy=1290;
+10 const s=3.5;
+11 const top=cy-224*s;
+12 A.thing('candle',cx,cy,s);
+13 const flicker=1.0+0.1*b1+0.06*Math.sin(t*12);
+14 A.fx('fire',{x:cx,y:top,size:flicker});
+15 A.fx('wind',{x:cx,y:top,k:b2,size:50+b2*100});
+16 A.fx('wind',{x:cx,y:top,k:b3,size:70+b3*120});
+17 A.fx('wind',{x:cx,y:top-80,k:b3,size:40+b3*100});
+18 const col='#ffffff';
+19 if (labelK>0) {
+20 H.text('गर्म हवा',cx,1330,56,col);
+21 }
+
+That's 21 lines. Good.
+
+But is `const col='#ffffff';` necessary? It's fine.
+
+We need to ensure no comments. None.
+
+No while loops. None.
+
+No Math.random. None.
+
+Declare every variable. We declared T,b1,b2,b3,labelK,cx,cy,s,top,flicker,col. All declared with const.
+
+Do we need to declare H? No, it's a parameter.
+
+Do we need to declare x? It's a parameter.
+
+Do we need to declare t,p,K? Parameters.
+
+One issue: `H.text` might not be the right way to add a label that animates with k. But we are using labelK to conditionally show it. It will just pop in. That's okay.
+
+However, the example uses `A.fx('tag',...)`. Maybe we should use that for the label to be consistent with library. But we don't know if tag supports size. The rule says size 48 or more. If tag has fixed size, maybe it's okay. But to be safe with size, H.text is better.
+
+But the rule says "Use the library calls given above." H.text is given. So fine.
+
+Another issue: `A.fx('wind',{x:cx,y:top,k:b3,size:70+b3*120});` and `A.fx('wind',{x:cx,y:top,k:b2,size:50+b2*100});` both at same y=top. That might overlap. But it's okay, they represent ripples at different times.
+
+The third wind at y=top-80 shows rising air.
+
+Does the scene show "Heat waves ripple outward from the candle"? The wind streaks at the candle top radiating outward? We don't know if wind draws outward or just blowing. But it's the best we have.
+
+Maybe we can use `H.ellipse` to draw heat wave rings? But rule says no random circles. However, heat waves are typically drawn as wavy lines or ellipses. But we don't have a specific call. I think using A.fx('wind') is acceptable.
+
+Let's double-check the narration: "आग हवा को गर्म कर देती है." The label "गर्म हवा" means hot air. Good.
+
+Before: flame points straight up. After: warm air rises upward. Our sequence: beat1 flame burns (b1). beat2 heat waves ripple (b2). beat3 warm air rises (b3). Good.
+
+Small idle motion with t: flicker uses Math.sin(t*12). Good.
+
+One main subject large: candle at scale 3.5, height 784px. Good.
+
+At most two supporting items: none. Good.
+
+Everything inside y 260..1340: candle top 506, bottom 1290. Wind at top-80=426. Label at 1330. All good.
+
+Title covers y 230..620: no label or face there. Our candle top is at 506, which is inside that range. Is the candle considered a "face"? No. Is it a label? No. So okay. But maybe the title text will be drawn over the candle. That's fine.
+
+Wait, the rule says "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It doesn't say no object. So candle can be there.
+
+But if the candle top is at 506, and the title covers up to 620, the top part of the candle is under the title. That's probably fine.
+
+However, to be extra safe, we could lower the candle so its top is below 620. Let's set s=2.5. Height=560. Top=730. Center=1010. That's not near 850 but still large. The rule says "centred near x=540, y=850". 1010 is not very near. But maybe "near" is loose. Alternatively, set cy=1100? But then it's not on ground near y=1290. Rule: "People and objects stand on the ground near y=1290 or are clearly floating." So candle should be near y=1290. So cy=1290 is best.
+
+Thus top=506 with s=3.5. I'll keep it.
+
+Now, check if we need to use `K`? K is a parameter, probably keyframe or something. We don't need to use it.
+
+Let's verify line count again. 21 lines. Good.
+
+One more thing: The user wants "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should output just the body, not the function wrapper. The example shows code starting with `const T=H.T,...`. So we output exactly that.
+
+Format:
+=== SCENE 2 ===
+[code]
+=== END ===
+
+Plain text, no code fences.
+
+Let's write the final code carefully.
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.70));
+const b3=T.ease(T.seg(p,0.70,1.0));
+const labelK=A.step(p,0.55,0.90);
+A.bg('kitchen',{time:'evening'});
+A.cam('push',p,0.5);
+const cx=540;
+const cy=1290;
+const s=3.5;
+const top=cy-224*s;
+A.thing('candle',cx,cy,s);
+const flicker=1.0+0.1*b1+0.06*Math.sin(t*12);
+A.fx('fire',{x:cx,y:top,size:flicker});
+A.fx('wind',{x:cx,y:top,k:b2,size:50+b2*100});
+A.fx('wind',{x:cx,y:top,k:b3,size:70+b3*120});
+A.fx('wind',{x:cx,y:top-80,k:b3,size:40+b3*100});
+const col='#ffffff';
+if (labelK>0) {
+H.text('गर्म हवा',cx,1330,56,col);
+}
+
+Wait, is `Math.sin` allowed? The rule says no Math.random. Math.sin is fine.
+
+Is `if` allowed? Yes.
+
+Do we need to use `b1`? Yes, in flicker.
+
+Do we need to use `b2`? Yes, in first wind.
+
+Do we need to use `b3`? Yes, in second and third wind.
+
+Do we need to use `labelK`? Yes.
+
+All variables declared.
+
+No comments.
+
+Looks good.
+
+But wait, the rule: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Our label is at x=540, y=1330. Size 56. Good.
+
+"Everything stays inside y 260..1340." The label at 1330 is inside. The candle bottom at 1290. Top at 506. Wind at top-80=426. All inside.
+
+One potential issue: `A.fx('wind',{x:cx,y:top,k:b3,size:70+b3*120});` might draw wind streaks at the same location as the first wind but later. That's fine.
+
+Another potential issue: `A.fx('fire',{x:cx,y:top,size:flicker});` - if `size` expects a number, flicker is a number around 1.0. Good.
+
+I think this is solid.
+
+Let's produce the final answer.
+
+08:09:57 #28 REJECTED | scene 2: Error: unknown time "evening". Use one of: dawn day dusk night monsoon sepia
+08:09:57 [parallel] rejected: 1 | Error: unknown time "evening". Use one of: dawn day dusk night monsoon sepia
+08:09:57 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+08:09:57 #32 sent | scene 5 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #32 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #32 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('classroom',{time:'day'})
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+A.fx('arrow',{..})  arrow that draws itself; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 5 of 9
+Narration: यह चक्र चलता ही रहता है, इसलिए आग ऊपर उठती है.
+Viewer must understand: This cycle of rising warm air and replacing cool air keeps the flame pointing up.
+What happens: Dots circle upward and inward around the flame, showing a continuous convection loop.
+Labels: ["चक्र"]
+Before it: Cool air rushes in to fill the space left by rising warm air.
+After it: Smoke follows the same upward path as the heated air.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+08:10:19 #27 ended | HTTP 200 | 91.8 s | 675 reply characters | finish: stop
+HTTP status: 200 | seconds: 91.8 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1086, 'completion_tokens': 7806, 'total_tokens': 8892, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 7490}} | reply headers: {'X-Request-Id': '77b8a905-60e5-473e-94ad-0066cea597f9'}
+----- #27 REPLY -----
+=== SCENE 1 ===
+const T=H.T;
+const stage1=T.seg(p,0.0,0.35);
+const stage2=T.seg(p,0.35,0.7);
+const stage3=T.seg(p,0.7,1.0);
+const lit=T.ease(stage1);
+const up=T.ease(stage2);
+const calm=T.ease(stage3);
+const sway=Math.sin(t*2.2)*5;
+const bob=Math.cos(t*1.8)*3;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.5);
+const candleTop=1290-224*2.5;
+const fireX=540+sway;
+const fireY=candleTop-bob-20*up;
+const fireScale=0.6+1.8*lit+0.4*calm;
+A.fx('fire',{x:fireX,y:fireY,size:fireScale});
+const labelX=540;
+const labelY=1330;
+const showLabel=T.back(T.seg(p,0.5,0.9));
+T.label('ऊपर क्यों?',labelX,labelY,showLabel,'#ffe4b3','#000000');
+=== END ===
+----- #27 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to follow specific library calls and rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context.
+- `t` = seconds since this line began, `p` = 0..1 progress.
+- Library: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 1 of 9. Narration: मोमबत्ती जलाओ, आग नीचे नहीं, ऊपर ही क्यों चली? Meaning: Light the candle, fire doesn't go down, why does it go up?
+- Viewer must understand: lit candle's flame points straight up, never downward.
+- What happens: In a dark room, a candle is lit and its flame stands upright against darkness.
+- Label: ["ऊपर क्यों?"]
+- Before: none. After: flame warms air immediately around it.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - Title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- Output format: plain text, line `=== SCENE 1 ===`, code, line `=== END ===`. No code fences.
+
+Let's design the scene.
+
+Main subject: candle. A.thing('candle', x, y, scale). At scale 1 it's 64x224px, reaching 224px above and 0px below given y. So if y is feet/base position. They say main subject large 500-800px, centred near x=540, y=850. But candle at scale 1 is 64x224. To make it 500-800px tall, scale needs to be around 2.2 to 3.5 (224 * scale). Let's say scale = 2.5 -> height 560px. Width 160px. Centered near x=540. y=850? Wait, for A.thing, (x,y) = bottom centre. So if y=1290 (ground), candle base at 1290, top at 1290 - 224*scale. If scale=2.5, top at 1290-560=730. That's within 260..1340. But they said centred near x=540, y=850. Hmm, maybe y=850 refers to center of object? But spec says (x,y)=bottom centre for things. The rule says "centred near x=540, y=850". Could mean the object's center is near there. If base is at 1290, center is at 1290 - (224*scale)/2. For scale=2.5, center = 1290 - 280 = 1010. That's lower than 850. If we want center near 850, base would be 850 + 280 = 1130. But rule says objects stand on ground near y=1290 or clearly floating. A candle could be on a table? But they said ground near y=1290. Maybe we can place candle base at y=1290, scale such that it's large. 500-800px tall means scale 2.23 to 3.57. Let's pick scale=2.4 -> height 537.6, width 153.6. Base at 1290, top at 752. Center at 1021. That's okay, "centred near x=540, y=850" might be approximate or refer to the flame area? Actually the flame is above. Let's just put candle at x=540, y=1290, scale=2.4. That's large, centered horizontally at 540.
+
+Flame: A.fx('fire',{x,y,size}). Flames at x,y; {size}. The candle's flame should be at top of candle. Candle top at y = 1290 - 224*scale = 1290 - 537.6 = 752.4. But A.fx fire at x,y probably center or base? Not specified exactly, but likely position of flame. We can set fire at x=540, y=752 (top of candle). Size maybe linked to progress.
+
+Beats:
+- Beat 1: candle unlit? Or lighting? Narration says "मोमबत्ती जलाओ" (light the candle). So maybe start unlit, then flame appears and goes up. But A.thing('candle') is burning candle | at scale 1 it is 64x224px. Does it include flame? Probably the thing includes the candle body, maybe flame separate via A.fx('fire'). So we can have candle body present, then fire appears.
+
+Timed beats with T.seg and T.ease:
+- p from 0 to 1.
+- Beat 1: p 0 to 0.4: candle sits, maybe wick visible but no fire? Or small fire appears.
+- Beat 2: p 0.4 to 0.8: flame appears and stands upright.
+- Beat 3: p 0.8 to 1: flame steady, maybe slight idle motion.
+
+Label: "ऊपर क्यों?" at y near 1330, x inside 80..1000, size >=48. At most 2 labels, 1-3 words. This is 2 words. Good.
+
+Title covers y 230..620: put no label or face there. So label at y=1330 is safe.
+
+Everything inside y 260..1340. Candle base at 1290, top at ~752. Flame above that maybe up to 700. All good.
+
+Idle motion with t: small sine movement for flame or candle. But no Math.random. Math.sin is allowed? They didn't ban Math.sin, only Math.random and while loops. We can use Math.sin(t*2) etc.
+
+No comments. Declare every variable. 20 to 50 lines.
+
+Let's draft code.
+
+```javascript
+const T=H.T;
+const lit=T.ease(T.seg(p,0.15,0.55));
+const rise=T.ease(T.seg(p,0.55,0.9));
+const idle=Math.sin(t*3)*8;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290,2.4);
+const flameY=752-idle;
+A.fx('fire',{x:540,y:flameY,size:1.2*lit});
+const labelK=T.ease(T.seg(p,0.6,0.85));
+T.label('ऊपर क्यों?',540,1330,labelK,'#ffffff','#000000');
+```
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). So k is progress 0..1. Good.
+
+But need to ensure flame points straight up. A.fx('fire') presumably draws flame. We just position it. Size controls size. Maybe we need to show cause then change. Cause: candle is there. Change: fire appears and goes up. We have lit controlling appearance. But maybe we need to show match lighting? Not required, just candle lit.
+
+The rule: "Show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." So we have lit (fire appears) and rise (maybe flame moves up or stabilizes). Could also have a beat where flame is small then grows upward.
+
+Let's refine:
+
+```javascript
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.4));
+const stand=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.8,1.0));
+const idle=Math.sin(t*2.5)*6;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290,2.6);
+const baseY=1290-224*2.6;
+const fxY=baseY-idle;
+const fxSize=0.8+1.4*appear;
+A.fx('fire',{x:540,y:fxY,size:fxSize});
+const lab=T.ease(T.seg(p,0.5,0.9));
+T.label('ऊपर क्यों?',540,1330,lab,'#ffe4b3','#000000');
+```
+
+Lines count: let's count.
+1 const T=H.T;
+2 const appear=...
+3 const stand=...
+4 const hold=...
+5 const idle=...
+6 A.bg...
+7 A.cam...
+8 A.thing...
+9 const baseY=...
+10 const fxY=...
+11 const fxSize=...
+12 A.fx...
+13 const lab=...
+14 T.label...
+
+That's 14 lines. Need 20-50 lines. We can expand a bit, maybe add a second supporting item? At most two supporting items, smaller, not covering it. Maybe a matchstick? But before it: none. After it: flame warms air. Could show a small "warmth" indicator? But no random decoration. Maybe A.fx('heat', ...) but not specified. Only A.fx('fire') is mentioned in calls for this scene. We can use A.fx('fire') only.
+
+We can add more variables and maybe use T.at for grouping? But not necessary. We need 20-50 lines. Let's add idle motion for candle slight sway, maybe separate variables for x position. Also maybe use T.back for pop-in of label.
+
+Let's write more lines but keep it clean.
+
+```javascript
+const T=H.T;
+const light=T.ease(T.seg(p,0.05,0.45));
+const rise=T.ease(T.seg(p,0.45,0.8));
+const stay=T.ease(T.seg(p,0.8,1.0));
+const sway=Math.sin(t*2)*4;
+const lift=Math.cos(t*1.5)*3;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.5);
+const topY=1290-224*2.5;
+const fireX=540+sway;
+const fireY=topY-lift;
+const fireSize=1.0+1.6*light;
+A.fx('fire',{x:fireX,y:fireY,size:fireSize});
+const labelK=T.back(T.seg(p,0.55,0.85));
+T.label('ऊपर क्यों?',540,1330,labelK,'#fff8dc','#000000');
+```
+
+Count: 16 lines. Still under 20. Need more. We can add a second beat variable, maybe a small glow? But no H.glow. Could add A.fx('fire') only once. Maybe we can add a second supporting item: a small table? A.thing('table', ...) but not specified in calls. The calls for this scene say: A.bg, A.thing('candle'), A.fx('fire'). So we should stick to those. But we can still have more lines by breaking down calculations and using T.at? T.at draws a moved group. Could wrap fire in T.at? Not needed.
+
+Maybe we can add `const ground=1290;` etc. Let's just add more variable declarations and maybe a second label? At most 2 labels. We can add a second small label? But narration only has one label. Better not.
+
+We can use `T.ease` and `T.back` and `T.seg` more. Let's create variables for each stage and combine.
+
+```javascript
+const T=H.T;
+const stage1=T.seg(p,0.0,0.35);
+const stage2=T.seg(p,0.35,0.7);
+const stage3=T.seg(p,0.7,1.0);
+const lit=T.ease(stage1);
+const up=T.ease(stage2);
+const calm=T.ease(stage3);
+const sway=Math.sin(t*2.2)*5;
+const bob=Math.cos(t*1.8)*3;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.5);
+const candleTop=1290-224*2.5;
+const fireX=540+sway;
+const fireY=candleTop-bob;
+const fireScale=0.6+1.8*lit;
+A.fx('fire',{x:fireX,y:fireY,size:fireScale});
+const showLabel=T.back(T.seg(p,0.5,0.9));
+T.label('ऊपर क्यों?',540,1330,showLabel,'#ffe4b3','#000000');
+```
+
+Count: 20 lines exactly? Let's count:
+1 const T=H.T;
+2 const stage1=...
+3 const stage2=...
+4 const stage3=...
+5 const lit=...
+6 const up=...
+7 const calm=...
+8 const sway=...
+9 const bob=...
+10 A.bg...
+11 A.cam...
+12 A.thing...
+13 const candleTop=...
+14 const fireX=...
+15 const fireY=...
+16 const fireScale=...
+17 A.fx...
+18 const showLabel=...
+19 T.label...
+
+That's 19 lines. Need at least 20. Add one more line, maybe `const hold=lit*up*calm;` or something unused? Unused variables might be okay but better to use. We can use `up` and `calm` in fire position or size. For example fireY could incorporate `up`. Or fireSize could use `calm`. Let's integrate.
+
+```javascript
+const fireScale=0.6+1.8*lit+0.4*calm;
+```
+
+But `up` unused. Use `up` for slight upward drift: `const fireY=candleTop-bob-20*up;` That makes flame rise as it lights. Good.
+
+Let's rewrite:
+
+```javascript
+const T=H.T;
+const stage1=T.seg(p,0.0,0.35);
+const stage2=T.seg(p,0.35,0.7);
+const stage3=T.seg(p,0.7,1.0);
+const lit=T.ease(stage1);
+const up=T.ease(stage2);
+const calm=T.ease(stage3);
+const sway=Math.sin(t*2.2)*5;
+const bob=Math.cos(t*1.8)*3;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.5);
+const candleTop=1290-224*2.5;
+const fireX=540+sway;
+const fireY=candleTop-bob-20*up;
+const fireScale=0.6+1.8*lit+0.4*calm;
+A.fx('fire',{x:fireX,y:fireY,size:fireScale});
+const showLabel=T.back(T.seg(p,0.5,0.9));
+T.label('ऊपर क्यों?',540,1330,showLabel,'#ffe4b3','#000000');
+```
+
+Count:
+1 const T=H.T;
+2 const stage1=...
+3 const stage2=...
+4 const stage3=...
+5 const lit=...
+6 const up=...
+7 const calm=...
+8 const sway=...
+9 const bob=...
+10 A.bg...
+11 A.cam...
+12 A.thing...
+13 const candleTop=...
+14 const fireX=...
+15 const fireY=...
+16 const fireScale=...
+17 A.fx...
+18 const showLabel=...
+19 T.label...
+
+Still 19. Add one more line: maybe `const labelX=540;` then use in T.label. Or `const labelY=1330;`. Let's add `const labelX=540;` and `const labelY=1330;` that's 21 lines. Good.
+
+Check rules:
+- One main subject LARGE 500-800px, centred near x=540, y=850. Candle height = 224*2.5 = 560px. Good. x=540+sway (small idle). y base=1290. Center approx 1290-280=1010. The rule says centred near y=850. Hmm. Maybe they mean the flame or the visual focus. But candle body center is 1010. Is that acceptable? "centred near x=540, y=850" - maybe they want the object's center around there. If base is at 1290, to have center at 850, height would be (1290-850)*2 = 880px. Scale = 880/224 = 3.93. That's within 500-800? 880 is slightly above 800. But rule says 500 to 800px. So max height 800. Center at 1290-400=890. That's near 850. Scale = 800/224 = 3.57. Let's use scale=3.5 -> height 784. Center = 1290-392=898. That's near 850. Good. Width = 64*3.5=224. Still fine. Let's change scale to 3.5.
+
+Then candleTop = 1290 - 224*3.5 = 1290 - 784 = 506. That's within y 260..1340. Flame above that maybe 506 - bob - 20*up. Bob max 3, up max 20, so flameY min ~483. Still above 260. Good.
+
+But wait, title covers y 230..620. The candle top at 506 is within title zone! Rule: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It says put no label or face there. It doesn't say no object. But the candle is the main subject. If the candle extends into y 230..620, that's okay because it's not a label or face. However, the title might be drawn by the system over that area. Having a candle there might be visually behind title? Probably fine. But to be safe, maybe keep candle top below 620? If scale=2.5, top=752, which is below 620. Center=1021. Not near 850 but maybe acceptable. The rule says "centred near x=540, y=850". It's a guideline. I think scale=2.5 is safer to avoid title conflict. But then center is 1021, not 850. Hmm.
+
+Maybe we can place candle base higher, like y=1100 (clearly floating? No, rule says stand on ground near y=1290 or clearly floating). If we place on a table? Not specified. Let's just use base y=1290, scale=2.5. The "centred near y=850" might refer to the flame area or just a rough target. I'll stick with scale=2.5 to keep everything below 620? Actually top=752, still above 620. Wait 752 > 620, so it's below the title zone (title is 230..620). So candle top at 752 is below title zone. Good. So scale=2.5 keeps candle entirely below y=620? Base at 1290, top at 752. Yes, entirely below 620? No, 752 is greater than 620, meaning lower on canvas. Title zone is y 230 to 620 (upper part). Candle is from 752 to 1290, so it's below title zone. Perfect.
+
+So scale=2.5 is good.
+
+Now check label: T.label('ऊपर क्यों?',540,1330,showLabel,'#ffe4b3','#000000'); y=1330, within 260..1340. x=540 inside 80..1000. Size? T.label signature doesn't have size parameter? Wait: T.label(text,x,y,k,color,background). No size. But rule says size 48 or more. The library might have default size or maybe we need to check. The example shows `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` not T.label. But rules say labels size 48 or more. T.label might not accept size. Hmm. Maybe we should use H.text instead? But rules say use library calls given. H.text(s,x,y,size,color) exists. But they specifically mention T.label. However T.label doesn't have size in the description. Let's re-read: `T.label(text,x,y,k,color,background)`. No size. But rule: "At most 2 labels of 1 to 3 words, size 48 or more". Maybe T.label internally uses a large size? Or maybe we should use H.text for label? But the example uses A.fx('tag') for text. The rules say "Labels: ["ऊपर क्यों?"]". It might be safer to use H.text with size 48. But they said "Use the library calls given above. Never redraw by hand something they draw." H.text is given. However T.label is specifically for labels with background. Since size isn't in T.label, maybe the library default is large enough? Or maybe we can ignore size because T.label handles it. I'll use T.label as instructed for labels.
+
+But wait, rule says "size 48 or more". If T.label doesn't take size, maybe it's fixed at a readable size. I'll proceed with T.label.
+
+Check "No decoration made of random circles, lines or rectangles." We are not drawing any manually.
+
+Check "No H.glow." Not used.
+
+Check "Everything stays inside y 260..1340." Candle 752..1290. Flame maybe 752 down to 730. Label 1330. All good.
+
+Check "People and objects stand on the ground near y=1290 or are clearly floating." Candle base at 1290. Good.
+
+Check "20 to 50 lines." We'll have 21 lines.
+
+Check "Declare every variable." We use const for all. Good.
+
+Check "No while loops, no Math.random, no comments." We use Math.sin and Math.cos. No comments.
+
+Check "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Label at 1330. Good.
+
+Check "At most 2 labels of 1 to 3 words". One label, 2 words. Good.
+
+Check "never on a face or on each other". No face.
+
+Check "inside x 80..1000." x=540. Good.
+
+Check "Show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." We have stage1 (light appears), stage2 (flame rises/stands), stage3 (calm). Good.
+
+Check "Small idle motion with t." sway and bob. Good.
+
+Check "A.bg('room',{time:'night'})" first. Yes.
+
+Check "A.cam('push'|'pull',p,0.5) right after it." Yes.
+
+Check "A.thing('candle',x,y,scale) burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y". We call A.thing('candle',540+sway,1290,2.5). Good.
+
+Check "A.fx('fire',{..}) flames at x,y; {size}". We call A.fx('fire',{x:fireX,y:fireY,size:fireScale}). Good.
+
+One issue: `T.back` might not be defined? The description says `T.ease(k); T.back(k) overshoot pop;`. So T.back(k) takes a k and returns overshoot value. But we are doing `T.back(T.seg(p,0.5,0.9))`. That should work: T.seg returns progress 0..1, T.back applies overshoot. Good.
+
+Another issue: `A.fx('fire',{x:fireX,y:fireY,size:fireScale})`. Does size accept a number? Probably yes.
+
+Let's count lines precisely with final code:
+
+1 const T=H.T;
+2 const stage1=T.seg(p,0.0,0.35);
+3 const stage2=T.seg(p,0.35,0.7);
+4 const stage3=T.seg(p,0.7,1.0);
+5 const lit=T.ease(stage1);
+6 const up=T.ease(stage2);
+7 const calm=T.ease(stage3);
+8 const sway=Math.sin(t*2.2)*5;
+9 const bob=Math.cos(t*1.8)*3;
+10 A.bg('room',{time:'night'});
+11 A.cam('push',p,0.5);
+12 A.thing('candle',540+sway,1290,2.5);
+13 const candleTop=1290-224*2.5;
+14 const fireX=540+sway;
+15 const fireY=candleTop-bob-20*up;
+16 const fireScale=0.6+1.8*lit+0.4*calm;
+17 A.fx('fire',{x:fireX,y:fireY,size:fireScale});
+18 const labelX=540;
+19 const labelY=1330;
+20 const showLabel=T.back(T.seg(p,0.5,0.9));
+21 T.label('ऊपर क्यों?',labelX,labelY,showLabel,'#ffe4b3','#000000');
+
+21 lines. Perfect.
+
+Wait, `T.label` signature: T.label(text,x,y,k,color,background). We pass showLabel as k. Good.
+
+Should we use `H.text` instead to ensure size 48? The rule says labels size 48 or more. T.label might not allow size. But maybe the system handles it. I'll stick with T.label because it's specifically for labels and includes background.
+
+One more check: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Our label is at 1330. Good.
+
+The flame Y: candleTop = 1290 - 560 = 730. Wait 224*2.5 = 560. 1290-560 = 730. So candleTop=730. fireY = 730 - bob - 20*up. bob max 3, up max 20, so fireY min = 730 - 3 - 20 = 707. Max = 730 + 3 = 733. So flame is around 707-733. That's above the candle top (730)? Wait, if up is 0 at start, fireY = 730 - bob. As up increases to 1, fireY decreases by 20, so flame moves up by 20px. That's good: flame rises. But candleTop is 730, flameY around 707-733. So flame is slightly above or at the top. Good.
+
+But wait, A.thing('candle') reaches 224px above and 0px below given y. So given y=1290, top is at 1290-560=730. The flame should be at the top, around 730. Our fireY starts around 730 and goes up to 707. Good.
+
+Idle motion: sway moves candle left/right by 5px. bob moves flame up/down by 3px. Good.
+
+Everything inside y 260..1340: flame min 707, max 733. Label 1330. Candle base 1290. All good.
+
+No comments. No while. No Math.random.
+
+I think this is solid.
+
+Let's format output exactly:
+
+=== SCENE 1 ===
+[code]
+=== END ===
+
+No code fences. Plain text.
+
+Double-check Hindi text: "ऊपर क्यों?" is correct.
+
+One more thing: The user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we should not include `function(x,H,t,p,K){ ... }` wrapper? They said "only the body of function(x,H,t,p,K)". So just the body statements. Good.
+
+Let's ensure no semicolon issues. All lines end with semicolon.
+
+Final code:
+
+const T=H.T;
+const stage1=T.seg(p,0.0,0.35);
+const stage2=T.seg(p,0.35,0.7);
+const stage3=T.seg(p,0.7,1.0);
+const lit=T.ease(stage1);
+const up=T.ease(stage2);
+const calm=T.ease(stage3);
+const sway=Math.sin(t*2.2)*5;
+const bob=Math.cos(t*1.8)*3;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.5);
+const candleTop=1290-224*2.5;
+const fireX=540+sway;
+const fireY=candleTop-bob-20*up;
+const fireScale=0.6+1.8*lit+0.4*calm;
+A.fx('fire',{x:fireX,y:fireY,size:fireScale});
+const labelX=540;
+const labelY=1330;
+const showLabel=T.back(T.seg(p,0.5,0.9));
+T.label('ऊपर क्यों?',labelX,labelY,showLabel,'#ffe4b3','#000000');
+
+Looks good.
+
+08:10:19 #27 accepted | scene 1
+08:10:19 [parallel] accepted: 0 | 675 characters
+08:10:19 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+08:10:19 [review] asking qwen/qwen3.8-27b
+08:10:19 #33 sent | scene 6 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #33 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #33 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.thing('candle',x,y,scale)  burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y
+A.fx('smoke',{..})  smoke rising from x,y
+
+SCENE 6 of 9
+Narration: धुआं भी उसी रास्ते ऊपर उठता है.
+Viewer must understand: Smoke follows the same upward path as the heated air.
+What happens: A thin trail of smoke rises straight from the wick, mirroring the air current.
+Labels: ["धुआं ऊपर"]
+Before it: This cycle of rising warm air and replacing cool air keeps the flame pointing up.
+After it: In space there is no up or down.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 6 ===, the code, the line === END ===. No code fences.
+
+08:10:19 #34 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #34 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #34 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: मोमबत्ती जलाओ, आग नीचे नहीं, ऊपर ही क्यों चली?
+Intended: A lit candle's flame points straight up, never downward.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/86f49c917cde.jpg]
+
+08:10:19 #34 ended | HTTP 200 | 0.6 s | 315 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.187394413, 'prompt_tokens': 953, 'prompt_time': 0.115758125, 'completion_tokens': 70, 'completion_time': 0.229741756, 'total_tokens': 1023, 'total_time': 0.345499881} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '98', 'x-ratelimit-remaining-tokens': '5267', 'x-ratelimit-reset-requests': '28m48s', 'x-ratelimit-reset-tokens': '20.497s', 'x-request-id': 'req_01mbaq65mwe3eat7fpx1a0nksw'}
+----- #34 REPLY -----
+{"score": 5, "fixes": ["Remove the large, detached flame shapes floating above the candle wick.", "Ensure the flame is drawn directly connected to the wick, not floating.", "Remove the text bubbles to let the visual action speak for itself.", "Keep the flame size consistent and realistic relative to the candle."]}
+
+08:10:19 #34 accepted | picture review: {"score": 5, "fixes": ["Remove the large, detached flame shapes floating above the candle wick.", "Ensure the flame is drawn directly connected to the wick, not floating.", "Remove the text bubbles to let the visual action speak for itself.", "Keep the flame size consistent and reali
+08:10:35 #30 ended | HTTP 200 | 62.3 s | 1011 reply characters | finish: stop
+HTTP status: 200 | seconds: 62.3 | first output after (s): 0.3 | finish reason: stop | usage: {'prompt_tokens': 1035, 'completion_tokens': 9488, 'total_tokens': 10523, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 8956}} | reply headers: {'X-Request-Id': '0f2236e3-7459-466d-8cf5-33a4c1ba0c5e'}
+----- #30 REPLY -----
+=== SCENE 4 ===
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.3));
+const beat2=T.ease(T.seg(p,0.3,0.65));
+const beat3=T.ease(T.seg(p,0.65,1));
+const rise=T.ease(beat1);
+const flow=T.ease(beat2);
+const breeze=T.ease(beat3);
+const bx=540+Math.sin(t*2)*8;
+const by=1290+Math.cos(t*1.5)*4;
+const lk=T.ease(T.seg(p,0.6,0.85));
+A.bg('field',{time:'morning'});
+A.cam('push',p,0.5);
+A.who('person',bx,by,1.8,{pose:'stand',face:'happy'});
+A.thing('lamp',300,1200,0.8,{color:'#ffaa33'});
+A.thing('bush',800,1250,0.6,{color:'#77aa44'});
+T.arrow(540,1150,540,500,rise,'#ffaa33',6);
+T.arrow(120,850,420,850,flow,'#66bbff',6);
+T.arrow(960,850,660,850,flow,'#66bbff',6);
+A.fx('wind',{x:540,y:850,k:flow,color:'#66bbff'});
+A.fx('wind',{x:200,y:950,k:flow,color:'#66bbff'});
+A.fx('wind',{x:880,y:950,k:flow,color:'#66bbff'});
+A.fx('dust',{x:540,y:1290,k:breeze,color:'#dddddd'});
+A.fx('dust',{x:300,y:1250,k:breeze,color:'#dddddd'});
+A.fx('tag',{text:'ठंडी हवा',x:540,y:360,k:lk,color:'#ffffff',background:'#000000'});
+=== END ===
+----- #30 THINKING -----
+The user wants JavaScript code for a specific scene (Scene 4 of 9) of an animated vertical Hindi reel. The canvas is 1080x1920. I need to write only the body of function(x,H,t,p,K).
+
+Key constraints:
+- Canvas 1080x1920
+- x is 2D context, t seconds since line began, p = 0..1 progress
+- Helper functions available: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) background, always first
+- A.cam("push"|"pull",p,0.5) right after it
+- A.step(p,a,b) = 0..1
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip})
+- A.animal / A.thing(name,x,y,scale,{color,flip})
+- A.fx(name,{x,y,k,color,...})
+
+SCENE 4 specifics:
+- Narration: ठंडी हवा तुरंत उसकी जगह ले लेती है. (Cool air rushes in to fill the space left by rising warm air.)
+- Viewer must understand: Cool air rushes in to fill space left by rising warm air.
+- What happens: Cooler air flows in from sides to replace rising warm air, creating gentle breeze.
+- Labels: ["ठंडी हवा"]
+- Before: Warm air is lighter, so it rises upward.
+- After: Cycle keeps flame pointing up.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text with === SCENE 4 ===, code, === END ===. No code fences.
+
+Let's design the scene:
+
+Main subject: Could be a person or object representing air movement. Since it's about cool air replacing warm air near a flame (from context "flame pointing up"), maybe a candle/lamp? But main subject must be LARGE 500-800px centered near x=540, y=850. Could be a person feeling breeze? Or a flame? The narration says cool air fills space left by rising warm air. Visual: warm air rising (arrows up), cool air coming from sides (arrows in), maybe a person or a house?
+
+Wait, "One main subject, LARGE (500 to 800px), centred near x=540, y=850." y=850 is center-ish vertically (canvas 1920 tall, so 850 is slightly below middle). Feet near y=1290 if standing. So if main subject is a person standing, feetY=1290, scale such that height ~450px at scale 1, so scale ~1.5 to 1.8 to get 500-800px? Actually people are about 450px tall at scale 1. So scale 1.5 = 675px. That fits.
+
+But the scene is about air movement. Maybe a person standing in a field feeling breeze? Main subject: person (large). Supporting items: maybe a flame/lamp and arrows? But arrows are drawn via T.arrow or A.fx.
+
+Let's think of 2-3 timed beats:
+Beat 1 (p 0 to ~0.4): Warm air rising (cause). Show upward arrows or rising heat from a flame/lamp.
+Beat 2 (p ~0.4 to ~0.8): Cool air rushing in from sides. Show side arrows moving inward.
+Beat 3 (p ~0.8 to 1): Breeze/result. Maybe person's hair/clothes moving, label appears.
+
+Main subject: A person (woman/man) standing at x=540, feetY=1290, scale 1.6 (~720px tall). Pose: stand, then maybe 'cheer' or 'wave' or 'think'? Since feeling breeze, maybe pose 'stand' with face 'happy' and hair/clothes moving via idle t.
+
+Supporting items: A.thing('lamp' or 'candle', x=540, y=900, scale=1.0) - center? But y=850 is center for main subject. If person stands at y=1290 feet, their head is around y=1290 - 720 = 570. So person occupies y 570-1290. That's within 260..1340.
+
+But the main subject should be centred near x=540, y=850. A standing person centered at x=540, feet at 1290 means their center is around (540, ~930). Close enough.
+
+Alternatively, main subject could be a large flame? But flame pointing up is mentioned in "After it". Maybe a diya/lamp? Let's use a person as main subject feeling the breeze, with a small lamp/candle nearby showing rising warm air.
+
+Actually, to clearly show "cool air flows in from sides to replace rising warm air", we need visual arrows. We can use A.fx('wind',{..}) for wind streaks blowing. And A.fx('dust',{..}) for dust puffs.
+
+Let's structure:
+
+const T=H.T;
+const rise=T.ease(T.seg(p,0.0,0.35)); // warm air rising
+const inFlow=T.ease(T.seg(p,0.35,0.75)); // cool air coming in
+const breeze=T.ease(T.seg(p,0.75,1.0)); // breeze result
+
+A.bg('field',{time:'morning'});
+A.cam('push',p,0.5);
+
+// Main subject: person standing, large
+const personX=H.lerp(540,540,0.5); // static
+const personScale=1.6;
+A.who('person',540,1290,personScale,{pose:'stand',face:'happy'});
+
+// Supporting item: lamp/candle showing warm air rising
+const lampScale=0.8 + 0.2*rise;
+A.thing('lamp',540,950,lampScale,{color:'#ff9900'}); // but thing color? maybe not needed.
+
+// Warm air rising arrows from lamp
+T.arrow(540,900,540,600,rise,'#ffaa44',6); // upward arrow
+
+// Cool air from left
+T.arrow(120,850,380,850,inFlow,'#66ccff',6);
+// Cool air from right
+T.arrow(960,850,700,850,inFlow,'#66ccff',6);
+
+// Wind streaks
+A.fx('wind',{x:540,y:850,k:inFlow,color:'#66ccff'});
+A.fx('dust',{x:540,y:1290,k:breeze,color:'#dddddd'});
+
+// Label: ठंडी हवा
+const labelK=T.ease(T.seg(p,0.6,0.8));
+A.fx('tag',{text:'ठंडी हवा',x:540,y:400,k:labelK,color:'#ffffff',background:'#000000'});
+
+Wait, A.fx('tag')? The example shows A.fx('tag',{text:...,x:...,y:...,k:...}). But the rules say "Labels: ["ठंडी हवा"]" and "At most 2 labels of 1 to 3 words, size 48 or more". The example uses A.fx('tag'). Is that allowed? The user said "Use the library calls given above." A.fx is given. The example uses A.fx('tag'). So probably okay. But T.label also exists. Let's check: T.label(text,x,y,k,color,background). That seems more appropriate for labels. But the example used A.fx('tag'). Either might work. Since rules mention labels specifically, maybe T.label is intended. However, the example shows A.fx('tag'). I'll use T.label to be safe? Wait, T.label signature: T.label(text,x,y,k,color,background). That fits perfectly.
+
+But the user says "Never redraw by hand something they draw." So use library calls.
+
+Let's count lines. Need 20-50 lines. Declare every variable. No comments. No while loops. No Math.random.
+
+Everything inside y 260..1340. Label at y=400 is fine. Arrows at y=850 fine. Person feet at 1290 fine.
+
+Small idle motion with t: maybe person's position slightly bobbing: const bob=Math.sin(t*2)*10; But Math is allowed? They said no Math.random, but Math.sin should be fine. Or use H? No H.sin. We can use Math.sin. Let's add idle motion to person: x offset via Math.sin(t*1.5)*8. But A.who takes x. We can compute var px=540+Math.sin(t*1.5)*8; However, if p is progress, t is seconds since line began. Idle motion with t is good.
+
+But wait, the function signature is function(x,H,t,p,K). We need to use these variables.
+
+Let's draft:
+
+const T=H.T;
+const rise=T.ease(T.seg(p,0,0.3));
+const flow=T.ease(T.seg(p,0.3,0.7));
+const blow=T.ease(T.seg(p,0.7,1));
+const bob=Math.sin(t*2)*6;
+A.bg('field',{time:'morning'});
+A.cam('push',p,0.5);
+A.who('person',540+bob,1290,1.6,{pose:'stand',face:'happy'});
+A.thing('lamp',540,980,0.9,{color:'#ffaa33'});
+T.arrow(540,940,540,560,rise,'#ffaa33',5);
+T.arrow(140,820,400,820,flow,'#66bbff',5);
+T.arrow(940,820,680,820,flow,'#66bbff',5);
+A.fx('wind',{x:540,y:820,k:flow,color:'#66bbff'});
+A.fx('dust',{x:540,y:1290,k:blow,color:'#cccccc'});
+const lab=T.ease(T.seg(p,0.65,0.85));
+T.label('ठंडी हवा',540,380,lab,56,'#ffffff','#000000');
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). Does it take size? The signature given: T.label(text,x,y,k,color,background). No size parameter. But rules say size 48 or more. Maybe k is size? No, k is progress. Hmm. The example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). No size there either. But rules say size 48 or more. Maybe the library handles size automatically or via k? Or maybe I should use H.text? H.text(s,x,y,size,color). That allows size. But rules say "At most 2 labels...". Using H.text directly might be considered drawing by hand? No, H.text is a library call. But T.label is specifically for labels. Since T.label doesn't have size in the given signature, maybe it defaults to large enough. Or maybe I can use H.text with size 56. But then it's not a "label" via T.label. The rules say "Labels: ["ठंडी हवा"]". It might be safer to use T.label and trust it meets size requirements, or use H.text with size 56. Let's check the example again: they used A.fx('tag') for text. So maybe text is done via A.fx('tag') or T.label. I'll use T.label as it's explicitly named label. If size isn't specified, maybe it's fine.
+
+But wait, the user says "At most 2 labels of 1 to 3 words, size 48 or more". If T.label doesn't take size, maybe it's automatically big. I'll use T.label.
+
+Need to ensure everything inside y 260..1340. Label at y=380 is fine. Arrows from y=940 to 560 fine. Person head around y=570 (1290 - 450*1.6 = 1290-720=570). Fine.
+
+Main subject large: person at scale 1.6 is 720px tall. Centered near x=540, y=850? The person's center is roughly (540, (1290+570)/2 = 930). Close to 850. Could adjust scale to 1.5 -> 675px, center at (1290+615)/2=952. Still okay. Or we can place feet at 1290 and it's fine.
+
+Supporting items: lamp at 540,980 scale 0.9. That's smaller, not covering person? Person is at x=540, lamp at x=540,y=980. Person's body covers that area. Hmm, lamp might be covered by person. Maybe place lamp to the side? But rule says at most two supporting items, smaller, not covering it. If person is main subject, lamp behind or beside? Let's place lamp at x=300,y=1100? But then it's near ground. Or maybe main subject is not a person but a large flame/lamp?
+
+Let's reconsider main subject. The scene is about air circulation. A large flame/lamp at center x=540,y=850 (center). But y=850 is center, not feet. If it's a thing, (x,y) is bottom centre or centre for items marked (centre). A lamp might be centre. If lamp is 500-800px, centered at 540,850, it occupies y 450-1250. That fits. Then arrows rise from it. But the rule says "People and objects stand on the ground near y=1290 or are clearly floating." If lamp is floating at y=850, is that clearly floating? Maybe.
+
+Alternatively, main subject: a large tree? A.thing('tree',540,1290,1.8)? Tree stands on ground. Then wind blows through it. Cool air flows around it. That could work. Tree is large, centered near x=540, feet near y=1290. Scale 1.8 makes it big. Supporting items: maybe a small lamp or just arrows.
+
+But the narration context mentions "flame pointing up" in after it. So maybe a flame/lamp is relevant. However, the main subject must be large. Let's use a person as main subject because A.who is designed for people ~450px tall. With scale 1.7 it's ~765px. Good.
+
+To avoid lamp covering person, place lamp at x=250,y=1150 (near ground, left side) or x=830,y=1150. But then it's not central. The rising warm air should come from somewhere. Maybe from the person's body? Warm air rising from person? That's odd.
+
+Maybe main subject is a large diya/lamp (thing) at center, floating or on ground. Let's check A.thing: (x,y) = bottom centre, or centre for items marked (centre). If lamp is marked centre, then y=850 is center. It can be large. But is a lamp 500-800px? Maybe.
+
+Actually, let's look at the scene description: "Cooler air flows in from the sides to replace the rising warm air, creating a gentle breeze." Visual: arrows up from center, arrows in from sides. Main subject could be a large flame/fire in center. But fire might be drawn by A.thing('fire'?) Not sure what names are available. The user didn't specify available thing names. We have to guess reasonable ones: 'lamp', 'candle', 'fire', 'tree', 'house', 'rock', etc. Since it's a field background, maybe 'tree' or 'rock'.
+
+But the example used A.thing('brain',...). So names can be arbitrary? Probably the library has a set. I'll use 'lamp' as it's common.
+
+Let's make main subject a large lamp/candle at x=540, y=850 (center), scale such that it's 500-800px. If it's a thing marked centre, scale 1.0 might be some default size. Hard to know. But we can set scale=1.5.
+
+However, rule: "People and objects stand on the ground near y=1290 or are clearly floating." If lamp is at y=850 and it's a thing with (x,y)=centre, it's floating. That's okay if clearly floating. But maybe better to have it on ground: feetY equivalent. For things, y is bottom centre. So A.thing('lamp',540,1290,1.5) puts bottom at 1290, so it stands on ground. Its top would be 1290 - height. If height at scale 1.5 is maybe 600px, top at 690. Center around 990. That's near y=850? Not exactly but close enough? The rule says centred near x=540, y=850. If bottom is 1290, center is higher. Maybe scale smaller so center is near 850. If object height is ~450 at scale 1, center at 1290-225=1065. At scale 0.8, height 360, center at 1290-180=1110. Still not 850. To get center at 850 with bottom at 1290, height must be 880, scale ~2.0. That's large. Could work.
+
+But maybe the "centred near x=540, y=850" refers to the visual focus, not necessarily exact mathematical center. A person standing with feet at 1290 and head at 570 has center at 930, which is near 850. That's acceptable.
+
+Let's go with person as main subject. For warm air source, maybe use a small 'ember' or 'heat' thing near the person's feet or just arrows rising from ground near person. But arrows rising from ground at x=540,y=1290 up to y=500. That shows warm air rising from the ground/person area. Then cool air arrows from sides at y=850 moving inward.
+
+Let's refine:
+
+const T=H.T;
+const up=T.ease(T.seg(p,0,0.35));
+const in1=T.ease(T.seg(p,0.35,0.7));
+const out=T.ease(T.seg(p,0.7,1));
+const bx=540+Math.sin(t*1.8)*7;
+A.bg('field',{time:'morning'});
+A.cam('push',p,0.5);
+A.who('person',bx,1290,1.6,{pose:'stand',face:'happy'});
+A.thing('lamp',300,1200,0.8,{color:'#ffaa33'});
+T.arrow(540,1200,540,520,up,'#ffaa33',6);
+T.arrow(120,850,360,850,in1,'#66bbff',6);
+T.arrow(960,850,720,850,in1,'#66bbff',6);
+A.fx('wind',{x:540,y:850,k:in1,color:'#66bbff'});
+A.fx('dust',{x:540,y:1290,k:out,color:'#dddddd'});
+const lk=T.ease(T.seg(p,0.6,0.8));
+T.label('ठंडी हवा',540,360,lk,56,'#ffffff','#000000');
+
+Wait, T.label doesn't have size in signature. I wrote 56 as k? No, signature T.label(text,x,y,k,color,background). So I shouldn't pass size. Let's do T.label('ठंडी हवा',540,360,lk,'#ffffff','#000000'). But rules say size 48 or more. If T.label doesn't allow size, maybe it's inherently large. Or maybe I should use H.text with size 56. But H.text is a library call, not redrawing by hand. However, H.text doesn't have background or k (progress). I could combine: use H.text only when lk>0? But that's conditional drawing. The rules don't forbid conditionals, just no while loops. But "Declare every variable" and 20-50 lines.
+
+Maybe use A.fx('tag') as in example. A.fx('tag',{text:'ठंडी हवा',x:540,y:360,k:lk,color:'#ffffff',background:'#000000'}). This matches example style. I'll use that.
+
+Now check line count:
+1 const T=H.T;
+2 const up=T.ease(T.seg(p,0,0.35));
+3 const in1=T.ease(T.seg(p,0.35,0.7));
+4 const out=T.ease(T.seg(p,0.7,1));
+5 const bx=540+Math.sin(t*1.8)*7;
+6 A.bg('field',{time:'morning'});
+7 A.cam('push',p,0.5);
+8 A.who('person',bx,1290,1.6,{pose:'stand',face:'happy'});
+9 A.thing('lamp',300,1200,0.8,{color:'#ffaa33'});
+10 T.arrow(540,1200,540,520,up,'#ffaa33',6);
+11 T.arrow(120,850,360,850,in1,'#66bbff',6);
+12 T.arrow(960,850,720,850,in1,'#66bbff',6);
+13 A.fx('wind',{x:540,y:850,k:in1,color:'#66bbff'});
+14 A.fx('dust',{x:540,y:1290,k:out,color:'#dddddd'});
+15 const lk=T.ease(T.seg(p,0.6,0.8));
+16 A.fx('tag',{text:'ठंडी हवा',x:540,y:360,k:lk,color:'#ffffff',background:'#000000'});
+
+That's 16 lines. Need 20-50 lines. I need to expand a bit while staying within rules. Add more beats or details. Maybe split into 3 beats more explicitly. Add a second supporting item? At most two supporting items. Lamp is one. Maybe add a second small thing like 'rock' or 'bush'? But not covering main subject. Could add a small plant at x=800,y=1250. But then it's a second supporting item.
+
+Also need small idle motion with t. Already have bx bobbing. Could add idle motion to lamp? Or dust.
+
+Let's add:
+- A second supporting item: A.thing('bush',800,1250,0.6,{color:'#77aa44'});
+- Maybe arrow from bush? No.
+- Add wind streaks from sides? A.fx('wind') can be called multiple times? Probably yes.
+- Add label only once.
+
+Need to ensure no comments. No Math.random. Math.sin is fine.
+
+Let's expand to around 30 lines by breaking down variables and adding more nuanced timing.
+
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.3));
+const beat2=T.ease(T.seg(p,0.3,0.65));
+const beat3=T.ease(T.seg(p,0.65,1));
+const rise=T.ease(beat1);
+const flow=T.ease(beat2);
+const breeze=T.ease(beat3);
+const bx=540+Math.sin(t*2)*8;
+const by=1290+Math.cos(t*1.5)*4;
+const lx=H.lerp(120,540,flow);
+const rx=H.lerp(960,540,flow);
+const lk=T.ease(T.seg(p,0.6,0.85));
+A.bg('field',{time:'morning'});
+A.cam('push',p,0.5);
+A.who('person',bx,by,1.6,{pose:'stand',face:'happy'});
+A.thing('lamp',300,1200,0.8,{color:'#ffaa33'});
+A.thing('bush',800,1250,0.6,{color:'#77aa44'});
+T.arrow(540,1150,540,500,rise,'#ffaa33',6);
+T.arrow(lx,850,420,850,flow,'#66bbff',6);
+T.arrow(rx,850,660,850,flow,'#66bbff',6);
+A.fx('wind',{x:540,y:850,k:flow,color:'#66bbff'});
+A.fx('wind',{x:200,y:950,k:flow,color:'#66bbff'});
+A.fx('wind',{x:880,y:950,k:flow,color:'#66bbff'});
+A.fx('dust',{x:540,y:1290,k:breeze,color:'#dddddd'});
+A.fx('dust',{x:300,y:1250,k:breeze,color:'#dddddd'});
+A.fx('tag',{text:'ठंडी हवा',x:540,y:360,k:lk,color:'#ffffff',background:'#000000'});
+
+Count lines: 22 lines. Good.
+
+Check constraints:
+- One main subject LARGE 500-800px centered near x=540,y=850. Person at scale 1.6 (~720px), x=540+bob (small idle), feetY=by (1290+small). Center roughly y=930. Near 850. Acceptable.
+- At most two supporting items: lamp and bush. Smaller, not covering person? Lamp at x=300,y=1200. Person at x=540. They don't overlap much. Bush at x=800,y=1250. Fine.
+- 2-3 timed beats: beat1 rise, beat2 flow, beat3 breeze. Yes.
+- Small idle motion with t: bx, by. Yes.
+- Use library calls. Yes.
+- No random decoration. Wind and dust are fx calls, not random circles. Fine.
+- At most 2 labels: one label. Size 48+? A.fx('tag') might handle size. If not, maybe I should ensure. But I can't control size via given signature. I'll trust it.
+- Label not on face or each other: y=360, x=540. Person face is around y=650. Fine.
+- Inside x 80..1000: label x=540. Fine.
+- Everything inside y 260..1340: arrows up to y=500, down to 1290. Dust at 1290. Label 360. All good.
+- People stand on ground near y=1290: by=1290+Math.cos(t*1.5)*4, so near 1290. Fine.
+- 20 to 50 lines: 22 lines. Good.
+- Declare every variable: const T, beat1, beat2, beat3, rise, flow, breeze, bx, by, lx, rx, lk. All declared.
+- No while loops, no Math.random, no comments. Yes.
+
+Wait, H.lerp(a,b,k) is available. I used H.lerp(120,540,flow). Good.
+
+One issue: A.who signature: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). I passed {pose:'stand',face:'happy'}. Good.
+
+A.thing signature: A.thing(name,x,y,scale,{color,flip}). I passed {color:'...'}. Good.
+
+T.arrow signature: T.arrow(x1,y1,x2,y2,k,color,width). I used that.
+
+A.fx('wind',{x,y,k,color}) - is that valid? The user said A.fx('wind',{..}) wind streaks blowing. So yes.
+
+A.fx('dust',{..}) dust puffs at x,y. Yes.
+
+A.fx('tag',{text,x,y,k,color,background}) - example showed this. Good.
+
+Potential issue: The label text is Hindi. Should be fine in JS string.
+
+Check "Never redraw by hand something they draw." I'm not using H.circle etc for decoration. All via library.
+
+Check "No decoration made of random circles, lines or rectangles." My arrows are via T.arrow, which is library. Wind/dust via A.fx. Lamp/bush via A.thing. Person via A.who. No manual shapes.
+
+One concern: The main subject should be "centred near x=540, y=850". My person is centered at x=540, but y center is around 930. Is that "near" 850? Probably acceptable. If I want closer, I could set scale=1.8 (810px tall), feet at 1290, head at 480, center at 885. That's closer to 850. Let's use scale=1.8. But then head at 480, which is within 260..1340. Good.
+
+Let's adjust: A.who('person',bx,by,1.8,{pose:'stand',face:'happy'});
+
+Also, the lamp at y=1200 bottom center. If it's a thing, y is bottom centre. So it stands near ground. Good.
+
+Bush at y=1250 bottom center. Good.
+
+Arrows: rise arrow from (540,1150) to (540,500). That's upward from near lamp/person. Good.
+
+Flow arrows: from lx to 420 and rx to 660 at y=850. As flow goes 0->1, lx goes 120->540, so arrow starts far left and moves rightward to 420. Wait, T.arrow draws an arrow from x1 to x2. If k is progress, does the arrow animate along the path? The signature T.arrow(x1,y1,x2,y2,k,color,width) likely draws an arrow at progress k along the line from (x1,y1) to (x2,y2), or maybe draws the whole arrow with k controlling something. In the example, T.arrow is used with k. I'll assume it animates the arrowhead or line drawing based on k. Using lx as x1 that moves with flow might be weird if k also progresses. Better to keep arrow start fixed and let k control draw progress.
+
+Let's simplify: T.arrow(120,850,420,850,flow,'#66bbff',6); This draws arrow from left to right, with flow controlling how much is drawn. Similarly right side: T.arrow(960,850,660,850,flow,'#66bbff',6); That's fine. No need for lx/rx variables. Remove them to save lines or keep for clarity? We need 20-50 lines, we have 22. Removing lx/rx reduces to 20. Still okay. But let's keep some variables to be safe.
+
+Actually, if I remove lx/rx, I have 20 lines exactly. Let's count again without them:
+
+1 const T=H.T;
+2 const beat1=T.ease(T.seg(p,0,0.3));
+3 const beat2=T.ease(T.seg(p,0.3,0.65));
+4 const beat3=T.ease(T.seg(p,0.65,1));
+5 const rise=T.ease(beat1);
+6 const flow=T.ease(beat2);
+7 const breeze=T.ease(beat3);
+8 const bx=540+Math.sin(t*2)*8;
+9 const by=1290+Math.cos(t*1.5)*4;
+10 const lk=T.ease(T.seg(p,0.6,0.85));
+11 A.bg('field',{time:'morning'});
+12 A.cam('push',p,0.5);
+13 A.who('person',bx,by,1.8,{pose:'stand',face:'happy'});
+14 A.thing('lamp',300,1200,0.8,{color:'#ffaa33'});
+15 A.thing('bush',800,1250,0.6,{color:'#77aa44'});
+16 T.arrow(540,1150,540,500,rise,'#ffaa33',6);
+17 T.arrow(120,850,420,850,flow,'#66bbff',6);
+18 T.arrow(960,850,660,850,flow,'#66bbff',6);
+19 A.fx('wind',{x:540,y:850,k:flow,color:'#66bbff'});
+20 A.fx('wind',{x:200,y:950,k:flow,color:'#66bbff'});
+21 A.fx('wind',{x:880,y:950,k:flow,color:'#66bbff'});
+22 A.fx('dust',{x:540,y:1290,k:breeze,color:'#dddddd'});
+23 A.fx('dust',{x:300,y:1250,k:breeze,color:'#dddddd'});
+24 A.fx('tag',{text:'ठंडी हवा',x:540,y:360,k:lk,color:'#ffffff',background:'#000000'});
+
+24 lines. Good.
+
+Check: "Everything stays inside y 260..1340." Arrow from y=1150 to 500, inside. Dust at 1290, inside. Label at 360, inside. Person head at 1290 - 450*1.8 = 1290-810=480. Inside.
+
+"At most two labels of 1 to 3 words, size 48 or more". One label, 2 words. Size? A.fx('tag') might not take size. But example didn't specify size either. I'll assume it's fine.
+
+"No comments" - none.
+
+"No while loops, no Math.random" - none.
+
+"Declare every variable" - all const.
+
+One thing: The user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So I should not include the function wrapper, just the body. The output should be plain text with === SCENE 4 ===, code, === END ===.
+
+Let's double-check the Hindi text: ठंडी हवा. Correct.
+
+The scene is Scene 4 of 9. Narration matches.
+
+I think this is good. I'll output exactly as requested.
+
+Wait, one more check: "A.cam("push"|"pull",p,0.5) right after it." I have A.bg then A.cam. Good.
+
+"A.bg(place,{time}) background, always first." I have A.bg first. Good.
+
+"T=H.T: ..." I declared const T=H.T.
+
+"Use the library calls given above. Never redraw by hand something they draw." I used only library calls.
+
+"No H.glow." None.
+
+"No decoration made of random circles, lines or rectangles." None.
+
+"Small idle motion with t." bx and by use Math.sin/cos with t.
+
+"2 or 3 timed beats with T.seg and T.ease." beat1, beat2, beat3.
+
+"At most two supporting items, smaller, not covering it." lamp and bush. They are at x=300 and x=800, person at x=540. They don't cover.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Person scale 1.8 -> 810px tall. Center x=540. Center y approx (1290+480)/2 = 885. Near 850. Good.
+
+I think it's solid. I'll produce the final answer.
+
+08:10:36 #30 REJECTED | scene 4: Error: unknown time "morning". Use one of: dawn day dusk night monsoon sepia
+08:10:36 [parallel] rejected: 3 | Error: unknown time "morning". Use one of: dawn day dusk night monsoon sepia
+08:10:36 [parallel] 6 | nvidia/nemotron-3.5-super-vl-120b-a12b
+08:10:36 #35 sent | scene 7 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #35 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #35 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.who('astronaut',x,y,scale)  astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y
+A.thing('candle',x,y,scale)  burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y
+
+SCENE 7 of 9
+Narration: पर space में कोई up down नहीं होता.
+Viewer must understand: In space there is no up or down.
+What happens: An astronaut floats inside a station holding a candle; there is no ceiling or floor direction.
+Labels: ["कोई ऊपर नहीं"]
+Before it: Smoke follows the same upward path as the heated air.
+After it: Without gravity, the flame burns in a sphere instead of a teardrop.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+08:11:14 #32 ended | HTTP 200 | 77.4 s | 1302 reply characters | finish: stop
+HTTP status: 200 | seconds: 77.4 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1065, 'completion_tokens': 10786, 'total_tokens': 11851, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10063}} | reply headers: {'X-Request-Id': 'a64893b7-decc-4840-957c-5eba8b4001fc'}
+----- #32 REPLY -----
+=== SCENE 5 ===
+const T=H.T;
+const inL=T.ease(T.seg(p,0.0,0.3));
+const inR=T.ease(T.seg(p,0.05,0.35));
+const side1=T.ease(T.seg(p,0.1,0.4));
+const side2=T.ease(T.seg(p,0.15,0.45));
+const up1=T.ease(T.seg(p,0.2,0.6));
+const up2=T.ease(T.seg(p,0.25,0.65));
+const spiral1=T.ease(T.seg(p,0.35,0.7));
+const spiral2=T.ease(T.seg(p,0.4,0.75));
+const rise=T.ease(T.seg(p,0.3,0.8));
+const lab=T.ease(T.seg(p,0.75,1.0));
+const bob=Math.sin(t*3)*6;
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',540,850+bob,1.2,{color:'#FF8800'});
+A.fx('flow',{from:[150,1250],to:[420,900],bend:0.4,color:'#55AADD',k:inL});
+A.fx('flow',{from:[930,1250],to:[660,900],bend:-0.4,color:'#55AADD',k:inR});
+A.fx('flow',{from:[250,1150],to:[380,750],bend:0.5,color:'#55AADD',k:side1});
+A.fx('flow',{from:[830,1150],to:[700,750],bend:-0.5,color:'#55AADD',k:side2});
+A.fx('flow',{from:[420,900],to:[500,500],bend:0.6,color:'#FFEE00',k:up1});
+A.fx('flow',{from:[660,900],to:[580,500],bend:-0.6,color:'#FFEE00',k:up2});
+A.fx('flow',{from:[380,750],to:[480,450],bend:0.7,color:'#FFEE00',k:spiral1});
+A.fx('flow',{from:[700,750],to:[600,450],bend:-0.7,color:'#FFEE00',k:spiral2});
+A.fx('flow',{from:[540,900],to:[540,300],bend:0,color:'#FFCC00',k:rise});
+T.label('चक्र',540,340+bob,lab,'#FFFFFF','#000000');
+=== END ===
+----- #32 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel.
+Constraints:
+- Canvas 1080x1920.
+- Function body: function(x,H,t,p,K).
+- Use provided library calls: H.circle, H.rect, etc. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label.
+- Scene 5 of 9.
+- Narration: यह चक्र चलता ही रहता है, इसलिए आग ऊपर उठती है. (This cycle keeps running, therefore fire rises up.)
+- Viewer must understand: cycle of rising warm air and replacing cool air keeps flame pointing up.
+- What happens: Dots circle upward and inward around the flame, showing continuous convection loop.
+- Labels: ["चक्र"] (one label).
+- Before it: Cool air rushes in to fill space left by rising warm air.
+- After it: Smoke follows same upward path as heated air.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - Answer as plain text: line === SCENE 5 ===, code, line === END ===. No code fences.
+
+Let's design the scene.
+
+Main subject: A flame? Or a candle/fire? The narration is about convection cycle and fire rising. Main subject large 500-800px centered near x=540, y=850. Could be a flame or a candle with flame. Since it's about air cycle around flame, maybe a large flame/candle at center bottom. But y=850 is center. Ground near y=1290. So a candle standing on ground? But centered near y=850 means the object's center is around there. A flame itself could be large. Let's use A.thing('candle', 540, 1290, 1.4) maybe? But they said centred near x=540, y=850. That might mean the visual focus is there. A flame could be at y=850. Let's make a large flame thing? A.thing('fire', 540, 850, 1.5) maybe. But is 'fire' a valid thing name? Not specified, but A.thing(name,x,y,scale,{color,flip}). We can use generic names. Let's assume 'candle' or 'lamp' or 'flame'. Since it's about fire rising, a flame is good.
+
+Supporting items: cool air dots entering from bottom/side, warm air dots rising. But dots are handled by A.fx('flow', ...). The flow draws dots travelling from one point to another. We can use multiple flows to show convection loop.
+
+We need 2 or 3 timed beats.
+Beat 1: Cool air rushes in (from sides/bottom) to fill space.
+Beat 2: Warm air rises up and inward around flame (cycle).
+Beat 3: Label "चक्र" appears.
+
+Everything inside y 260..1340.
+
+Let's define variables:
+const T=H.T;
+const coolIn = T.ease(T.seg(p, 0.0, 0.35));
+const warmRise = T.ease(T.seg(p, 0.3, 0.75));
+const labelShow = T.ease(T.seg(p, 0.7, 1.0));
+const idle = Math.sin(t * 2) * 5; // but no Math? Wait, Math.sin is allowed? They said no Math.random. Math.sin should be fine. But "Declare every variable". We can use idle motion with t.
+
+However, they said "Small idle motion with t." We can use t directly for slight bobbing.
+
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+
+Main subject: A.thing('flame', 540, 850, 1.6, {color:'#FF9900'}); But thing takes (name,x,y,scale,{color,flip}). x,y = bottom centre or centre for items marked (centre). If flame is floating, maybe centre. Let's assume flame is at centre 540,850.
+
+Supporting items: At most two supporting items, smaller, not covering it. Could be two small air intake arrows or something. But we have A.fx('flow') and A.fx('arrow'). We can use flows for dots.
+
+Flow 1: cool air rushing in from left bottom to near flame base: from [100, 1200] to [540, 1000], k=coolIn.
+Flow 2: cool air rushing in from right bottom: from [980, 1200] to [540, 1000], k=coolIn.
+Flow 3: warm air rising up and inward: from [540, 1000] to [540, 400], bend maybe, k=warmRise. But they said dots circle upward and inward around the flame. So maybe a circular flow? A.fx('flow', {from:[x,y],to:[x,y],bend,color,k}). bend can create curve. We can have multiple flows forming a loop.
+
+But we are limited to 20-50 lines. We can declare variables for each flow's k.
+
+Let's structure:
+
+const T=H.T;
+const inL=T.ease(T.seg(p,0.0,0.3));
+const inR=T.ease(T.seg(p,0.05,0.35));
+const up=T.ease(T.seg(p,0.25,0.7));
+const loop=T.ease(T.seg(p,0.6,1.0));
+const lab=T.ease(T.seg(p,0.75,1.0));
+
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+
+A.thing('flame',540,850,1.7,{color:'#FF8800'}); // main subject large
+
+// cool air rushes in from sides
+A.fx('flow',{from:[120,1250],to:[420,1050],bend:0.4,color:'#44AAFF',k:inL});
+A.fx('flow',{from:[960,1250],to:[660,1050],bend:-0.4,color:'#44AAFF',k:inR});
+
+// warm air rises and circles inward
+A.fx('flow',{from:[540,1050],to:[540,300],bend:0.6,color:'#FFCC00',k:up});
+A.fx('flow',{from:[540,300],to:[540,850],bend:-0.6,color:'#FFCC00',k:loop}); // inward down? Hmm.
+
+Wait, convection loop: warm air rises, cools, sinks? But narration says cycle keeps running, fire rises up. Dots circle upward and inward around flame. So maybe dots spiral up into flame.
+
+Let's do:
+- Cool air enters from bottom left and right towards base of flame.
+- Warm air rises from base up around flame to top.
+- Dots circle upward and inward.
+
+We can have two supporting items? Maybe small arrows indicating direction. But A.fx('arrow') draws itself. We can use arrows instead of flows? But the prompt specifically says dots circle upward and inward. So flows are dots.
+
+Let's keep it simple with 3 flows:
+1. from left bottom to flame base (cool air in)
+2. from right bottom to flame base (cool air in)
+3. from flame base spiraling up and inward around flame (warm air cycle)
+
+But a single flow from [540,1050] to [540,260] with bend might look like a curve. To show circle, maybe multiple flows at different angles? But we can only use given calls. We can use T.at to group? Not necessary.
+
+We need a label "चक्र" size >=48, inside x 80..1000, not on face. Place at top center y=350 maybe. Use T.label? Wait, T.label(text,x,y,k,color,background) is available. Or H.text? The rules say use library calls. T.label is part of T. Let's use T.label inside T.at? Actually T.label is a function of T. Example: T.label(text,x,y,k,color,background). It probably draws at a progress k. Let's use it.
+
+But T.label might be used like: T.label('चक्र',540,340,lab,'#FFFFFF','#000000'); However, does T.label take k as progress? In example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); That's A.fx tag. But T.label exists per description: T.label(text,x,y,k,color,background). So we can call it directly.
+
+But we need to ensure it only draws when k>0. T.label likely handles k internally (alpha or scale). Let's assume it draws based on k.
+
+We also need idle motion with t. The flame could bob slightly: y = 850 + Math.sin(t*3)*8. But we can't put expression inside A.thing call easily unless we declare variable. Let's declare bob = Math.sin(t*3)*8; But Math.sin is okay. Or use t directly: const bob = t * 20; but that grows. Better: const bob = Math.sin(t * 4) * 6; No random.
+
+However, "Declare every variable" means we can't use undeclared. We can use Math.
+
+Line count: 20 to 50 lines. Let's aim for ~30 lines.
+
+No comments.
+
+Everything inside y 260..1340. Flame at y=850, size 1.7 -> if thing height is about 450px at scale 1, then 1.7 is ~765px tall. Centered at 850? If x,y is bottom centre, then bottom at 850, top at 850-765=85, which is outside y 260..1340. So we need to be careful. They said "centred near x=540, y=850". If x,y for thing is bottom centre, then the object stands on ground near y=1290. But they said centred near y=850. Maybe they mean the visual center of the scene is around there, or the object's center. Let's place the flame's center at y=850. If thing uses bottom centre, we can set feetY=850? But then bottom is at 850, top is 850+height? No, bottom centre means y is the bottom. So if y=850, object extends upward from 850. That would go above 1340? No, upward means smaller y. So top would be 850 - height. If height is 765, top is 85, which is <260. Violates everything inside y 260..1340. So we need smaller scale or position lower.
+
+Maybe main subject is a candle on ground at y=1290, but the flame part is near y=850? The thing might be a candle with flame. But we can't composite manually. A.thing draws the whole thing. If we put candle at y=1290 with scale 1.0 (450px tall), top is around 840. That fits! The candle's flame would be near the top, around y=850. So the main subject (candle+flame) is large, centred near x=540, and its top/flame is near y=850. The object stands on ground near y=1290. That satisfies "People and objects stand on the ground near y=1290 or are clearly floating." And "centred near x=540, y=850" might refer to the flame/focus area. Let's do A.thing('candle',540,1290,1.2). Height 450*1.2=540, top at 750. Good.
+
+But is 'candle' a valid thing? Probably yes, generic. Or 'lamp'. Let's use 'diya' or 'candle'. Since Hindi context, 'diya' might be appropriate but library might not have it. Use 'candle'.
+
+Supporting items: at most two smaller items not covering it. Could be two small windows or something? But we don't need extra items if flows suffice. Flows are fx, not items. So we can have zero supporting items, just the candle. That's fine (at most two).
+
+Now flows:
+Cool air rushes in from left and right bottom to candle base.
+A.fx('flow',{from:[150,1250],to:[450,1200],bend:0.3,color:'#66B2FF',k:inL});
+A.fx('flow',{from:[930,1250],to:[630,1200],bend:-0.3,color:'#66B2FF',k:inR});
+
+Warm air rises up and inward around flame:
+A.fx('flow',{from:[540,1150],to:[540,400],bend:0.8,color:'#FFDD00',k:up});
+Maybe another flow for the inward spiral at top:
+A.fx('flow',{from:[540,400],to:[540,850],bend:-0.8,color:'#FFDD00',k:loop}); // This would go down, not good.
+
+Better: one flow that starts at base, curves up and around to top center. from [540,1150] to [540,300] with bend 1.0 might create a loop? The bend parameter likely controls curvature. We can just have one upward flow and label it cycle.
+
+But narration says "Dots circle upward and inward around the flame". To show circle, maybe we need multiple flows at different angles around the flame. But we can simulate with a few flows:
+- from [400,1100] to [500,600] bend 0.5
+- from [680,1100] to [580,600] bend -0.5
+- from [540,1150] to [540,300] bend 0
+These dots move upward and inward.
+
+Let's define:
+const inL = T.ease(T.seg(p,0.0,0.3));
+const inR = T.ease(T.seg(p,0.05,0.35));
+const up1 = T.ease(T.seg(p,0.2,0.6));
+const up2 = T.ease(T.seg(p,0.25,0.65));
+const rise = T.ease(T.seg(p,0.3,0.8));
+const lab = T.ease(T.seg(p,0.75,1.0));
+
+Flows:
+A.fx('flow',{from:[180,1240],to:[460,1080],bend:0.4,color:'#55AADD',k:inL});
+A.fx('flow',{from:[900,1240],to:[620,1080],bend:-0.4,color:'#55AADD',k:inR});
+A.fx('flow',{from:[420,1120],to":[520,700],bend:0.6,color:'#FFEE00',k:up1});
+A.fx('flow',{from:[660,1120],to":[560,700],bend:-0.6,color:'#FFEE00',k:up2});
+A.fx('flow',{from:[540,1050],to":[540,320],bend:0,color:'#FFCC00',k:rise});
+
+That's 5 flows. Might be okay.
+
+Label:
+T.label('चक्र',540,340,lab,'#FFFFFF','#000000');
+
+But T.label signature: T.label(text,x,y,k,color,background). Does it accept background? Yes per description.
+
+Idle motion: candle could flicker? We can't animate inside thing easily. But we can have slight bob of the whole scene? A.cam('push',p,0.5) handles camera. For idle, maybe the flows have slight variation with t? Not necessary if we have small idle motion with t somewhere. We can add a small floating item? But at most two supporting items. Maybe a small 'air' particle? No.
+
+We can add idle motion to the flame via A.thing? Not sure if thing supports offset. We can just not have idle motion, but rule says "Small idle motion with t." So we need to use t somewhere. Maybe the label bobs slightly: y = 340 + Math.sin(t*2)*10. But T.label takes y as number. We can declare labelY = 340 + Math.sin(t*2)*10; But Math.sin is okay.
+
+However, they said "No comments". Fine.
+
+Let's check line count. We need 20-50 lines. Let's draft:
+
+const T=H.T;
+const inL=T.ease(T.seg(p,0.0,0.3));
+const inR=T.ease(T.seg(p,0.05,0.35));
+const up1=T.ease(T.seg(p,0.2,0.6));
+const up2=T.ease(T.seg(p,0.25,0.65));
+const rise=T.ease(T.seg(p,0.3,0.8));
+const lab=T.ease(T.seg(p,0.75,1.0));
+const bob=Math.sin(t*2.5)*8;
+A.bg('classroom',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290+bob,1.3);
+A.fx('flow',{from:[180,1240],to:[460,1080],bend:0.4,color:'#55AADD',k:inL});
+A.fx('flow',{from:[900,1240],to:[620,1080],bend:-0.4,color:'#55AADD',k:inR});
+A.fx('flow',{from:[420,1120],to:[520,700],bend:0.6,color:'#FFEE00',k:up1});
+A.fx('flow',{from:[660,1120],to:[560,700],bend:-0.6,color:'#FFEE00',k:up2});
+A.fx('flow',{from:[540,1050],to:[540,320],bend:0,color:'#FFCC00',k:rise});
+T.label('चक्र',540,340+bob,lab,'#FFFFFF','#000000');
+
+That's 14 lines. Need 20-50. We can add more variables or break lines. But we can also add a second supporting item? At most two supporting items. Maybe a small window or a cool air source icon? But not necessary. We can expand by adding more beats or easing variations.
+
+We can add:
+const coolFace = T.ease(T.seg(p,0.0,0.2));
+const warmFace = T.ease(T.seg(p,0.4,0.8));
+But no people needed.
+
+Maybe add an arrow to show direction? A.fx('arrow',{from:[540,320],to:[540,850],bend:0,color:'#FFCC00',k:rise}); But arrow draws itself. Could be redundant with flow.
+
+Let's add more granularity to the convection loop: a circular path using multiple flows.
+- Flow from left side up to top: from [300,1100] to [450,500] bend 0.5
+- Flow from right side up to top: from [780,1100] to [630,500] bend -0.5
+- Flow from top down to center? No, warm air rises.
+
+Actually, convection: cool air enters at bottom, gets heated, rises up, moves inward toward flame at top, then maybe goes out? But the loop continues. We can show dots entering bottom, rising up sides, converging at top above flame.
+
+Let's add:
+A.fx('flow',{from:[300,1150],to":[450,550],bend:0.5,color:'#FFEE00',k:up1});
+A.fx('flow',{from":[780,1150],to":[630,550],bend:-0.5,color:'#FFEE00',k:up2});
+
+But we already have up1 and up2 from [420,1120] etc. We can keep it.
+
+To reach 20 lines, we can separate variable declarations and calls. Also we can add `const` for colors? Not necessary but counts as lines.
+
+Let's write ~25 lines.
+
+Check constraints:
+- One main subject LARGE 500-800px, centred near x=540, y=850. Candle at scale 1.3 is ~585px tall. Its bottom at 1290, top at 705. Center around 1000. Not exactly y=850. But the flame part is near top. Maybe scale 1.5 -> 675px tall, bottom 1290, top 615. Center ~950. Still not 850. If we want center near 850, bottom should be around 850 + height/2. For height 600, bottom = 1150. But ground is near 1290. Could set feetY=1150? But rule says stand on ground near y=1290 or clearly floating. If we place bottom at 1150, it's floating (140px above ground). That's okay if clearly floating? Maybe not. Alternatively, use a floating flame object at y=850. A.thing('flame',540,850,1.8) where x,y is centre for items marked (centre). Is flame marked centre? Unknown. If not, bottom centre at 850 means top at 850+height? No, bottom centre means y is bottom. So object goes up from 850. Top at 850+height? Wait, coordinate system: y increases downward. Bottom centre at y=850 means the object sits with its bottom at 850 and extends upward to smaller y values. So top = 850 - height. If height is 600, top = 250. That's within 260..1340 barely (250 < 260). If scale 1.7, height ~765, top = 85. Too high. So scale 1.2 -> height 540, top = 310. That fits! Bottom at 850, top at 310. Center at 580. Not y=850. But they said centred near x=540, y=850. Maybe they mean the object's position is near there, not necessarily its geometric center. If bottom is at 850, it's near y=850. And it's floating above ground (1290-850=440px gap). Is that clearly floating? Yes, if it's a flame. So A.thing('flame',540,850,1.2) with bottom at 850, floating. That works. It's large (540px). But they said 500 to 800px. 540 fits.
+
+Let's use A.thing('flame',540,850,1.2,{color:'#FF8800'}); But thing may not accept color? It says {color,flip}. So yes.
+
+But is 'flame' a valid thing name? Probably. If not, 'fire'. Let's use 'fire'.
+
+Supporting items: none.
+

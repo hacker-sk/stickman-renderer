@@ -1,0 +1,155 @@
+let __depth=0;
+const __inKit=kit=>{if(window.__strict&&kit&&typeof kit==='object')for(const n of Object.keys(kit)){const f=kit[n];
+if(typeof f==='function')kit[n]=function(...a){__depth++;try{return f.apply(this,a)}finally{__depth--}}}return kit};
+// runs each helper of a new kit once: a wrong name written inside it must be fixed there, not blamed on every scene
+window.__kitNames=code=>{try{return Object.keys(makeKit(code)||{})}finally{x.reset()}};
+window.__kitProbe=code=>{const kit=makeKit(code);try{for(const f of Object.values(kit))if(typeof f==='function'){try{f(540,1000,1)}
+catch(e){if(/^unknown (?:pose|face|time|camera move|bg|who|animal|thing|fx) "(?!undefined"|NaN"|-?[\d.]+")/.test(e.message))return e.message}}
+return ''}finally{x.reset()}};
+{const A=globalThis.A,[known,poses,faces,times,moves]=[["...", "...c", "...look", "...o", "36", "6", "A", "INK", "P", "R", "TYPES", "a", "abs", "addColorStop", "alpha", "animal", "arc", "at", "atan2", "b", "base", "beak", "beard", "beginPath", "behind", "belly", "bend", "bg", "bindi", "bl", "bounce", "box", "boy", "bx", "by", "c", "cam", "cap", "cheer", "clamp", "clip", "closePath", "clothes", "color", "color2", "colors", "comb", "cos", "count", "createLinearGradient", "createRadialGradient", "d", "dada", "dadi", "def", "dot", "draw", "e", "ear", "ease", "ellipse", "end", "entries", "ex", "ey", "f", "face", "fill", "fillRect", "fillStyle", "fillText", "filter", "flat", "flip", "floor", "fly", "fn", "font", "forEach", "from", "fromEntries", "fx", "gamcha", "gap", "getTransform", "girl", "glasses", "globalAlpha", "glow", "grad", "grey", "h", "hair", "hair_color", "halo", "hc", "hem", "hoof", "hook", "hop", "horns", "hump", "hx", "hy", "hypot", "index", "ink", "isFinite", "items", "join", "js", "k", "keys", "kids", "label", "labels", "lc", "left", "leg", "length", "lerp", "line", "lineCap", "lineDashOffset", "lineJoin", "lineTo", "lineWidth", "lit", "look", "lw", "man", "mane", "map", "max", "measureText", "min", "mix", "moustache", "move", "moveTo", "mx", "my", "mz", "n", "neck", "night", "note", "nw", "o", "ok", "on", "open", "oval", "p", "person", "points", "pop", "pose", "pose2", "poses", "pow", "prefix", "prune", "pts", "push", "quadraticCurveTo", "r", "radius", "replace", "restore", "right", "rot", "rotate", "round", "roundRect", "save", "scale", "seed", "seg", "setLineDash", "shape", "shift", "side", "sign", "sin", "size", "skin", "sky", "slice", "speed", "spots", "sqrt", "stand", "state", "step", "steth", "stripes", "stroke", "strokeRect", "strokeStyle", "strokeText", "student", "suffix", "svg", "tail", "talk", "tc", "text", "textAlign", "textBaseline", "thing", "tilt", "time", "tint", "titles", "to", "toFixed", "toLocaleString", "translate", "turban", "tw", "tx", "ty", "type", "up", "v", "value", "values", "veil", "w", "wear", "who", "width", "wing", "woman", "write", "x", "y"], ["stand", "walk", "run", "point", "think", "cheer", "shock", "sit", "namaste", "wave", "carry", "read"], ["happy", "sad", "angry", "wow", "laugh", "think"], ["dawn", "day", "dusk", "night", "monsoon", "sepia"], ["push", "pull", "left", "right", "up", "tilt", "shake"]],
+must=(what,v,ok)=>{if(v!=null&&!ok.includes(v))throw new Error('unknown '+what+' "'+v+'". Use one of: '+ok.join(' '))},
+keys=(call,o)=>{if(!__depth)for(const k in o)if(!known.includes(k))throw new Error('unknown option "'+k+'" in '+call+', it would be ignored. Use a documented option or draw that part yourself')};
+for(const [name,at,check] of [['who',4,o=>{must('pose',o.pose,poses);must('pose',o.pose2,poses);must('face',o.face,faces)}],['animal',4],['thing',4],['bg',1,o=>must('time',o.time,times)],['fx',1]]){
+const plain=A&&A[name];if(plain)A[name]=(...a)=>{if(window.__strict){const o=a[at]||{};keys('A.'+name,o);if(check)check(o)}return plain(...a)}}
+const cam=A&&A.cam;if(cam)A.cam=(...a)=>{if(window.__strict)must('camera move',a[0],moves);return cam(...a)}}
+// 2D animation toolkit for scene code (inlined into the page by pipeline/code_reel_run.py). Scenes use it as H.T
+const T=H.T={
+ used:[],
+ seg:(p,a,b)=>H.clamp((p-a)/Math.max(.001,b-a)),
+ ease:k=>{k=H.clamp(k);return k*k*(3-2*k)},
+ back:k=>{k=H.clamp(k)-1;return 1+2.7*k*k*k+1.7*k*k},
+ at(a,b,s,rot,fn){x.save();x.translate(a,b);x.rotate(rot||0);x.scale(s,s);fn();x.restore()},
+ cam(z=1,fx=540,fy=815,shake=0){z=Math.min(z,1.12);x.translate(540+Math.sin(NOW*47)*shake,815+Math.cos(NOW*39)*shake);x.scale(z,z);x.translate(-fx,-fy)},
+ draw(pts,k,c='#222',w=10){k=H.clamp(k);if(k<=0||pts.length<2)return pts[0];let len=[],all=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);len.push(d);all+=d}
+  let left=all*k,end=pts[0];x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(...pts[0]);
+  for(let i=0;i<len.length&&left>0;i++){const f=Math.min(1,left/(len[i]||1));end=[H.lerp(pts[i][0],pts[i+1][0],f),H.lerp(pts[i][1],pts[i+1][1],f)];x.lineTo(...end);left-=len[i]}x.stroke();return end},
+ arrow(a,b,c,d,k,col='#222',w=10){if(k<=0)return;const e=T.draw([[a,b],[c,d]],k,col,w),g=Math.atan2(d-b,c-a);[-2.5,2.5].forEach(o=>H.line(e[0],e[1],e[0]+Math.cos(g+o)*w*3,e[1]+Math.sin(g+o)*w*3,col,w))},
+ burst(a,b,k,c='#ffd166',n=14,r=220){if(k<=0||k>=1)return;for(let i=0;i<n;i++){const g=i/n*2*PI,d=r*T.ease(k);H.line(a+Math.cos(g)*d*.55,b+Math.sin(g)*d*.55,a+Math.cos(g)*d,b+Math.sin(g)*d,c,12*(1-k)+2)}},
+ particles(kind,n=40,c='#ffffff99'){for(let i=0;i<n;i++){const v=40+H.R(i+5)*110,up=kind==='bubbles'||kind==='sparks',y=240+((H.R(i+50)*1150+(up?-1:1)*v*NOW*(kind==='rain'?8:1))%1150+1150)%1150,a=H.R(i)*1080+Math.sin(NOW*2+i)*18;
+  if(kind==='rain')H.line(a,y,a-8,y+34,c,4);else H.circle(a,y,3+H.R(i+9)*(kind==='bubbles'?12:5),c)}},
+ waves(y,c,amp=24,speed=1,len=260){const pts=[[0,1920]];for(let a=0;a<=1080;a+=30)pts.push([a,y+Math.sin(a/len*2*PI+NOW*speed*2)*amp]);pts.push([1080,1920]);H.poly(pts,c)},
+ hills(y,c,amp=90,shift=0){const pts=[[-60,1920]];for(let a=-60;a<=1140;a+=60)pts.push([a,y+Math.sin((a+shift)/170)*amp+Math.sin((a+shift)/67)*amp*.3]);pts.push([1140,1920]);H.poly(pts,c)},
+ mesh(a,b,r1,r2,dir,angle,c1='#d4a53a',c2='#b9822f'){const n1=Math.round(r1/9),n2=Math.round(r2/9),d=(r1+r2)*.92;H.gear(a,b,r1,n1,angle,c1);H.gear(a+Math.cos(dir)*d,b+Math.sin(dir)*d,r2,n2,-angle*n1/n2+dir*(1+n1/n2)+PI/n2,c2)},
+ // labels are placed in screen space: the camera cannot push them off screen, and they move down instead of covering each other
+ label(s,a,b,k,c='#fff',bg='#1d2433'){if(k<=0)return;const q=x.getTransform().transformPoint(new DOMPoint(a,b));x.save();x.setTransform(1,0,0,1,0,0);x.font='800 46px '+FONT;
+  const w=Math.min(900,x.measureText(s).width)+60,px=Math.max(70+w/2,Math.min(1010-w/2,q.x));let py=Math.max(320,Math.min(1320,q.y)),hit;
+  while((hit=T.used.find(u=>Math.abs(u.x-px)<(u.w+w)/2&&Math.abs(u.y-py)<96)))py=hit.y+100;
+  T.used.push({x:px,y:py,w});T.at(px,py,T.back(k),0,()=>{x.font='800 46px '+FONT;H.rect(-w/2,-44,w,88,bg,44);H.text(s,0,16,46,c)});x.restore()},
+ wipe(p,c='#1d2433'){const k=1-T.ease(p/.14);if(k>0)H.circle(540,815,1100*k,c)},
+ // jointed cartoon character; (a,b)=feet, s=1 is about 430px. pose blends into pose2 by k
+ guy(a,b,s=1,o={}){const w=Math.sin(NOW*9),P={stand:[100,95,80,85,100,90,80,90],walk:[90+w*30,95+w*30,90-w*30,85-w*30,90-w*25,95-w*12,90+w*25,95+w*12],
+   run:[40+w*60,-10+w*60,140-w*60,80-w*60,70-w*45,130-w*20,110+w*45,160+w*20],point:[100,95,-15,-10,100,90,80,90],think:[100,95,40,-100,100,90,80,90],
+   cheer:[-130,-110,-50,-70,105,95,75,85],shock:[165,-140,15,-40,115,95,65,85],sit:[60,20,120,20,10,90,20,90],carry:[30,-20,150,200,100,90,80,90]};
+  const A=P[o.pose]||P.stand,B=P[o.pose2]||A,k=T.ease(o.k||0),J=A.map((v,i)=>H.lerp(v,B[i],k)*PI/180),ink=o.ink||'#22243a',skin=o.skin||'#c68a5c',shirt=o.color||'#ef6f53';
+  const limb=(px,py,g1,g2,l,c,end)=>{const mx=px+Math.cos(g1)*l,my=py+Math.sin(g1)*l,ex=mx+Math.cos(g2)*l,ey=my+Math.sin(g2)*l;H.line(px,py,mx,my,ink,46);H.line(mx,my,ex,ey,ink,46);H.line(px,py,mx,my,c,30);H.line(mx,my,ex,ey,c,30);H.circle(ex,ey,21,end)};
+  T.at(a,b,s*(o.flip?-1:1),0,()=>{H.ellipse(0,4,90,18,'#0003');x.translate(0,Math.sin(NOW*3)*4-160);
+   limb(-25,0,J[4],J[5],80,o.pants||'#31456a',ink);limb(25,0,J[6],J[7],80,o.pants||'#31456a',ink);limb(-52,-128,J[0],J[1],66,shirt,skin);
+   H.rect(-66,-158,132,176,ink,48);H.rect(-58,-150,116,160,shirt,42);limb(52,-128,J[2],J[3],66,shirt,skin);
+   H.circle(0,-228,82,ink);H.circle(0,-228,74,skin);H.ellipse(0,-280,68,32,o.hair||'#2a1a14');
+   const f=o.face||'happy',blink=(NOW*1.3+a)%3<.12;[-28,28].forEach(e=>{if(blink)H.line(e-12,-232,e+12,-232,ink,6);else{H.ellipse(e,-232,13,f==='wow'?22:17,'#fff');H.circle(e+4,-230,8,ink)}
+     H.line(e-15,-264+(f==='angry'?-e*.3:f==='sad'?e*.3:0),e+15,-264+(f==='angry'?e*.3:f==='sad'?-e*.3:0),ink,7)});
+   if(f==='wow')H.ellipse(0,-186,17,22,ink);else{x.strokeStyle=ink;x.lineWidth=7;x.beginPath();if(f==='sad'||f==='angry')x.arc(0,-172,22,PI*1.2,PI*1.8);else x.arc(0,-200,26,PI*.2,PI*.8);x.stroke()}})}
+};
+// every frame starts with H.sky, so label positions are forgotten there
+const sky=H.sky;H.sky=(...a)=>{T.used=[];return sky.apply(H,a)};
+// three moments of one scene side by side, for the visual reviewer
+window.__sheet=(kit,code)=>{const d=makeScene(code,makeKit(kit)),out=document.createElement('canvas');out.width=1140;out.height=640;const q=out.getContext('2d');q.fillStyle='#f0f';q.fillRect(0,0,1140,640);
+ [.08,.5,.93].forEach((p,i)=>{x.clearRect(0,0,1080,1920);d(p*5,p);q.drawImage(document.getElementById(is3d?'g':'c'),i*384,0,372,640)});return out.toDataURL('image/jpeg',.82)};
+const makeKit=code=>__inKit(__rawKit(code)),__rawKit=code=>{reseed(11);return(is3d?new Function('THREE',code)(THREE):new Function('x','H',code)(x,H))||{}};
+const makeScene=(code,kit)=>{if(!is3d){const f=new Function('x','H','t','p','K',code);return(t,p)=>{NOW=t;reseed(12345);x.save();H.sky('#1d2b53','#7e5a78');f(x,H,t,p,kit);x.restore();finish()}}
+ reseed(777);const s=new Function('THREE','K',code)(THREE,kit);if(!s||!s.subject||!s.update)throw new Error('return {subject, background, update}');
+ const st=stage(s),draw=(t,p)=>{reseed(12345);st.draw(t,p)};draw.subject=st.subject;return draw};
+// share of pixels that differ clearly between two small pictures
+const differ=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)n++;return n/(a.length/4)};
+const snap=()=>{const c=document.createElement('canvas');c.width=108;c.height=192;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(document.getElementById(is3d?'g':'c'),0,0,108,192);return q.getImageData(0,24,108,115).data};
+const inspect=d=>{for(const p of[0,.17,.5,.83,1]){x.clearRect(0,0,1080,1920);d(p*5,p)}
+ const shot=p=>{x.clearRect(0,0,1080,1920);d(p*5,p);return snap()},a=shot(.15),where=()=>{const m=[];d.subject&&d.subject.traverse(o=>{if(o.isMesh){o.updateWorldMatrix(true,false);m.push(o.matrixWorld.elements.map(v=>v.toFixed(3)).join())}});return m},wa=where(),b=shot(.85),wb=where();
+ if(d.subject){d.subject.visible=false;const empty=shot(.85);d.subject.visible=true;if(differ(b,empty)<.07)return 'the subject is hardly visible: make it compact (no ground, floor, island or far away objects) and use colors that stand out';
+  if(wb.length<8)return 'too simple: build the subject from at least 8 meshes with real detail';if(wb.filter((v,i)=>v!==wa[i]).length<3)return 'too static: at least 3 parts must move, rotate or grow on their own inside update(t,p)'}
+ else{const seen=new Set();let edges=0;for(let i=0;i<b.length;i+=4){seen.add((b[i]>>4)+','+(b[i+1]>>4)+','+(b[i+2]>>4));if(Math.abs(b[i]-b[i+4])+Math.abs(b[i+1]-b[i+5])+Math.abs(b[i+2]-b[i+6])>30)edges++}
+  if(seen.size<6||edges/(b.length/4)<.025)return 'too plain: draw a detailed background, middle and foreground with many shapes and several colors';if(differ(a,b)<.035)return 'too static: several large parts must move, turn, grow or appear over time using t and p'}
+ return ''};
+// used while the package is written: runs one piece of model code and reports what is wrong with it
+window.__try=(kit,code)=>{try{const k=makeKit(kit);if(code===null)return '';return inspect(makeScene(code,k))}catch(e){return String(e)}};
+try{K=makeKit(DATA.kit)}catch(e){console.error(e.message)}
+const cache=[];
+const TIM=Array.isArray(window.__TIMING)&&window.__TIMING.length===TXT.length?window.__TIMING:TXT.map(()=>3);
+const START=[.5];TIM.forEach(d=>START.push(START[START.length-1]+d));
+function wrap(s,y,size){x.font='800 '+size+'px '+FONT;const out=[];let l='';s.split(' ').forEach(w=>{const n=l?l+' '+w:w;if(l&&x.measureText(n).width>940){out.push(l);l=w}else l=n});out.push(l);
+ out.forEach((v,k)=>H.text(v,540,y+k*size*1.45,size,'#fff'))}
+window.DURATION=START[START.length-1];
+window.render=function(r){r=H.clamp(r,0,window.DURATION-.001);let i=0;while(i<TXT.length-1&&r>=START[i+1])i++;
+ const t=Math.max(0,r-START[i]);x.clearRect(0,0,1080,1920);try{(cache[i]||(cache[i]=makeScene(DATA.scenes[i],K)))(t,H.clamp(t/TIM[i]))}catch(e){console.error(e.message)}
+ x.fillStyle='#000c';x.fillRect(0,0,1080,230);x.fillRect(0,1400,1080,520);wrap(DATA.hook,105,52);wrap(TXT[i],1520,58)};
+Promise.race([document.fonts.load('800 58px "Noto Sans Devanagari"','\u0915 a').catch(()=>{}),new Promise(r=>setTimeout(r,8000))]).then(()=>{window.render(0);window.__ready=true});
+// code_reel_parallel.py
+{const fill=x.fillText.bind(x);
+H.glow=(a,b,r,c='#ffd27a')=>{if(!(r>0))return;const R=Math.min(r,170),g=x.createRadialGradient(a,b,0,a,b,R);
+ g.addColorStop(0,c);g.addColorStop(1,'transparent');x.save();x.globalAlpha*=.35;x.fillStyle=g;x.fillRect(a-R,b-R,2*R,2*R);x.restore()};
+x.fillText=(s,a,b,w)=>{const c=String(x.fillStyle),m=c.match(/^#(..)(..)(..)/),v=m?m.slice(1).map(n=>parseInt(n,16)):(c.match(/[\d.]+/g)||[0,0,0]).map(Number);
+ const light=.299*v[0]+.587*v[1]+.114*v[2]>140,size=+(x.font.match(/([\d.]+)px/)||[0,40])[1];
+ x.save();x.lineJoin='round';x.lineWidth=size*.14;x.strokeStyle=light?'rgba(26,18,36,.85)':'rgba(255,255,255,.8)';
+ if(w===undefined){x.strokeText(s,a,b);x.restore();fill(s,a,b)}else{x.strokeText(s,a,b,w);x.restore();fill(s,a,b,w)}};}
+// the name of a custom drawing that paints (almost) nothing, or ''
+window.__blankKit=code=>{const strict=window.__strict;window.__strict=false;
+ const painted=()=>{const d=x.getImageData(0,0,1080,1920).data;let n=0;for(let i=3;i<d.length;i+=64)if(d[i]>40)n++;return n};
+ try{for(const [name,f] of Object.entries(makeKit(code)||{})){if(typeof f!=='function')continue;let most=0;
+   for(const t of [1,3]){x.reset();x.save();f(540,960,1,t);most=Math.max(most,painted())}
+   if(most<150)return name}return ''}catch(e){return ''}finally{window.__strict=strict;x.reset()}};
+// code_reel_fixes.py
+{const rect=H.rect,sky=H.sky,fill=x.fillText.bind(x),A=H.A;let backed=false,inBg=false;
+H.sky=(...a)=>{if(!inBg)backed=false;return sky(...a)};
+if(A&&A.bg){const bg=A.bg;A.bg=(...a)=>{const was=inBg;inBg=true;try{return bg(...a)}finally{inBg=was;backed=true}}}
+const dark=c=>{if(typeof c!=='string')return false;let v,m;
+ if((m=c.match(/^#([0-9a-f]{3,8})$/i))){let h=m[1];if(h.length<6)h=[...h].map(d=>d+d).join('');v=[0,2,4,6].map(i=>i<h.length?parseInt(h.substr(i,2),16):255);v[3]/=255}
+ else if((m=c.match(/^rgba?\(([^)]+)\)/))){v=m[1].split(',').map(Number);if(v.length<4)v[3]=1}else return false;
+ return v[3]>=.5&&.299*v[0]+.587*v[1]+.114*v[2]<80};
+H.rect=(a,b,w,h,c,r)=>{if(!inBg&&w>=900&&(b>=1350&&h>=40||backed&&b>=1150&&h>=300)&&dark(c))return;return rect(a,b,w,h,c,r)};
+x.fillText=(s,a,b,w)=>{const m=x.getTransform(),at=m.transformPoint(new DOMPoint(a,b));let wide=x.measureText(s).width;
+ if(w!==undefined)wide=Math.min(wide,w);wide*=Math.hypot(m.a,m.b);
+ const left=x.textAlign==='center'?at.x-wide/2:x.textAlign==='right'||x.textAlign==='end'?at.x-wide:at.x;
+ const dx=wide>1032?0:left<24?24-left:left+wide>1056?1056-wide-left:0;
+ x.save();x.setTransform(m.a,m.b,m.c,m.d,m.e+dx,m.f);fill(s,a,b,w);x.restore()};}
+// models often end H.ellipse with an outline colour; as a rotation that painted nothing
+{const ellipse=H.ellipse;H.ellipse=(a,b,rx,ry,c,rot,...more)=>{if(typeof rot!=='string')return ellipse(a,b,rx,ry,c,rot,...more);
+ ellipse(a,b,rx,ry,c);x.save();x.strokeStyle=rot;x.lineWidth=Math.min(x.lineWidth,8);x.stroke();x.restore()}}
+// models often write H.circle(x, ...): drop the canvas; H.circle(x, r) and H.ellipse(x, rx, ry) mean "around 0,0"
+for(const n of ['circle','rect','line','poly','ellipse','text','glow','sky']){const f=H[n];if(!f)continue;
+ H[n]=(...a)=>{if(a[0]===x){a.shift();const num=a.filter(v=>typeof v==='number').length;
+   if(n==='circle'&&num===1||n==='ellipse'&&num===2)a.unshift(0,0)}return f.apply(H,a)}}
+window.__drawKit=code=>{const strict=window.__strict;window.__strict=false;
+ try{for(const [n,f] of Object.entries(makeKit(code)||{}))if(typeof f==='function'&&f.length===4){x.save();
+   try{f(540,960,1,1)}catch(e){return 'the drawing '+n+' crashes: '+e.message}finally{x.restore()}}
+  return ''}catch(e){return String(e)}finally{window.__strict=strict;x.reset()}};
+// Added at the end of the reel page by pipeline/code_reel_studio.py: full-screen frames (no caption bars), a hook for the
+// opening seconds only, smooth cross-fades, scene audit.
+T.wipe=()=>{};   // the old circle wipe covered the whole frame at the start of every scene
+const HOOK_END=5.5,old=document.createElement('canvas');old.width=1080;old.height=1920;let oldOf=-1,hookOn=null;
+const hookLayout=()=>{x.font='800 64px '+FONT;const out=[];let l='';String(DATA.hook||'').split(' ').forEach(w=>{const n=l?l+' '+w:w;if(l&&x.measureText(n).width>860){out.push(l);l=w}else l=n});out.push(l);
+ return{out,w:Math.min(860,Math.max(...out.map(v=>x.measureText(v).width)))+80,h:out.length*88+44}};
+// while the hook is up, labels are pushed below it
+const labelSky=H.sky;H.sky=(...a)=>{labelSky.apply(H,a);if(hookOn)for(let y=230;y<230+hookOn.h+40;y+=90)T.used.push({x:540,y,w:hookOn.w})};
+function frame(r){let i=0;while(i<TXT.length-1&&r>=START[i+1])i++;
+ const t=Math.max(0,r-START[i]);x.clearRect(0,0,1080,1920);hookOn=r<HOOK_END&&DATA.hook?hookLayout():null;
+ try{(cache[i]||(cache[i]=makeScene(DATA.scenes[i],K)))(t,H.clamp(t/TIM[i]))}catch(e){console.error(e.message)}
+ if(hookOn){x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=H.clamp((HOOK_END-r)/.4);H.rect(540-hookOn.w/2,230,hookOn.w,hookOn.h,'#000b',36);
+  hookOn.out.forEach((v,k)=>H.text(v,540,316+k*88,64,k?'#fff':'#ffd166'));x.restore()}
+ hookOn=null}
+window.render=r=>{r=H.clamp(r,0,window.DURATION-.001);let i=0;while(i<TXT.length-1&&r>=START[i+1])i++;
+ const a=(r-START[i])/.35,fade=i>0&&a>=0&&a<1;
+ if(fade&&oldOf!==i){frame(START[i]-.002);const q=old.getContext('2d');q.clearRect(0,0,1080,1920);if(is3d)q.drawImage(document.getElementById('g'),0,0);q.drawImage(x.canvas,0,0);oldOf=i}
+ frame(r);
+ if(fade){x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1-T.ease(a);x.drawImage(old,0,0);x.restore()}};
+// problems a viewer would notice in a 2D scene that already runs without errors
+window.__audit=(kit,code)=>{const d=makeScene(code,makeKit(kit)),bad=new Set(),real=x.fillText;
+ const shot=p=>{x.clearRect(0,0,1080,1920);d(p*5,p);return snap()};
+ x.fillText=function(s,a,b,w){const m=x.getTransform(),px=parseFloat((x.font.match(/([\d.]+)px/)||[0,99])[1])*Math.hypot(m.a,m.b),at=m.transformPoint(new DOMPoint(a,b));
+  if(px>4&&px<34)bad.add('text "'+s+'" is only '+Math.round(px)+'px, use at least 40');
+  if(px>4&&(at.x<60||at.x>1020||at.y<250||at.y>1500))bad.add('text "'+s+'" is outside the visible area');return real.call(x,s,a,b,w)};
+ try{shot(.5);shot(.85)}finally{x.fillText=real}
+ const a=shot(.02),b=shot(.3),c=shot(.6),e=shot(.95),seen=new Set();for(let i=0;i<a.length;i+=4)seen.add((a[i]>>4)+','+(a[i+1]>>4)+','+(a[i+2]>>4));
+ if(seen.size<4)bad.add('the first frame is nearly blank: show the place from p=0');
+ if(differ(b,c)<.04||differ(c,e)<.025)bad.add('too little movement: something large must keep changing until the end');
+ return[...bad].slice(0,5)};
+
+</script></body></html>

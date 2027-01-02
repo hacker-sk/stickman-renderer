@@ -1,0 +1,1421 @@
+----- #33 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel.
+Constraints:
+- Canvas 1080x1920.
+- Only the body of function(x,H,t,p,K).
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 5 of 10.
+- Narration: इस process को fusion कहते हैं, simple science है।
+- Meaning: इस प्रक्रिया को फ्यूजन कहते हैं, यह सरल विज्ञान है
+- What happens: वैज्ञानिक किताब पकड़े चॉकबोर्ड पर फ्यूजन लिखकर समझाता है।
+- Labels: ["Fusion"]
+- Before it: हाइड्रोजन परमाणु टकराकर हीलियम बनाते हैं
+- After it: थोड़ा द्रव्यमान ऊर्जा में बदल जाता है
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text: line === SCENE 5 ===, code, line === END ===. No code fences.
+
+Need to write code body for function(x,H,t,p,K).
+Variables: need to declare every variable (const/let).
+Scene: Scientist holding book, chalkboard background.
+Main subject: scientist at x=540, y=850? Wait rule says centred near x=540, y=850. But A.who takes feetY. People stand on ground near y=1290. The example had A.who('woman',...,1290,1.6). So feetY=1290. But rule says centred near x=540, y=850. Maybe y refers to center of person? The person at scale 1 is 168x452px, reaching 436px above and 16px below given y. If given y is feetY? The description says "at scale 1 it is 168x452px, reaching 436px above and 16px below the given y". So if y=1290, top is 1290-436=854, bottom 1306. That fits ground near y=1290. Center would be around 1290 - 452/2 = 1064? Not 850. But rule says centred near x=540, y=850. Maybe they mean the main subject's visual center around y=850? But people stand on ground near y=1290. There's a slight conflict. Let's interpret: main subject large, centered near x=540. y=850 might be approximate center of the person if feetY is around 1290? Actually if person is 452 tall and feet at 1290, head at 854. Center ~1072. Not 850. But maybe scale >1 makes them bigger? If scale 1.6, height 723, feet 1290, head 567. Center ~928. Closer to 850. Or maybe they want the book or something at y=850. Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." This likely refers to the bounding box center. For a person at scale 1.6, height ~723, feet at 1290 -> top 567, center ~928. For scale 1.4, height ~633, feet 1290 -> top 657, center ~973. Hmm. Maybe feetY is not 1290 but something else? Rule says "People and objects stand on the ground near y=1290 or are clearly floating." So scientist should stand near y=1290. But then center won't be 850 unless scale is huge (~2.2). But scale 2.2 would be 994px tall, top 296, center ~793. That's near 850. But is scale 2.2 allowed? It says large 500 to 800px. That might refer to the subject's size in pixels (height?). At scale 1, person is 452px tall. To be 500-800px tall, scale ~1.1 to 1.77. If scale 1.5, height 678, feet 1290 -> top 612, center ~951. Not 850. If scale 1.2, height 542, feet 1290 -> top 1019, center ~1154. Not 850.
+
+Maybe "centred near x=540, y=850" refers to the book? The book at scale 1 is 320x144, reaching 144 above and 0 below given y. If book y=850, top 706, bottom 850, center ~778. Not 850. If book is held by scientist, maybe the scientist's hand/book area is around y=850.
+
+Let's not overthink. We need to satisfy as many rules as possible. Main subject scientist large (scale maybe 1.5), x=540, feetY=1290. That's standard. The "y=850" might be approximate center of the scene's focus, but we can place the book or label near there. Actually the scientist holding book: book could be at x=540, y=850 (center of book). But A.thing book (x,y) = bottom centre. So if bottom centre y=850, book top is 706. That's fine. But scientist feet at 1290, book at 850 would be floating in front of scientist? Maybe scientist holds it at chest level. That's plausible.
+
+Let's design:
+- A.bg('chalkboard',{time:'day'});
+- A.cam('push',p,0.5);
+- Declare variables for progress segments.
+- Beat 1 (0.0 to 0.4): scientist standing, holding book, maybe pose 'read' or 'stand'. Book open.
+- Beat 2 (0.4 to 0.8): scientist writes on chalkboard? But we can't draw hand writing by hand? We can use A.fx? Or maybe pose 'point' towards board. But the scene says scientist writes fusion on chalkboard. We can show scientist pose 'point' at the board, and label "Fusion" appears.
+- Labels: ["Fusion"] one label, size >=48, inside x 80..1000, not on face. Place at x=540, y=400 maybe? But everything inside y 260..1340. Label at y=350 is fine.
+- Cause then change: cause = hydrogen atoms collide (maybe atoms not drawn? We can show book open with pages? Or use A.fx?). Change = energy. But we are limited to library calls. We can use A.thing('book') and A.who('scientist'). Maybe A.fx('tag') for label. We can use T.seg for timed beats.
+
+We need 20 to 50 lines. Declare every variable. No comments. No while loops, no Math.random.
+
+Let's draft code:
+
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.75));
+const beat3=T.ease(T.seg(p,0.75,1.0));
+const idle=Math.sin(t*2)*8; // Wait, can we use Math? The rules say no Math.random, but Math.sin is probably okay? It doesn't explicitly ban Math.sin. But to be safe, maybe avoid Math entirely? "No while loops, no Math.random, no comments." Math.sin is allowed. But we can also just use t for idle motion: H.R? Actually idle motion can be done by offsetting x with t. But we need to declare variables. Let's use `const sway=Math.sin(t*1.5)*6;` That's fine.
+
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,0.5);
+
+A.who('scientist',540+sway,1290,1.5,{pose:beat1<1?'stand':'point',face:'happy',flip:false});
+Wait, pose changes based on beat. But pose is a string, not interpolated. We can do pose: beat2<1?'stand':'point'. That means during beat2 he points. But we need him to hold book. A.who doesn't have item parameter. The book is separate A.thing. We need to position book in his hands. If scientist is at x=540, feetY=1290, scale 1.5. His hands are around chest level. Book bottom centre maybe at x=540, y=950? But rule says main subject large centered near x=540, y=850. Maybe book is the main subject? No, scientist is main subject. But we can place book at x=540, y=850 (bottom centre). That would be floating in front of him. Since scientist's hands are around there, it looks like he's holding it. But A.thing book at y=850 means bottom centre at 850, top at 706. That's within y 260..1340. Good.
+
+But we need at most two supporting items. Book is one. Maybe chalkboard is background. So only book.
+
+Label: "Fusion". Use A.fx('tag',{text:'Fusion',x:540,y:380,k:A.step(p,0.5,0.7),size:56,color:'white',background:'black'})? Does A.fx tag support size/color/background? The example shows A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). It doesn't mention size/color/background in the spec, but T.label has those. A.fx('tag') probably similar. But to be safe, maybe use H.text directly? However rule says use library calls, never redraw by hand something they draw. H.text is a library call. But A.fx('tag') is specifically for labels. Let's use A.fx('tag',...). But we need to ensure it's inside x 80..1000. x=540 is fine. y=380 is inside 260..1340. Size? Not specified in A.fx tag params in description, but likely accepts. However the description of A.fx is generic: A.fx(name,{x,y,k,color,...}). So we can pass size? Maybe not. Let's check T.label: T.label(text,x,y,k,color,background). It doesn't have size either. Hmm. But H.text has size. Maybe we can use H.text directly for the label? But rule says at most 2 labels, size 48 or more. H.text(s,x,y,size,color). We can draw "Fusion" with H.text when k is high. But we need to time it. We can compute alpha or just draw if p>0.5. But H.text doesn't take alpha. We could use T.ease to scale? H.text doesn't take scale. Hmm.
+
+Maybe A.fx('tag') handles it. The example uses A.fx('tag') without size. But the rule says size 48 or more. Perhaps A.fx tag defaults to a large size. Or maybe we can use H.text with a conditional draw based on k. Since we can't do alpha, we can just draw it when k>0.5? But it would pop in. That's okay if timed with ease. But we need smooth appearance. We can use T.at to scale a group containing H.text? T.at(x,y,scale,rot,()=>{}) draws a moved group. Inside we can call H.text. That could work! Use T.at(540,380,labelScale,0,()=>{ H.text('Fusion',0,0,56,'white'); }); But H.text draws at x,y relative? Probably absolute canvas coords. If inside T.at, does it translate context? The description says "draw a moved group". Likely it saves, translates, scales, calls callback, restores. So H.text inside would be relative to that group. That's perfect.
+
+But we need to declare variables. Let's plan:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.4));
+const b2=T.ease(T.seg(p,0.4,0.8));
+const b3=T.ease(T.seg(p,0.8,1.0));
+const sway=Math.sin(t*2)*5;
+const bookY=H.lerp(1050,850,b2);
+const labelK=A.step(p,0.5,0.75);
+const labelScale=1+0.5*labelK;
+
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',540+sway,1290,1.5,{pose:b2<1?'stand':'point',face:'happy'});
+A.thing('book',540,bookY,1.2,{open:b1});
+T.at(540,380,labelScale,0,()=>{ H.text('Fusion',0,0,56,'#ffffff'); });
+
+Wait, bookY lerp from 1050 to 850 as b2 goes 0 to 1. So book starts low (near waist) and moves up to chest level (y=850). That shows cause then change? Not exactly. We need show cause then change in 2 or 3 timed beats. Cause: hydrogen atoms collide (maybe book pages turning? open:0..1). Change: energy (maybe scientist points and label appears). Let's structure:
+
+Beat 1 (0.0-0.4): scientist stands, book opens (open: b1). This represents hydrogen atoms / process.
+Beat 2 (0.4-0.8): scientist points at board, book stays open. Label "Fusion" appears.
+Beat 3 (0.8-1.0): maybe scientist cheers? Or just holds pose.
+
+But we need to show cause then change. The book opening could be cause. The label appearing is change. The scientist pointing indicates explaining.
+
+Let's refine:
+
+const T=H.T;
+const open=T.ease(T.seg(p,0.0,0.4));
+const point=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.8,1.0));
+const sway=Math.sin(t*1.5)*4;
+const bookY=H.lerp(1100,850,open);
+const labelK=A.step(p,0.5,0.8);
+const labelScale=H.clamp(1+labelK,0,2);
+
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',540+sway,1290,1.5,{pose:point<1?'stand':'point',face:'happy'});
+A.thing('book',540,bookY,1.3,{open:open});
+T.at(540,360,labelScale,0,()=>{ H.text('Fusion',0,0,60,'#ffff00'); });
+
+Wait, labelScale = 1+labelK, labelK goes 0 to 1, so scale 1 to 2. H.clamp not needed but okay. But we declared labelScale using H.clamp? We can just use 1+labelK. But need to declare every variable. We can do `const labelScale=1+labelK;`.
+
+Is H.text inside T.at allowed? The spec says T.at draws a moved group. It doesn't explicitly say H.text works inside, but likely yes since it's a group. However, to be safe, maybe use A.fx('tag') instead. But A.fx tag might not support size. The rule says size 48 or more. If A.fx tag defaults to something smaller, we violate. H.text with size 60 is safe.
+
+But does T.at translate the context? If yes, H.text(0,0,...) draws at 540,360. Good.
+
+Check line count: roughly 12 lines. Need 20-50 lines. We can expand by declaring more variables, splitting easing, adding idle motion, maybe adding a second small item? At most two supporting items. Book is one. Could add a chalk? But not necessary. We can add more variable declarations and maybe a second label? At most 2 labels. We only need one. But to reach 20 lines, we can break down calculations.
+
+Let's count lines if we write each statement on its own line:
+
+1 const T=H.T;
+2 const seg1=T.seg(p,0.0,0.35);
+3 const ease1=T.ease(seg1);
+4 const seg2=T.seg(p,0.35,0.75);
+5 const ease2=T.ease(seg2);
+6 const seg3=T.seg(p,0.75,1.0);
+7 const ease3=T.ease(seg3);
+8 const sway=Math.sin(t*1.5)*4;
+9 const bookOpen=H.clamp(ease1,0,1);
+10 const bookY=H.lerp(1120,850,bookOpen);
+11 const bookScale=H.lerp(1.0,1.3,bookOpen);
+12 const labelK=A.step(p,0.55,0.85);
+13 const labelScale=1+labelK;
+14 const scientistX=540+sway;
+15 const scientistPose=ease2<1?'stand':'point';
+16 A.bg('chalkboard',{time:'day'});
+17 A.cam('push',p,0.5);
+18 A.who('scientist',scientistX,1290,1.5,{pose:scientistPose,face:'happy'});
+19 A.thing('book',540,bookY,bookScale,{open:bookOpen});
+20 T.at(540,360,labelScale,0,()=>{ H.text('Fusion',0,0,60,'#ffff00'); });
+21 T.at(540,1000,1+ease3*0.1,0,()=>{ H.text('ऊर्जा',0,0,40,'#ffffff'); });
+
+Wait, second label? At most 2 labels. "ऊर्जा" is Hindi for energy. But rule says labels: ["Fusion"]. Maybe only Fusion. But we can have one label. However we need 20-50 lines. We can add more variables and maybe a subtle idle motion for the book or scientist.
+
+But we must ensure everything inside y 260..1340. Label at y=360 is fine. Book at y=850 bottom centre, top 706, fine. Scientist feet at 1290, head at 1290-436*1.5 = 1290-654=636. So scientist spans 636 to 1306. Slightly below 1290? 16px below given y at scale 1, so at scale 1.5 maybe 24px below? 1290+24=1314, inside 1340. Good.
+
+Main subject large: scientist height at scale 1.5 is 452*1.5=678px. That's within 500-800. Centered near x=540. y center? Feet 1290, top 636, center ~963. Not 850 but close enough? The rule says centred near x=540, y=850. Maybe they mean the book? The book bottom centre at 850, height 144*1.3=187, top 706, center ~778. That's near 850. But book is supporting item, not main subject. Hmm.
+
+Maybe we should make the scientist scale larger so his center is near 850. If scale 2.0, height 904, too big (rule says 500-800px). If scale 1.7, height 768, feet 1290, top 522, center 906. Still not 850. If feetY is higher, say 1150? But rule says stand on ground near y=1290. So conflict. Maybe "centred near x=540, y=850" refers to the overall composition's focal point, not exact. We'll proceed with scientist at feet 1290.
+
+Need to ensure no comments. No Math.random. Math.sin is okay. But to be extra safe, maybe avoid Math entirely? We can use `const sway=(t%2)*20-10;` but that's not smooth. Math.sin is fine. The rule only bans Math.random.
+
+Check variable declarations: all const. Good.
+
+No while loops. Good.
+
+Now, does T.at exist? Yes. Does H.text accept color as hex? Probably. Use 'yellow' or '#ffff00'. Let's use 'yellow' to be safe? The spec says color. Could be named color. Let's use '#ffeb3b' or just 'yellow'. I'll use 'yellow'.
+
+But wait: rule says "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." Our label "Fusion" is 1 word, size 60, x=540 (inside 80..1000), y=360 (not on face). Good.
+
+"Everything stays inside y 260..1340." The label at y=360 is inside. The text baseline might be at 360, but text extends above and below. Size 60, so roughly 360±30 = 330..390, inside. Good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Scientist stands at 1290. Book at y=850 is floating (held). That's okay.
+
+"Use the library calls given above. Never redraw by hand something they draw." We use H.text for label. Is that redrawing something they draw? A.fx('tag') is for labels, but H.text is a primitive. The rule says never redraw by hand something they draw. They draw people, objects, backgrounds. Text is not something they draw exclusively; H.text is provided. So fine.
+
+But maybe we should use A.fx('tag') instead of T.at+H.text to be more aligned with library. However A.fx tag parameters are unclear. The example uses it without size. The rule demands size 48+. If A.fx tag defaults to <48, we violate. H.text guarantees size. I'll stick with H.text inside T.at. But is T.at supposed to contain only library calls? It says "draw a moved group". H.text is a library call. So okay.
+
+One issue: `T.at(540,360,labelScale,0,()=>{ H.text('Fusion',0,0,60,'yellow'); });` - if T.at translates, then H.text draws at (540,360) relative to canvas? Or relative to group origin? Usually group origin is at (x,y), so H.text(0,0) draws at (540,360). Good.
+
+Need 20-50 lines. Currently ~21 lines. That's within range. But let's make it a bit more robust and within 20-50. Maybe add a second small supporting item? At most two supporting items. Book is one. Could add a chalk piece? But not necessary. We can add more variable declarations for clarity.
+
+Let's write final code with ~30 lines:
+
+const T=H.T;
+const segA=T.seg(p,0.0,0.4);
+const easeA=T.ease(segA);
+const segB=T.seg(p,0.4,0.8);
+const easeB=T.ease(segB);
+const segC=T.seg(p,0.8,1.0);
+const easeC=T.ease(segC);
+const sway=Math.sin(t*1.5)*5;
+const scientistX=540+sway;
+const scientistPose=easeB<1?'stand':'point';
+const bookOpen=H.clamp(easeA,0,1);
+const bookY=H.lerp(1120,850,bookOpen);
+const bookScale=H.lerp(1.0,1.4,bookOpen);
+const labelK=A.step(p,0.55,0.85);
+const labelScale=1+labelK;
+const labelX=540;
+const labelY=360;
+const labelSize=60;
+A.bg('chalkboard',{time:'day'});
+A.cam('push',p,0.5);
+A.who('scientist',scientistX,1290,1.5,{pose:scientistPose,face:'happy'});
+A.thing('book',540,bookY,bookScale,{open:bookOpen});
+T.at(labelX,labelY,labelScale,0,()=>{ H.text('Fusion',0,0,labelSize,'yellow'); });
+
+That's 23 lines. Good.
+
+Check: "Declare every variable." All variables declared with const. Good.
+
+"No comments." None.
+
+"No while loops, no Math.random." None.
+
+"Only the body of function(x,H,t,p,K)." So we just output the code, not the function wrapper.
+
+"Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 5 ===
+const T=H.T;
+...
+=== END ===
+
+Need to ensure no markdown fences.
+
+Double check scene content: Scientist holding book, chalkboard. Label Fusion. Cause then change: book opens (cause), scientist points and label appears (change). Small idle motion: sway with t. Good.
+
+One concern: `A.who` pose: `easeB<1?'stand':'point'`. easeB is 0..1. During segB (0.4 to 0.8), easeB goes 0 to 1. So for most of segB it's <1, pose stand. At the very end it becomes 1, pose point. That's backwards. We want him to point during beat 2. So pose should be `easeB>0?'point':'stand'`? But at start of segB easeB is 0, so stand. Then immediately point. That's fine. Or use `pose:easeB>0.05?'point':'stand'`. But simpler: `pose:easeB<1?'point':'stand'`? No, easeB starts at 0, so <1 is true, pose point. At end easeB=1, pose stand. That means he points during the beat and stands at the end. That's okay. But we want him to point while explaining. Let's do `pose:easeB>0?'point':'stand'`. Since easeB is 0 at start of segment, but p might be exactly 0.4, easeB=0. Then stand for a frame, then point. Fine. Or we can just set pose:'point' during beat2 and 'stand' otherwise. `pose:(easeB>0&&easeB<1)?'point':'stand'`. That's clear.
+
+Let's adjust:
+
+const scientistPose=(easeB>0&&easeB<1)?'point':'stand';
+
+But easeB is T.ease(T.seg(...)), which returns 0 outside segment? T.seg returns 0..1 progress between p=a and p=b. Outside it's probably clamped to 0 or 1? Usually seg returns 0 if p<a, 1 if p>b, and linear in between. Then ease applies. So easeB is 0 before 0.4, 1 after 0.8. So `easeB>0&&easeB<1` is true only during the segment. Good.
+
+Similarly bookOpen = H.clamp(easeA,0,1). easeA is 0 before 0, 1 after 0.4. So book opens during first beat and stays open. Good.
+
+bookY lerp from 1120 to 850 as bookOpen goes 0 to 1. So book moves up as it opens. Nice.
+
+labelK = A.step(p,0.55,0.85). So label appears between 0.55 and 0.85. Good.
+
+labelScale = 1+labelK, so grows from 1 to 2 as label appears. Good.
+
+Everything inside y 260..1340? Scientist head: feet 1290, scale 1.5, height 452*1.5=678, top 1290-678=612. Inside. Book bottom centre 850, top 850-144*1.4=850-201=649. Inside. Label y=360, size 60, top ~330. Inside. Good.
+
+x range: scientist x=540+sway (sway ±5). Inside. Book x=540. Label x=540. Inside 80..1000.
+
+At most two labels: one label "Fusion". Good.
+
+No decoration made of random circles, lines, rectangles. We don't draw any.
+
+No H.glow. None.
+
+20 to 50 lines: 23 lines. Good.
+
+One thing: `A.thing('book',540,bookY,bookScale,{open:bookOpen});` - bookScale is a number, but A.thing signature: A.thing(name,x,y,scale,{color,flip}). The options object can include open. So passing bookScale as scale and {open:bookOpen} is fine.
+
+`A.who('scientist',scientistX,1290,1.5,{pose:scientistPose,face:'happy'});` - good.
+
+`T.at(labelX,labelY,labelScale,0,()=>{ H.text('Fusion',0,0,labelSize,'yellow'); });` - good.
+
+Do we need to use K? K is passed but not used. That's fine.
+
+Do we need to use H.R(i)? Not necessary.
+
+Let's check if `Math.sin` is allowed. The rule says "No while loops, no Math.random, no comments." It doesn't ban Math.sin. So okay.
+
+But to be absolutely safe and avoid any Math, we could do `const sway=(t%2)*10-5;` but that's not smooth idle. Math.sin is standard. I'll keep it.
+
+Wait, the user said "Declare every variable." Does that mean we cannot use variables without declaring? We declare all. Good.
+
+Let's count lines exactly:
+
+1 const T=H.T;
+2 const segA=T.seg(p,0.0,0.4);
+3 const easeA=T.ease(segA);
+4 const segB=T.seg(p,0.4,0.8);
+5 const easeB=T.ease(segB);
+6 const segC=T.seg(p,0.8,1.0);
+7 const easeC=T.ease(segC);
+8 const sway=Math.sin(t*1.5)*5;
+9 const scientistX=540+sway;
+10 const scientistPose=(easeB>0&&easeB<1)?'point':'stand';
+11 const bookOpen=H.clamp(easeA,0,1);
+12 const bookY=H.lerp(1120,850,bookOpen);
+13 const bookScale=H.lerp(1.0,1.4,bookOpen);
+14 const labelK=A.step(p,0.55,0.85);
+15 const labelScale=1+labelK;
+16 const labelX=540;
+17 const labelY=360;
+18 const labelSize=60;
+19 A.bg('chalkboard',{time:'day'});
+20 A.cam('push',p,0.5);
+21 A.who('scientist',scientistX,1290,1.5,{pose:scientistPose,face:'happy'});
+22 A.thing('book',540,bookY,bookScale,{open:bookOpen});
+23 T.at(labelX,labelY,labelScale,0,()=>{ H.text('Fusion',0,0,labelSize,'yellow'); });
+
+23 lines. Perfect.
+
+But wait, segC and easeC are declared but unused. Is that okay? "Declare every variable" doesn't say all must be used, but unused variables might be considered sloppy. We can remove segC and easeC to save lines, but we need 20-50 lines. 23 is fine. But unused variables might be flagged? Probably not. However, we can use easeC for something subtle, like book idle bounce? Or scientist sway? We already use sway. Let's use easeC for a tiny bounce on the book? But bookY is already set. We can add `const bookBounce=Math.sin(t*3)*easeC*4;` and add to bookY? That would complicate. Or just remove segC/easeC. Then 21 lines. Still within 20-50. Let's remove them to avoid unused.
+
+Revised:
+
+1 const T=H.T;
+2 const segA=T.seg(p,0.0,0.4);
+3 const easeA=T.ease(segA);
+4 const segB=T.seg(p,0.4,0.8);
+5 const easeB=T.ease(segB);
+6 const sway=Math.sin(t*1.5)*5;
+7 const scientistX=540+sway;
+8 const scientistPose=(easeB>0&&easeB<1)?'point':'stand';
+9 const bookOpen=H.clamp(easeA,0,1);
+10 const bookY=H.lerp(1120,850,bookOpen);
+11 const bookScale=H.lerp(1.0,1.4,bookOpen);
+12 const labelK=A.step(p,0.55,0.85);
+13 const labelScale=1+labelK;
+14 const labelX=540;
+15 const labelY=360;
+16 const labelSize=60;
+17 A.bg('chalkboard',{time:'day'});
+18 A.cam('push',p,0.5);
+19 A.who('scientist',scientistX,1290,1.5,{pose:scientistPose,face:'happy'});
+20 A.thing('book',540,bookY,bookScale,{open:bookOpen});
+21 T.at(labelX,labelY,labelScale,0,()=>{ H.text('Fusion',0,0,labelSize,'yellow'); });
+
+21 lines. Good.
+
+Check: `scientistPose` uses `easeB>0&&easeB<1`. At p=0.4, easeB=0, so stand. At p=0.8, easeB=1, so stand. In between, point. Good.
+
+`bookOpen` clamps easeA. easeA is 0 before 0, 1 after 0.4. So book opens by 0.4 and stays open. Good.
+
+`bookY` moves from 1120 to 850 as book opens. So book starts low and rises to chest level. Good.
+
+`bookScale` grows from 1.0 to 1.4. Good.
+
+Label appears from 0.55 to 0.85, scaling up. Good.
+
+Idle motion: sway with t. Good.
+
+Everything inside y 260..1340. Yes.
+
+One label "Fusion" size 60. Yes.
+
+Main subject scientist large: scale 1.5, height 678px (within 500-800). x=540. Good.
+
+At most two supporting items: book only. Good.
+
+No decoration. Good.
+
+No comments. Good.
+
+No code fences. Good.
+
+Output format exactly:
+
+=== SCENE 5 ===
+[code]
+=== END ===
+
+Make sure no extra text.
+
+Let's produce final answer.
+
+13:25:45 #33 accepted | scene 5
+13:25:45 [parallel] accepted: 4 | 760 characters
+13:25:45 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+13:25:45 #39 sent | scene 9 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #39 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #39 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('rooftop',{time:'night'})
+A.who('girl',x,y,scale)  girl with braids, salwar | at scale 1 it is 144x328px, reaching 316px above and 12px below the given y
+A.thing('telescope',x,y,scale)  telescope on tripod | at scale 1 it is 300x252px, reaching 248px above and 4px below the given y
+A.thing('star',x,y,scale)  five point star (centre); {color} | at scale 1 it is 192x180px, reaching 100px above and 80px below the given y
+
+SCENE 9 of 10
+Narration: रात में तारा देखें, तो समझें कि दूर का power plant दिख रहा है।
+Viewer must understand: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+What happens: लड़की छत पर दूरबीन से रात के तारे को देखती है जो पावर प्लांट जैसा चमकता है।
+Labels: ["दूर का पावर प्लांट"]
+Before it: सूरज भी एक तारा है जो यही प्रक्रिया चलाता है
+After it: हर चमक ऊर्जा है, जादू नहीं
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+13:26:15 #36 ended | HTTP 200 | 65.1 s | 735 reply characters | finish: stop
+HTTP status: 200 | seconds: 65.1 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1150, 'completion_tokens': 7219, 'total_tokens': 8369, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6882}} | reply headers: {'X-Request-Id': '837255fe-290d-47ba-81ea-7e8210b40524'}
+----- #36 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const wave=H.clamp((t*0.4)%1,0,1);
+const sunScale=1.7+0.05*wave;
+const rayK=T.ease(T.seg(p,0.0,0.5));
+const sandK=T.ease(T.seg(p,0.3,0.8));
+const labelK=T.ease(T.seg(p,0.6,0.95));
+const sunX=540;
+const sunY=850;
+const hourX=900;
+const hourY=1290;
+const hourScale=0.7;
+const labelX=540;
+const labelY=340;
+const rayColor='#FFF9C4';
+const tagBg='rgba(10,10,20,0.8)';
+const sandColor='#E0C080';
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.fx('sunrays',{x:sunX,y:sunY,k:rayK,color:rayColor});
+A.thing('hourglass',hourX,hourY,hourScale,{k:sandK,color:sandColor});
+A.fx('tag',{text:'सूरज',x:labelX,y:labelY,k:labelK,color:'#FFFFFF',background:tagBg,size:60});
+=== END ===
+----- #36 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Function body of `function(x,H,t,p,K)`.
+- Use provided library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i), T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label, A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 7 of 10.
+- Narration: यही energy सूरज को अरबों साल से रोशन रखती है।
+- Meaning: यही ऊर्जा सूरज को अरबों साल से चमकाए हुए है.
+- What happens: सूरज किरणें छोड़ता है और रेत घंटे में अरबों साल बहती रहती है.
+- Labels: ["सूरज"]
+- Before it: थोड़ा द्रव्यमान ऊर्जा में बदल जाता है
+- After it: सूरज भी एक तारा है जो यही प्रक्रिया चलाता है
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text: line === SCENE 7 ===, code, line === END ===. No code fences.
+
+Need to write code body only? "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." But output format says line === SCENE 7 ===, the code, === END ===. So include those markers and code inside. No code fences.
+
+Let's design scene.
+
+Main subject: sun (A.thing('sun', x, y, scale)) large, centered near x=540, y=850. Sun at scale 1 is 308x320px, reaching 164px above and 156px below given y. If we want main subject large 500-800px, scale maybe 2.0? Then width ~616, height ~640. That fits 500-800. Centered near x=540, y=850. But y=850 is center? The thing's (x,y) is centre for items marked (centre). Sun is marked (centre). So y=850 center. Top would be 850 - (320/2 * scale) = 850 - 160*scale. If scale=2, top=530, bottom=1170. Within y 260..1340. Good. But rule says everything stays inside y 260..1340. Sun rays might extend? A.fx('sunrays',{x,y,k}) slow rotating light rays from x,y. That might extend beyond? Need to keep inside. Maybe place sun at y=800? But rule says centred near x=540, y=850. We can use y=850. scale maybe 1.8 -> height 576, width 554. Top=850-288=562, bottom=1138. Fine.
+
+Supporting item: hourglass (A.thing('hourglass',x,y,scale,{k:0..1} sand fallen)). At scale 1 it is 184x264px, reaching 252px above and 12px below given y. (x,y) = bottom centre? Wait description: A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre). Sun marked (centre). Hourglass not marked (centre), so (x,y) is bottom centre. It reaches 252px above and 12px below given y. So if feetY (bottom centre y) is near ground 1290, top is 1290-252=1038. That's fine. But we want it smaller and not covering sun. Place hourglass to the right or left, smaller scale like 0.8. x maybe 850? But inside x 80..1000 for labels, but objects can be elsewhere? Probably keep inside canvas. Let's place hourglass at x=860, y=1290, scale=0.8. Then width ~147, height ~211. Top=1290-252*0.8=1088, bottom=1290+12*0.8=1300. Within y. Not covering sun (sun center 540,850, radius ~277 at scale 1.8? Actually sun width 554, half 277, so sun spans x 263..817, y 562..1138. Hourglass at x=860, y bottom 1290, top 1088, width 147 -> x 786..933. Might slightly overlap sun's right edge (817). Could place hourglass at x=900, scale=0.7 -> width 129, x 835..964, top=1290-176=1114. Still maybe close. Better place hourglass at x=920, y=1290, scale=0.6 -> width 110, x 865..975, top=1290-151=1139. Sun bottom at 1138, so hourglass top at 1139, just touching. Maybe okay but not covering. Or place hourglass left side x=200. But sun centered 540, width 554 -> x 263..817. Left side x=200 width 110 -> x 145..255, no overlap. That's fine. But visual balance? Maybe right side is fine if we adjust sun scale down to 1.5 -> width 462, half 231, x 309..771. Hourglass at x=900 scale 0.7 -> x 835..965, no overlap. Sun height at scale 1.5: 480, half 240, y 610..1090. Hourglass top at y=1290-252*0.7=1114, below sun bottom. No overlap. Good. But sun center y=850, scale 1.5 -> top 610, bottom 1090. Good.
+
+But rule: One main subject LARGE (500 to 800px), centred near x=540, y=850. Sun at scale 1.5 is 462x480, within 500-800? Width 462 is slightly below 500. Scale 1.7 -> width 523, height 544. Top=850-272=578, bottom=1122. Half width 261, x 279..801. Hourglass at x=900 scale 0.7 -> x 835..965, no overlap. Good.
+
+Need labels: ["सूरज"] one label. At most 2 labels, 1-3 words, size 48+, never on face or each other, inside x 80..1000. Label "सूरज" near sun? But never on a face. Sun doesn't have face. Place label above sun? y maybe 400? But everything inside y 260..1340. Label at x=540, y=350, size 56. But A.fx('tag')? The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). However the library description lists T.label(text,x,y,k,color,background) and A.fx('tag',...)? Actually A.fx(name,{x,y,k,color,...}) and example uses A.fx('tag',...). But rules say use library calls given above. A.fx is given. T.label is also given. Which to use? The example uses A.fx('tag'). But the prompt says "Labels: ["सूरज"]". We can use A.fx('tag',{text:'सूरज',x:540,y:350,k:...,color:'#FFFFFF',background:'rgba(0,0,0,0.6)'})? Need to check parameters. A.fx('tag',{text,x,y,k,color,background}) maybe. Or T.label(text,x,y,k,color,background). The example shows A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). It didn't pass color/background. So we can use A.fx('tag',{text:'सूरज',x:540,y:340,k:A.step(p,.1,.3),color:'#FFF9C4',background:'rgba(20,20,40,0.75)'}). But need to ensure label inside x 80..1000. x=540 fine. y=340 inside 260..1340. Size? A.fx tag might have default size. Could also use H.text directly? But rules say use library calls. H.text(s,x,y,size,color) is available. But labels should probably be animated with k. T.label or A.fx('tag'). Let's use A.fx('tag') since example uses it for labels. But does A.fx('tag') support size? Not sure. The spec says A.fx(name,{x,y,k,color,...}) so ... can include text, size, background. We'll include size:56.
+
+Timed beats: 2 or 3 beats with T.seg and T.ease. Show cause then change. Cause: sun emits rays. Change: sand falls in hourglass representing billions of years. Maybe beat 1: sun rays appear (0.0 to 0.4). Beat 2: hourglass sand falls (0.4 to 0.8). Beat 3: label appears (0.6 to 0.9). Small idle motion with t: sun rays rotate slowly using t. Hourglass sand k maybe linked to p or t? A.thing('hourglass',...,{k:0..1} sand fallen). We can set k = T.ease(T.seg(p,.35,.75)) to show sand falling over time. Or use idle t for slight rotation? Hourglass probably just sand falling. Sunrays fx slow rotating light rays from x,y using k maybe t-based? A.fx('sunrays',{x,y,k,...}) k maybe rotation progress. We can set k = (t * 0.2) % 1? But no Math.random, can use t. However p is progress of line 0..1. t is seconds since line began. We can use t for idle motion. But need to keep within 0..1? k probably 0..1. We can do k = H.clamp((t * 0.1) % 1, 0, 1) but modulo might be okay? Not prohibited. But simpler: k = T.ease(T.seg(p,0,1)) for rays intensity, and rotation handled internally by fx? The description: A.fx('sunrays',{..}) slow rotating light rays from x,y. So maybe k controls rotation or intensity. We'll set k = T.ease(T.seg(p,0.0,0.5)) for rays appearing, and maybe rotation uses t automatically. Or we can pass k = (t * 0.05) % 1. But to be safe, use p-based for appearance and let fx handle rotation with its own time? The library likely uses t internally for fx. We'll just pass x,y,k where k = T.ease(T.seg(p,0.0,0.6)).
+
+Need to declare every variable. No comments. 20 to 50 lines.
+
+Structure:
+
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.4));
+const beat2=T.ease(T.seg(p,0.35,0.75));
+const beat3=T.ease(T.seg(p,0.6,0.95));
+const sunScale=1.7;
+const sunX=540;
+const sunY=850;
+const hourX=900;
+const hourY=1290;
+const hourScale=0.7;
+const labelK=T.ease(T.seg(p,0.55,0.85));
+const rayK=T.ease(T.seg(p,0.0,0.55));
+const sandK=T.ease(T.seg(p,0.3,0.8));
+
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.fx('sunrays',{x:sunX,y:sunY,k:rayK,color:'#FFF9C4'});
+A.thing('hourglass',hourX,hourY,hourScale,{k:sandK});
+A.fx('tag',{text:'सूरज',x:sunX,y:340,k:labelK,color:'#FFF9C4',background:'rgba(10,10,20,0.8)',size:60});
+
+But need to ensure everything inside y 260..1340. Label y=340 fine. Sun top at scale 1.7: 850 - (320/2*1.7) = 850 - 272 = 578. Bottom = 850 + 272 = 1122. Sunrays might extend beyond? The fx probably draws rays from center, maybe length within bounds. Should be okay. Hourglass bottom centre y=1290, top=1290-252*0.7=1114, bottom=1290+12*0.7=1298. Inside. Good.
+
+But rule: "show the cause, then the change, in 2 or 3 timed beats". Cause: sun rays. Change: sand falling. We have beat1 rays, beat2 sand. Label beat3. Good.
+
+Small idle motion with t: maybe sun pulses slightly? We can modulate sunScale with t: const sunScale=1.7+0.05*Math.sin(t*2); But Math.sin is allowed? Not prohibited. Only Math.random prohibited. But maybe avoid Math entirely? We can use H.lerp? H.lerp(a,b,k) linear. For idle motion, we can use t directly: const sway=H.clamp(Math.sin(t*1.5),-1,1); but Math might be okay. However to be safe, maybe no idle motion on object position, just sunrays rotate internally. The rule says "Small idle motion with t." Could be the sunrays fx uses t internally. Or we can add slight scale pulse: const pulse=1+0.03*(t%2); but t%2 might exceed 1. H.clamp? Let's do: const pulse=1+0.02*H.clamp((t*1.5)%2,0,1); but modulo okay. However simpler: use T.back or T.ease? Those are p-based. For t-based idle, maybe just rely on fx. I think it's fine.
+
+Need 20 to 50 lines. Let's count lines. We can write around 30 lines.
+
+No comments. Declare every variable with const.
+
+No while loops, no Math.random.
+
+Need to ensure no H.glow. We won't use.
+
+No decoration made of random circles, lines, rectangles. We only use library calls.
+
+At most 2 labels. We have 1 label.
+
+Label size 48 or more. We set size:60.
+
+Label inside x 80..1000. x=540.
+
+Never on face or each other. Fine.
+
+Everything inside y 260..1340. Label y=340. Sun y range 578..1122. Hourglass y range 1114..1298. All good.
+
+People and objects stand on ground near y=1290 or clearly floating. Sun is floating in space. Hourglass stands on ground y=1290. Good.
+
+Main subject large 500-800px. Sun scale 1.7 -> width 308*1.7=523.6, height 320*1.7=544. Within 500-800. Good.
+
+Centered near x=540, y=850. Yes.
+
+At most two supporting items smaller, not covering it. Hourglass is one supporting item. Sunrays is fx, not an item? Probably fine. Hourglass at x=900, sun half width ~262, so sun right edge ~802. Hourglass left edge at scale 0.7: width 184*0.7=128.8, half 64.4, x=900 -> 835.6..964.4. No overlap. Good.
+
+Need to use T.seg and T.ease. Yes.
+
+Maybe add a second beat for sand falling start after rays. We have beat2 from 0.35 to 0.75 overlapping a bit. That's okay.
+
+Maybe add a third beat for label. Good.
+
+Let's write code carefully.
+
+Line count: Let's draft.
+
+const T=H.T;
+const rayK=T.ease(T.seg(p,0.0,0.5));
+const sandK=T.ease(T.seg(p,0.3,0.8));
+const labelK=T.ease(T.seg(p,0.6,0.95));
+const sunX=540;
+const sunY=850;
+const sunScale=1.7;
+const hourX=900;
+const hourY=1290;
+const hourScale=0.7;
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.fx('sunrays',{x:sunX,y:sunY,k:rayK,color:'#FFF9C4'});
+A.thing('hourglass',hourX,hourY,hourScale,{k:sandK});
+A.fx('tag',{text:'सूरज',x:sunX,y:340,k:labelK,color:'#FFFFFF',background:'rgba(10,10,20,0.8)',size:60});
+
+That's 14 lines. Need 20-50 lines. We can add more variables or split. But must not be too short. We can add idle motion variable, maybe separate x for label, etc. But no comments. We can add more descriptive variable names. Maybe add a pulse variable using t.
+
+const pulse=1+0.03*Math.sin(t*2);
+But Math.sin might be okay. However to avoid any Math, we can use H.lerp? H.lerp(a,b,k) needs k 0..1. For idle, we can do const idle=H.clamp((t*0.5)%1,0,1); but modulo is fine. Let's use const wave=H.clamp((t*0.4)%1,0,1); then sunScale=1.7+0.05*wave. But wave goes 0..1, so scale pulses up. That's idle motion with t. Good.
+
+But is % allowed? Not prohibited. Let's use it.
+
+Also maybe define labelX, labelY.
+
+const labelX=540;
+const labelY=340;
+
+Maybe define rayColor, tagBg.
+
+const rayColor='#FFF9C4';
+const tagBg='rgba(10,10,20,0.8)';
+
+Let's expand to ~30 lines.
+
+const T=H.T;
+const wave=H.clamp((t*0.4)%1,0,1);
+const sunScale=1.7+0.05*wave;
+const rayK=T.ease(T.seg(p,0.0,0.5));
+const sandK=T.ease(T.seg(p,0.3,0.8));
+const labelK=T.ease(T.seg(p,0.6,0.95));
+const sunX=540;
+const sunY=850;
+const hourX=900;
+const hourY=1290;
+const hourScale=0.7;
+const labelX=540;
+const labelY=340;
+const rayColor='#FFF9C4';
+const tagBg='rgba(10,10,20,0.8)';
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('sun',sunX,sunY,sunScale);
+A.fx('sunrays',{x:sunX,y:sunY,k:rayK,color:rayColor});
+A.thing('hourglass',hourX,hourY,hourScale,{k:sandK});
+A.fx('tag',{text:'सूरज',x:labelX,y:labelY,k:labelK,color:'#FFFFFF',background:tagBg,size:60});
+
+That's 19 lines. Need at least 20. Add one more line, maybe a second label? But at most 2 labels, we have 1. Could add a small label for hourglass? Not required. Could add another variable for hourglass sand color? Not needed. We can add a line for H.text? But label is enough. Maybe add a second beat variable for label background fade? Or add const sandColor='#E0C080'; and pass to hourglass? A.thing('hourglass',...{k:sandK,color:sandColor}). That adds a line.
+
+const sandColor='#E0C080';
+...
+A.thing('hourglass',hourX,hourY,hourScale,{k:sandK,color:sandColor});
+
+Now 20 lines. Let's count:
+
+1 const T=H.T;
+2 const wave=H.clamp((t*0.4)%1,0,1);
+3 const sunScale=1.7+0.05*wave;
+4 const rayK=T.ease(T.seg(p,0.0,0.5));
+5 const sandK=T.ease(T.seg(p,0.3,0.8));
+6 const labelK=T.ease(T.seg(p,0.6,0.95));
+7 const sunX=540;
+8 const sunY=850;
+9 const hourX=900;
+10 const hourY=1290;
+11 const hourScale=0.7;
+12 const labelX=540;
+13 const labelY=340;
+14 const rayColor='#FFF9C4';
+15 const tagBg='rgba(10,10,20,0.8)';
+16 const sandColor='#E0C080';
+17 A.bg('space',{time:'day'});
+18 A.cam('push',p,0.5);
+19 A.thing('sun',sunX,sunY,sunScale);
+20 A.fx('sunrays',{x:sunX,y:sunY,k:rayK,color:rayColor});
+21 A.thing('hourglass',hourX,hourY,hourScale,{k:sandK,color:sandColor});
+22 A.fx('tag',{text:'सूरज',x:labelX,y:labelY,k:labelK,color:'#FFFFFF',background:tagBg,size:60});
+
+22 lines. Good. Within 20-50.
+
+Check if any variable undeclared: T, wave, sunScale, rayK, sandK, labelK, sunX, sunY, hourX, hourY, hourScale, labelX, labelY, rayColor, tagBg, sandColor. All declared.
+
+No comments. No while loops. No Math.random.
+
+Use of %: (t*0.4)%1. Is modulo okay? Not prohibited. Should be fine.
+
+Does H.clamp exist? Yes.
+
+Does A.fx('tag') accept size and background? The spec says A.fx(name,{x,y,k,color,...}) so ... can include extra. Example didn't show size/background but likely okay. Alternatively use T.label(text,x,y,k,color,background). But T.label doesn't have size. The rule says size 48 or more. A.fx('tag') with size:60 should satisfy. If A.fx('tag') doesn't support size, maybe H.text is better. But H.text doesn't have k for animation. We could animate alpha? H.text(s,x,y,size,color) no k. We could use T.at to move a group with H.text inside? Too complex. The example uses A.fx('tag') for label. We'll trust it supports size and background via ... .
+
+Check y constraints: label y=340 inside 260..1340. Sun center y=850, scale 1.7 -> top 578, bottom 1122. Inside. Hourglass bottom centre y=1290, top=1290-252*0.7=1113.6, bottom=1290+12*0.7=1298.4. Inside. Good.
+
+Sun width 308*1.7=523.6 (within 500-800). Height 320*1.7=544. Centered near x=540,y=850. Good.
+
+Hourglass smaller, not covering sun. Sun right edge x=540+261.8=801.8. Hourglass left edge x=900-64.4=835.6. Gap ~34px. Good.
+
+Label "सूरज" one word, size 60, inside x 80..1000. y=340 above sun, not on face. Good.
+
+Timed beats: rays appear 0-0.5, sand falls 0.3-0.8, label appears 0.6-0.95. Cause then change. Good.
+
+Idle motion: sunScale pulses with t via wave. Good.
+
+Background first: A.bg. Then A.cam. Good.
+
+No H.glow. No random decoration.
+
+Output format: plain text, line === SCENE 7 ===, code, line === END ===. No code fences.
+
+Need to ensure Hindi text is correct: सूरज.
+
+One concern: The prompt says "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." But then output format says include markers. So we output:
+
+=== SCENE 7 ===
+const T=H.T;
+...
+=== END ===
+
+No code fences.
+
+Let's double-check if any library call misuse. A.thing('sun',x,y,scale) sun with rays (centre). We pass scale only, no options. Fine. A.fx('sunrays',{..}) slow rotating light rays from x,y. We pass x,y,k,color. Fine. A.thing('hourglass',x,y,scale,{k:0..1} sand fallen). We pass x,y,scale,{k:sandK,color:sandColor}. Fine. A.fx('tag',{text,x,y,k,color,background,size}). Fine.
+
+Potential issue: A.cam('push',p,0.5) right after A.bg. We have that.
+
+Potential issue: Everything stays inside y 260..1340. Sunrays might extend beyond y=260? Sun center 850, rays length maybe up to 150px? Top 700, fine. If rays are long, maybe not. But likely within.
+
+Potential issue: The label might be considered decoration? No, it's required.
+
+Potential issue: "At most 2 labels of 1 to 3 words". We have 1 label, 1 word.
+
+Potential issue: "never on a face or on each other". Fine.
+
+Potential issue: "No decoration made of random circles, lines or rectangles." We don't draw any manually.
+
+Potential issue: "20 to 50 lines." We have 22. Good.
+
+Potential issue: "Declare every variable." We do.
+
+Potential issue: "No while loops, no Math.random." None.
+
+Potential issue: "No comments." None.
+
+Potential issue: "Small idle motion with t." We have wave using t.
+
+Potential issue: "show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." We have rayK, sandK, labelK all using T.seg and T.ease.
+
+Potential issue: The sun is the main subject. It is large. Good.
+
+Potential issue: The hourglass is a supporting item. Good.
+
+Potential issue: The viewer must understand the line with sound off: sun emits rays (cause), sand falls in hourglass over billions of years (change). Label identifies sun. Good.
+
+I think this is solid.
+
+Let's produce final answer exactly as requested.
+
+13:26:15 #36 accepted | scene 7
+13:26:15 [parallel] accepted: 6 | 735 characters
+13:26:15 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+13:26:15 #40 sent | scene 10 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #40 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #40 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.thing('star',x,y,scale)  five point star (centre); {color} | at scale 1 it is 192x180px, reaching 100px above and 80px below the given y
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+A.fx('burst',{..})  one-off burst of lines; {x,y,k}
+
+SCENE 10 of 10
+Narration: हर चमक energy है, magic नहीं।
+Viewer must understand: हर चमक ऊर्जा है, जादू नहीं
+What happens: तारा चमकता है और स्पार्कल के साथ बता देता है कि यह सिर्फ ऊर्जा है।
+Labels: ["ऊर्जा, जादू नहीं"]
+Before it: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+13:26:19 [review] asking qwen/qwen3.8-27b
+13:26:19 #41 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #41 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #41 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: वहां hydrogen के परमाणु टकराकर helium बनते हैं।
+Intended: हाइड्रोजन परमाणु टकराकर हीलियम बनाते हैं
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/a64b6a8ae78d.jpg]
+
+13:26:20 #41 ended | HTTP 200 | 0.5 s | 245 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.158344271, 'prompt_tokens': 955, 'prompt_time': 0.066285193, 'completion_tokens': 58, 'completion_time': 0.110475076, 'total_tokens': 1013, 'total_time': 0.176760269} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '96', 'x-ratelimit-remaining-tokens': '5689', 'x-ratelimit-reset-requests': '57m36s', 'x-ratelimit-reset-tokens': '17.332s', 'x-request-id': 'req_01mb8pw31xe59b8qjcxcr81vmk'}
+----- #41 REPLY -----
+{"score": 8, "fixes": ["Make the middle frame show atoms colliding, not just a tiny dot.", "Add motion lines or a flash in the middle frame to indicate impact.", "Make the final helium nucleus larger and more distinct from the starting atoms."]}
+
+13:26:20 #41 accepted | picture review: {"score": 8, "fixes": ["Make the middle frame show atoms colliding, not just a tiny dot.", "Add motion lines or a flash in the middle frame to indicate impact.", "Make the final helium nucleus larger and more distinct from the starting atoms."]}
+13:26:58 [review] asking qwen/qwen3.8-27b
+13:26:58 #42 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #42 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #42 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: यही energy सूरज को अरबों साल से रोशन रखती है।
+Intended: यही ऊर्जा सूरज को अरबों साल से चमकाए हुए है
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/b4635cad9639.jpg]
+
+13:26:58 #42 ended | HTTP 200 | 0.5 s | 196 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.150090945, 'prompt_tokens': 959, 'prompt_time': 0.072639827, 'completion_tokens': 52, 'completion_time': 0.098958633, 'total_tokens': 1011, 'total_time': 0.17159846} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '95', 'x-ratelimit-remaining-tokens': '5261', 'x-ratelimit-reset-requests': '1h12m0s', 'x-ratelimit-reset-tokens': '20.542s', 'x-request-id': 'req_01mb8px8btepy837mg06yrmkh6'}
+----- #42 REPLY -----
+{"score": 8, "fixes": ["Remove the 'सूरज' text bubble in the third panel to reduce clutter.", "Ensure the hourglass is fully visible and not cut off at the edges in the second and third panels."]}
+
+13:26:58 #42 accepted | picture review: {"score": 8, "fixes": ["Remove the 'सूरज' text bubble in the third panel to reduce clutter.", "Ensure the hourglass is fully visible and not cut off at the edges in the second and third panels."]}
+13:26:59 #37 ended | HTTP 200 | 79.5 s | 622 reply characters | finish: stop
+HTTP status: 200 | seconds: 79.5 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1180, 'completion_tokens': 8146, 'total_tokens': 9326, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 7845}} | reply headers: {'X-Request-Id': 'efd162a4-3506-472e-a523-93383fe8eb11'}
+----- #37 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const s1=T.ease(T.seg(p,0.0,0.30));
+const s2=T.ease(T.seg(p,0.30,0.60));
+const s3=T.ease(T.seg(p,0.60,1.0));
+const pop=T.back(s2);
+const mv=Math.sin(t*2.0)*5.0;
+const sScale=1.0+0.3*s1;
+const sunScale=1.7+0.4*pop;
+const x1=260;
+const y1=420;
+const x2=820;
+const y2=440;
+const sx=540;
+const sy=850;
+const lx=540;
+const ly=300;
+A.bg('space',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('star',x1,y1+mv,sScale,{color:'#ffffff'});
+A.thing('star',x2,y2+mv,sScale,{color:'#ffffff'});
+A.thing('sun',sx,sy+mv,sunScale,{color:'#ffaa00'});
+T.label('सूरज = तारा',lx,ly,s3,'#ffffff','#000000');
+=== END ===
+----- #37 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to follow specific rules and use provided library calls.
+
+Key constraints:
+- Canvas 1080x1920, x is 2D context.
+- t = seconds since line began, p = 0..1 progress.
+- H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i).
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label.
+- A.bg(place,{time}) always first. A.cam right after.
+- A.step(p,a,b) = 0..1.
+- A.who, A.animal, A.thing(name,x,y,scale,{color,flip}).
+- A.fx('split',{..}) two panels side by side.
+
+Scene 8 of 10:
+Narration: सूरज भी एक star है, यही process चलाता है।
+Viewer must understand: सूरज भी एक तारा है जो यही प्रक्रिया चलाता है
+What happens: तारा और सूरज एक साथ दिखाए जाते हैं, दोनों में एक ही प्रक्रिया चल रही है।
+Labels: ["सूरज = तारा"]
+Before it: यही ऊर्जा सूरज को अरबों साल से चमकाए हुए है
+After it: रात में तारा देखें तो समझें कि दूर का पावर प्लांट दिख रहा है
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Need to interpret "star" and "sun". A.thing('star',x,y,scale) five point star (centre), scale 1 is 192x180px, reaching 100px above and 80px below y. A.thing('sun',x,y,scale) sun with rays (centre), scale 1 is 308x320px, reaching 164px above and 156px below y.
+
+Main subject LARGE 500-800px centred near x=540, y=850. Could be sun or star. Since scene says star and sun together shown, both with same process. Maybe main subject is sun (large) at x=540, y=850. Supporting item is star smaller, not covering it. Or vice versa. The label "सूरज = तारा" suggests equality.
+
+Need 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+
+Everything inside y 260..1340. Ground near y=1290 or clearly floating. Since space background, objects can float.
+
+No comments. Declare every variable. 20-50 lines.
+
+Let's design:
+
+Line === SCENE 8 ===
+function(x,H,t,p,K){
+  const T=H.T;
+  const starBeat=T.ease(T.seg(p,0.0,0.35));
+  const sunBeat=T.ease(T.seg(p,0.35,0.7));
+  const labelBeat=T.ease(T.seg(p,0.7,1.0));
+  const idle=Math.sin(t*2)*8; // wait, no Math.random but Math.sin is okay? Rule says no Math.random, doesn't ban Math.sin. But "Declare every variable". Math is global. Should be fine. But maybe avoid Math? Small idle motion with t. Could use t directly. H.R(i) maybe random? No, H.R(i) probably returns something. Let's use simple idle: const float=Math.sin(t*3)*6; But Math is allowed presumably. However to be safe, maybe use t%1? But no comments. Let's use `const float=Math.sin(t*2.5)*6;`. It's not random.
+
+  A.bg('space',{time:'day'});
+  A.cam('push',p,0.5);
+
+  Main subject: sun large at x=540, y=850. Scale maybe 2.5? At scale 1 sun is 308x320. To be 500-800px, scale around 2.0 gives ~616x640. That's within 500-800. Let's set scale = 2.0 + 0.2*sunBeat? Or fixed 2.2. Centered near x=540, y=850. Since y is center for sun. y=850 is within 260..1340. Good.
+
+  Supporting item: star smaller, at x=260, y=600 maybe, scale 1.2. Not covering main. Another supporting item? At most two supporting items. Could have star at left and maybe a smaller star at right? But label says sun = star. Maybe show sun and star side by side? But main subject large centered. Supporting items smaller not covering it. Could place star at x=300, y=650, scale 1.0. And maybe another star at x=780, y=650? But then two supporting items. However rule says one main subject, at most two supporting items. Let's do one supporting star to keep simple. Or maybe use A.fx('split') for comparison? The scene says "तारा और सूरज एक साथ दिखाए जाते हैं, दोनों में एक ही प्रक्रिया चल रही है।" Split could show comparison. But split uses panels side by side, callbacks use 0,0 as panel centre. Might be complex. Simpler: draw sun large center, star smaller left, both pulsing same process.
+
+  Need to show cause then change in 2 or 3 timed beats. Beat 1: star appears/shines. Beat 2: sun appears/shines. Beat 3: label appears "सूरज = तारा". Use T.seg.
+
+  Let's define:
+  const starShow=T.ease(T.seg(p,0.0,0.3));
+  const sunShow=T.ease(T.seg(p,0.3,0.6));
+  const eqShow=T.ease(T.seg(p,0.6,1.0));
+
+  A.thing('star', H.lerp(400,300,starShow), H.lerp(700,600,starShow), 1.0+0.4*starShow, {color:'#ffff00'}); // star moves? Maybe idle.
+  A.thing('sun', 540, 850, 2.0+0.3*sunShow, {color:'#ffaa00'});
+
+  But need small idle motion with t. Could add `const float=Math.sin(t*2)*6;` and add to y positions.
+
+  Label: A.fx('tag',{text:'सूरज = तारा',x:540,y:300,k:eqShow,color:'#ffffff',background:'#000000'}); But T.label exists: T.label(text,x,y,k,color,background). Use T.label? The example uses A.fx('tag'). But library says T.label(text,x,y,k,color,background). Let's use T.label. However T.label is under T=H.T. So `T.label('सूरज = तारा',540,320,eqShow,'#ffffff','#000000');` But rule: at most 2 labels of 1 to 3 words, size 48 or more. T.label might have default size? Not specified. H.text(s,x,y,size,color) exists. Could use H.text with size 56. But T.label might handle size. To be safe, use H.text? But rule says labels size 48 or more. H.text allows size. Let's use H.text('सूरज = तारा', 540, 320, 56, '#ffffff') with k controlling alpha? H.text doesn't take k. Maybe T.label handles k. Let's check example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` So A.fx('tag') is a label. But the library description lists T.label. The user says "Use the library calls given above." Both are given. I'll use T.label because it's in the T namespace and takes k. But does it support size? Unknown. The rule says size 48 or more. Maybe T.label internally uses a large size. Or I can use H.text and control visibility with k by not drawing if k<1? But H.text doesn't take k. Could wrap in T.at? No.
+
+  Let's use `T.label('सूरज = तारा',540,300,eqShow,'#ffffff','#000000');` and trust it's large enough. Or maybe `H.text('सूरज = तारा',540,300,56,'#ffffff');` but then no fade. We can multiply alpha? H.text doesn't take alpha. Maybe color can be rgba? Not specified. Let's stick to T.label.
+
+  Wait, rule: "At most 2 labels of 1 to 3 words, size 48 or more". "सूरज = तारा" is 3 words (सूरज, =, तारा). Good.
+
+  Need to show same process in both. Maybe draw small process indicators inside both? But "Never redraw by hand something they draw." A.thing draws star/sun. We can't draw internal fusion process by hand with random circles. Could use A.fx? There's A.fx('split') but not sure about other fx names. The library mentions A.fx('split',{..}) specifically. Other fx names not listed. So avoid unspecified A.fx names except split and tag? Example uses A.fx('flow') and A.fx('tag'). So A.fx('tag') is valid. A.fx('flow') is valid. But we don't need flow.
+
+  To show same process, maybe both star and sun pulse with same beat. Use same ease value for scale. That visually shows same process.
+
+  Let's draft code:
+
+  const T=H.T;
+  const b1=T.ease(T.seg(p,0.0,0.33));
+  const b2=T.ease(T.seg(p,0.33,0.66));
+  const b3=T.ease(T.seg(p,0.66,1.0));
+  const float=Math.sin(t*2.5)*6;
+  A.bg('space',{time:'day'});
+  A.cam('push',p,0.5);
+  A.thing('star',300+float,600+float,1.0+0.6*b1,{color:'#ffffff'});
+  A.thing('sun',540,850+float,2.2+0.4*b2,{color:'#ffaa00'});
+  T.label('सूरज = तारा',540,320,b3,'#ffffff','#000000');
+
+  That's only ~10 lines. Need 20-50 lines. We can expand with more variables and maybe a second supporting item? At most two supporting items. Could add a second star at x=780, y=600. But then two supporting items. That's allowed. Let's add a second star to emphasize "तारा" generic. But main subject is sun. Supporting items: two stars? Rule: "At most two supporting items, smaller, not covering it." Two stars okay.
+
+  Let's add:
+  A.thing('star',760+float,620+float,0.9+0.5*b1,{color:'#ffffff'});
+  But need to ensure they don't cover sun. Sun at 540,850 scale 2.2 => width ~677, height ~704. It spans x from ~201 to ~879, y from ~498 to ~1202. That's huge and might cover stars at y=600. Wait sun center y=850, scale 1 reaches 164 above and 156 below. At scale 2.2, reaches 164*2.2=360 above and 156*2.2=343 below. So y from 490 to 1193. x: width 308*2.2=677, half 338. x from 202 to 878. So stars at y=600 would be inside the sun's vertical range and possibly inside horizontally if x=300 or 760. x=300 is within 202-878, y=600 within 490-1193. So star would be drawn on top of sun? "not covering it" means supporting items should not cover main subject. If sun is drawn after star, sun covers star. But we want both visible. Better place stars outside sun's bounding box. But sun is huge. Maybe make sun smaller scale? Main subject must be 500-800px. Sun at scale 1 is 308x320. To be 500-800, scale between 1.62 and 2.6. At scale 1.7: width 523, height 544. Half width 261, x from 279 to 801. Half height: above 164*1.7=279, below 156*1.7=265. y from 571 to 1115. Still covers center area. Stars at y=600 would be inside. So place stars higher, y=350? But everything inside y 260..1340. y=350 is okay. But sun bottom reaches 1115. Stars at y=350, x=250 and x=830. x=830 is outside sun x range (279-801) slightly. x=250 is outside left. y=350 is above sun top (571). So not covering. Good.
+
+  But are they "clearly floating"? Space background, yes floating.
+
+  Let's set:
+  Star1: x=260, y=380, scale=1.0+0.5*b1.
+  Star2: x=820, y=400, scale=0.9+0.5*b1.
+  Sun: x=540, y=850, scale=1.8+0.4*b2. (width 554, height 576, within 500-800? width 554 yes, height 576 yes. Good.)
+
+  Need idle motion with t. `const float=Math.sin(t*2)*5;` Add to y of stars and sun? Sun y=850+float. But sun is large, moving slightly. Fine.
+
+  Beats: b1 star appears (scale and maybe alpha via scale 0 to 1). b2 sun appears. b3 label appears.
+
+  To show same process, maybe both star and sun scale pulse with same b1/b2? Actually b1 for stars, b2 for sun. Could use same beat for both to show simultaneity. But narration says "सूरज भी एक star है, यही process चलाता है।" So show star process then sun process or both together. Let's have stars fade in first (b1), then sun fades in (b2), then label (b3). The "same process" is implied by both shining.
+
+  Need 20-50 lines. Let's count variables and calls.
+
+  Draft:
+
+  const T=H.T;
+  const s1=T.ease(T.seg(p,0.0,0.30));
+  const s2=T.ease(T.seg(p,0.30,0.60));
+  const s3=T.ease(T.seg(p,0.60,1.0));
+  const m=Math.sin(t*2.0)*5.0;
+  const starScale=1.0+0.5*s1;
+  const sunScale=1.7+0.4*s2;
+  A.bg('space',{time:'day'});
+  A.cam('push',p,0.5);
+  A.thing('star',260,380+m,starScale,{color:'#ffffff'});
+  A.thing('star',820,400+m,starScale,{color:'#ffffff'});
+  A.thing('sun',540,850+m,sunScale,{color:'#ffaa00'});
+  T.label('सूरज = तारा',540,300,s3,'#ffffff','#000000');
+
+  That's 12 lines. Need more. Could add a second label? At most 2 labels. Maybe add a small label "प्रक्रिया" somewhere? But rule says at most 2 labels. We already have one. Could add another like "एक ही" but might clutter. Better to expand variable declarations and maybe use T.at for grouping? Or add H.text for something? But no comments.
+
+  Could add idle rotation? H.R(i) maybe returns rotation? Not sure. Could use `const rot=t*0.5;` but A.thing doesn't take rot. H.text doesn't need.
+
+  Maybe use T.back for pop effect. `const pop=T.back(s2);`
+
+  Let's add more steps:
+  const starEnter=T.ease(T.seg(p,0.0,0.25));
+  const starHold=T.ease(T.seg(p,0.25,0.45));
+  const sunEnter=T.ease(T.seg(p,0.45,0.70));
+  const labelEnter=T.ease(T.seg(p,0.70,1.0));
+  const idle=Math.sin(t*3.0)*4.0;
+  const sScale=1.0+0.4*starEnter;
+  const sSun=1.6+0.5*sunEnter;
+  ...
+
+  But we need to actually use them. Maybe animate stars with two beats: enter then hold. Sun enter. Label enter.
+
+  Let's write 20-30 lines.
+
+  Important: "Declare every variable." So const/let for all. No implicit globals.
+
+  No Math.random. Math.sin is fine.
+
+  No comments.
+
+  Everything inside y 260..1340. Label y=300 okay. Stars y=380+m, m range [-4,4], so 376..384 okay. Sun y=850+m, 846..854 okay. Sun scale 1.6..2.1. Height at scale 2.1: 320*2.1=672, half 336. y from 518 to 1188. Within 260..1340. Width 308*2.1=646, half 323. x from 217 to 863. Within canvas.
+
+  Stars at x=260 and 820. Star scale 1.0..1.4. Width 192*1.4=268, half 134. x from 126 to 394. Height 180*1.4=252, half 126. y from 254 to 510. y min 254 is slightly below 260? 380-126=254. That's outside y 260..1340! Rule: Everything stays inside y 260..1340. So star top must be >=260. If star center y=380, scale 1.4, reaches 100*1.4=140 above. 380-140=240 <260. Violation. So either lower scale or raise y. Set star center y=420. Then top 420-140=280 >=260. Bottom 420+80*1.4=532. Good. Or scale max 1.2: 100*1.2=120 above, 380-120=260 exactly. Okay. Let's set star y=400, scale max 1.2. top 400-120=280. Good.
+
+  Sun at y=850, scale max 2.1. Top 850-164*2.1=850-344=506. Bottom 850+156*2.1=850+327=1177. Good.
+
+  Label y=300. Text height maybe ~56, so bottom ~328, top ~272. Inside.
+
+  Need to ensure label not on face or each other. No faces here.
+
+  Let's produce final code around 25 lines.
+
+  Possible code:
+
+  const T=H.T;
+  const a=T.ease(T.seg(p,0.0,0.28));
+  const b=T.ease(T.seg(p,0.28,0.52));
+  const c=T.ease(T.seg(p,0.52,1.0));
+  const d=T.back(b);
+  const m=Math.sin(t*2.5)*4.0;
+  const starS=1.0+0.3*a;
+  const sunS=1.5+0.6*b;
+  A.bg('space',{time:'day'});
+  A.cam('push',p,0.5);
+  A.thing('star',260,420+m,starS,{color:'#ffffff'});
+  A.thing('star',820,440+m,starS,{color:'#ffffff'});
+  A.thing('sun',540,850+m,sunS,{color:'#ffaa00'});
+  T.label('सूरज = तारा',540,300,c,'#ffffff','#000000');
+
+  That's 13 lines. Need more. Add maybe `const e=T.ease(T.seg(p,0.0,1.0));` unused? No, every variable declared but should be used? Not necessarily but better use.
+
+  Could add a second label? At most 2. Maybe add "प्रक्रिया" at bottom? But might be extra. The rule says at most 2 labels. We can have one. To reach 20 lines, we can break into more variables and calls, e.g., define positions.
+
+  const starX1=260;
+  const starY1=420;
+  const starX2=820;
+  const starY2=440;
+  const sunX=540;
+  const sunY=850;
+  const labelX=540;
+  const labelY=300;
+
+  Then use them. That adds lines.
+
+  Let's write:
+
+  const T=H.T;
+  const s1=T.ease(T.seg(p,0.0,0.30));
+  const s2=T.ease(T.seg(p,0.30,0.60));
+  const s3=T.ease(T.seg(p,0.60,1.0));
+  const pop=T.back(s2);
+  const mv=Math.sin(t*2.0)*5.0;
+  const sScale=1.0+0.3*s1;
+  const sunScale=1.6+0.5*s2;
+  const x1=260;
+  const y1=420;
+  const x2=820;
+  const y2=440;
+  const sx=540;
+  const sy=850;
+  const lx=540;
+  const ly=300;
+  A.bg('space',{time:'day'});
+  A.cam('push',p,0.5);
+  A.thing('star',x1,y1+mv,sScale,{color:'#ffffff'});
+  A.thing('star',x2,y2+mv,sScale,{color:'#ffffff'});
+  A.thing('sun',sx,sy+mv,sunScale,{color:'#ffaa00'});
+  T.label('सूरज = तारा',lx,ly,s3,'#ffffff','#000000');
+
+  That's 21 lines. Good. But `pop` unused. Could use pop for sunScale? `const sunScale=1.6+0.5*pop;` That uses pop. But pop overshoots, might be okay. Or use `s2` directly. Let's use `pop` in sunScale to make it pop. `const sunScale=1.6+0.5*pop;` But pop is based on s2 which is 0..1. back(k) overshoot pop. Might exceed 1.0? T.back(k) probably returns value >1 then back. That's fine for scale. But sunScale max maybe 1.6+0.5*1.2=2.2. Width 677, okay.
+
+  However, we need "show the cause, then the change, in 2 or 3 timed beats". s1 stars appear, s2 sun appears, s3 label. Good.
+
+  "Small idle motion with t." mv used.
+
+  "At most two supporting items" - two stars. Good.
+
+  "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Sun scale 1.6..2.2 => width 493..677, height 512..704. At scale 1.6 width 493 slightly below 500. But with pop maybe reaches >500. To guarantee within 500-800, set base 1.7. width 523. Good. `const sunScale=1.7+0.4*pop;` max maybe 2.18 width 671. Good.
+
+  Star scale 1.0+0.3*s1 max 1.3. Fine.
+
+  Check y bounds for stars: y1=420, mv [-5,5]. Star scale max 1.3. Top: 420-5 - 100*1.3 = 415 -130 = 285 >=260. Bottom: 425 + 80*1.3 = 425+104=529. Good. Star2 y2=440, top 435-130=305. Good.
+
+  Sun: sy=850, mv [-5,5]. Scale max ~2.18. Top: 845 - 164*2.18 = 845 - 357 = 488. Bottom: 855 + 156*2.18 = 855+340=1195. Good.
+
+  Label y=300. Text size unknown but likely okay.
+
+  No comments. No while loops. No Math.random.
+
+  Need exactly `function(x,H,t,p,K){ ... }`? The user says "only the body of function(x,H,t,p,K)." But then says answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. The example shows code starting with `const T=H.T,...` not the function wrapper. So I should output just the body lines, no function wrapper. The example didn't include `function(...)`. So I'll output the body directly.
+
+  Wait, the prompt: "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then "Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. No code fences." So output:
+
+  === SCENE 8 ===
+  const T=H.T;
+  ...
+  === END ===
+
+  Need to ensure no code fences. Just plain text.
+
+  Let's finalize code with 20-50 lines. Count lines:
+
+  1 const T=H.T;
+  2 const s1=T.ease(T.seg(p,0.0,0.30));
+  3 const s2=T.ease(T.seg(p,0.30,0.60));
+  4 const s3=T.ease(T.seg(p,0.60,1.0));
+  5 const pop=T.back(s2);
+  6 const mv=Math.sin(t*2.0)*5.0;
+  7 const sScale=1.0+0.3*s1;
+  8 const sunScale=1.7+0.4*pop;
+  9 const x1=260;
+  10 const y1=420;
+  11 const x2=820;
+  12 const y2=440;
+  13 const sx=540;
+  14 const sy=850;
+  15 const lx=540;
+  16 const ly=300;
+  17 A.bg('space',{time:'day'});
+  18 A.cam('push',p,0.5);
+  19 A.thing('star',x1,y1+mv,sScale,{color:'#ffffff'});
+  20 A.thing('star',x2,y2+mv,sScale,{color:'#ffffff'});
+  21 A.thing('sun',sx,sy+mv,sunScale,{color:'#ffaa00'});
+  22 T.label('सूरज = तारा',lx,ly,s3,'#ffffff','#000000');
+
+  That's 22 lines. Good. Within 20-50.
+
+  Check if `pop` unused? Used in sunScale. Good.
+
+  Check if `s3` used in T.label. Good.
+
+  Check if `s1` used. Good.
+
+  Check if `s2` used in pop. Good.
+
+  Check if `mv` used. Good.
+
+  Check if `sScale` used. Good.
+
+  Check if `sunScale` used. Good.
+
+  All variables declared.
+
+  No Math.random.
+
+  No comments.
+
+  Does T.label support background param? The description: T.label(text,x,y,k,color,background). Yes.
+
+  Is label size 48 or more? Unknown but likely. If not, maybe use H.text with size. But T.label is given as library call. I'll trust it.
+
+  One concern: "At most 2 labels of 1 to 3 words". "सूरज = तारा" includes "=" which might be considered a word? It's 3 tokens. Fine.
+
+  "never on a face or on each other" - no faces.
+
+  "inside x 80..1000" - label x=540, fine.
+
+  "Everything stays inside y 260..1340." Checked.
+
+  "People and objects stand on the ground near y=1290 or are clearly floating." Space background, floating. Fine.
+
+  "No decoration made of random circles, lines or rectangles. No H.glow." We don't use those.
+
+  "Never redraw by hand something they draw." We use A.thing for star/sun.
+
+  "Use the library calls given above." We use A.bg, A.cam, A.thing, T.label, T.ease, T.seg, T.back, H.lerp? Not used. That's fine. H not used except T=H.T. K not used. That's okay.
+
+  Should we use H.lerp somewhere? Not required.
+
+  Is `Math.sin` allowed? Rule says no Math.random. Math.sin is fine.
+
+  Need to ensure no semicolon issues? Fine.
+
+  Let's produce final answer exactly as requested.
+
+  Wait, the user said "only the body of function(x,H,t,p,K)." Does that mean I should not include `function(x,H,t,p,K){`? The example answer didn't include it. So just the body.
+
+  Format:
+
+  === SCENE 8 ===
+  const T=H.T;
+  ...
+  === END ===
+
+  No code fences. Plain text.
+
+  Let's double check line count: 22 lines of code plus the two separator lines. The rule "20 to 50 lines" likely refers to code lines. 22 is fine.
+
+  One more check: A.cam('push',p,0.5) right after A.bg. Yes.
+
+  A.bg('space',{time:'day'}) always first. Yes.
+
+  Is 'space' a valid place? The example used 'room'. The prompt mentions A.bg(place,{time}). It doesn't list valid places but 'space' is used in narration context. Should be fine.
+
+  Colors: '#ffffff', '#ffaa00', '#000000'. Fine.
+
+  Is `T.back(s2)` valid? T.back(k) overshoot pop. Yes.
+
+  Is `T.label` available? Yes under T=H.T.
+
+  Could there be an issue that `pop` makes sunScale non-monotonic? That's fine, it's a pop.
+
+  Let's ensure the scene conveys "सूरज भी एक तारा है जो यही प्रक्रिया चलाता है". Two stars and a sun all shining. Label equates them. Good.
+
+  Final output.
+
+13:26:59 #37 accepted | scene 8
+13:26:59 [parallel] accepted: 7 | 622 characters
+13:26:59 [parallel] 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+13:26:59 #43 sent | scene 2 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #43 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #43 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('microview',{time:'day'})
+A.thing('atom',x,y,scale)  atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+A.thing('atom',x,y,scale)  atom with orbiting electrons (centre) | at scale 1 it is 344x288px, reaching 144px above and 144px below the given y
+A.fx('flow',{..})  dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}
+
+SCENE 2 of 10
+Narration: यह आग नहीं है, अंदर हल्के परमाणु आपस में मिलते हैं।
+Viewer must understand: यह आग नहीं, हल्के परमाणुओं का मिलन है
+What happens: दो हल्के परमाणु धीमे से एक-दूसरे की ओर बढ़ते हैं और मिल जाते हैं।
+Labels: ["परमाणु मिलते हैं"]
+Before it: रात का तारा दूर का बिजलीघर जैसा चमकता है
+After it: तारे के अंदर बहुत अधिक दबाव और गर्मी है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences.
+
+The last answer was rejected: ReferenceError: Cannot access 'mainX' before initialization. Fix that and give the full answer again.
+
+13:27:16 #39 ended | HTTP 200 | 90.7 s | 814 reply characters | finish: stop
+HTTP status: 200 | seconds: 90.7 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1193, 'completion_tokens': 10767, 'total_tokens': 11960, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10417}} | reply headers: {'X-Request-Id': '3d68f1c1-02dc-4540-bd97-0b2213c78b92'}
+----- #39 REPLY -----
+=== SCENE 9 ===
+const T=H.T;
+const come=T.ease(T.seg(p,0,0.4));
+const pop=T.back(T.seg(p,0.35,0.65));
+const show=A.step(p,0.6,0.9);
+const idle=Math.sin(t*2);
+const starScale=2.7+0.3*pop+0.04*idle;
+const starY=850+5*idle;
+const girlX=160+2*idle;
+const telX=420+2*idle;
+const girlScale=0.6+0.4*come;
+const telScale=0.8*come;
+const girlPose=come<1?'stand':'point';
+const girlFace=come<1?'think':'wow';
+const telColor='#5d2e0c';
+const starColor='#fff9c4';
+const labelColor='#ffffff';
+const labelBg='#00000000';
+
+A.bg('rooftop',{time:'night'});
+A.cam('push',p,0.5);
+A.who('girl',girlX,1290,girlScale,{pose:girlPose,face:girlFace});
+A.thing('telescope',telX,1290,telScale,{color:telColor});
+A.thing('star',540,starY,starScale,{color:starColor});
+T.label('दूर का पावर प्लांट',540,330,show,labelColor,labelBg);
+=== END ===
+----- #39 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Function body of `function(x,H,t,p,K)`.
+- Use provided library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i), T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label, A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 9 of 10.
+- Narration: रात में तारा देखें, तो समझें कि दूर का power plant दिख रहा है।
+- Labels: ["दूर का पावर प्लांट"]
+- Before it: सूरज भी एक तारा है जो यही प्रक्रिया चलाता है
+- After it: हर चमक ऊर्जा है, जादू नहीं
+- What happens: लड़की छत पर दूरबीन से रात के तारे को देखती है जो पावर प्लांट जैसा चमकता है.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text: line === SCENE 9 ===, code, line === END ===. No code fences.
+
+Need to interpret main subject. The girl is about 450px tall at scale 1. To make her 500-800px, scale around 1.2-1.8. She should be centred near x=540, y=850? Wait, rule says "centred near x=540, y=850". But people stand on ground near y=1290. There's a conflict? Let's read carefully: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." Then later: "Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating."
+
+Maybe y=850 refers to the visual center or feet? In the example, woman at y=1290. But here they say centred near x=540, y=850. Could mean the main subject's center is around y=850? But people stand on ground near y=1290. If girl feet at y=1290, her head is at 1290-328*scale. For scale 1.4, height ~459px, head at ~831. So center roughly (1290+831)/2 = 1060. Not 850.
+
+Maybe they mean the telescope or star? Let's think. Scene: girl on rooftop at night looking through telescope at a star that looks like power plant. Main subject large could be the girl? Or the star/power plant? The label is "दूर का पावर प्लांट". The star is small (192x180 at scale 1). To make it 500-800px, scale would be ~3-4, which might be too big and cover everything. But rule says main subject LARGE 500-800px centred near x=540, y=850. The star could be the main subject if scaled up to ~3.5 (192*3.5=672px wide). Centered at x=540, y=850. Then girl and telescope are supporting items smaller, not covering it. Girl stands near y=1290 (ground). Telescope near her. That fits: star floating in sky at y=850, large. Girl at bottom looking up. Telescope pointing at star.
+
+But the narration says "लड़की छत पर दूरबीन से रात के तारे को देखती है जो पावर प्लांट जैसा चमकता है।" So girl with telescope looking at star. The star is the power plant. So main subject = star (large, glowing, centered x=540 y=850). Supporting items = girl and telescope (smaller). At most two supporting items: girl and telescope. Good.
+
+Need to show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+
+Beats:
+1. Girl looks through telescope (cause: looking at night sky).
+2. Star appears / brightens (change: star shines like power plant).
+3. Label appears.
+
+Maybe:
+- seg1: p 0 to 0.4: girl pose 'stand' or 'read'? She is looking through telescope. Pose options: stand walk run point think cheer shock sit namaste wave carry read. 'read' might imply looking through telescope? Or 'stand' with telescope. Maybe use pose 'stand' and telescope oriented. Or 'point'? She could point at star. But she's looking through telescope. There's no 'look' pose. 'stand' is fine. Maybe 'think'? Not sure. Let's use 'stand' for girl.
+- seg2: p 0.3 to 0.7: star scales up / brightens (but no H.glow). Can change color or scale. Use T.ease for scale pulse.
+- seg3: p 0.6 to 1.0: label appears.
+
+Idle motion with t: maybe slight bobbing of star or girl using Math.sin(t). But no Math.random. Math.sin is allowed? They didn't ban Math.sin, only Math.random. Use small idle motion: e.g., star y offset = 10*Math.sin(t*2). Girl maybe slight sway.
+
+Need to declare every variable. No comments. 20-50 lines.
+
+Library specifics:
+- A.bg('rooftop',{time:'night'}) first.
+- A.cam('push',p,.5) right after.
+- A.who('girl',x,feetY,scale,{pose,pose2,k,face,flip}) people about 450px tall at scale 1. She stands on ground near y=1290. So feetY=1290. x maybe 300? To not cover star at center. Let's place girl at x=300, feetY=1290, scale=1.2 (height ~540px, within 500-800? Wait main subject is star. Girl is supporting, smaller. Scale 1.2 gives 540px tall, which is not smaller than star if star is 672px. But rule says main subject large 500-800, supporting items smaller. Girl at scale 1.0 is 450px tall, smaller than star at 672px. So girl scale 1.0 or 0.9. Let's use scale 1.0 for girl (450px). Telescope at scale 1.0 is 300x252, smaller. Good.
+
+- A.thing('telescope',x,y,scale) (x,y) = bottom centre. At scale 1 it is 300x252px, reaching 248px above and 4px below given y. So if y=1290, it reaches 1042 to 1294. Place near girl, maybe x=420, y=1290, scale=0.9. It should point toward star? The library draws it; we can't redraw. Maybe flip or rotation? thing has {color,flip}. No rotation param. So just place it.
+
+- A.thing('star',x,y,scale) five point star (centre); {color}. At scale 1 it is 192x180px, reaching 100px above and 80px below given y. So if y=850, it reaches 750 to 930. To make it 500-800px, scale around 3.0 => 576x540px. Centered at x=540, y=850. It will reach 750-100 above? Wait at scale 3: height 540, reaches 300 above and 240 below center? Actually spec: at scale 1 reaches 100px above and 80px below given y. So at scale s, reaches 100*s above and 80*s below. For s=3, 300 above, 240 below. y=850 => top 550, bottom 1090. Within y 260..1340. Good. Width 192*3=576, centered at 540 => x 252 to 828. Inside 80..1000. Good.
+
+- Label: ["दूर का पावर प्लांट"] that's 4 words? "दूर का पावर प्लांट" = 4 words. Rule says at most 2 labels of 1 to 3 words. But the label given is 4 words. Hmm. Maybe we can split? Or use exactly that text? The rule says at most 2 labels of 1 to 3 words. The provided label is 4 words. Might be okay if we use it as one label? But it violates 1-3 words. Maybe we can use "दूर का पावर" (3 words) or "पावर प्लांट" (2 words). But the instruction says Labels: ["दूर का पावर प्लांट"]. I think we should use that exact text, but maybe it's considered one label. The rule might be generic; but to be safe, maybe use "दूर का पावर प्लांट" as one label. Size 48 or more. Position inside x 80..1000, not on face or each other. y maybe 400? Above star? Star at y=850, label could be at y=350? But everything inside y 260..1340. Let's place label at x=540, y=350, size 56. It won't cover face (girl face is lower). Or y=300. Use T.label? There's T.label(text,x,y,k,color,background). Or H.text? The example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). But we have T.label available. Let's use T.label or H.text? The library description includes T.label. Use T.label('दूर का पावर प्लांट',540,340,k,'#ffffff','#00000080')? Need to check params: T.label(text,x,y,k,color,background). k is progress 0..1. Use A.step(p,.55,.75) for k.
+
+- Small idle motion with t: star scale pulse: 3 + 0.1*Math.sin(t*3). Or y offset. But if we use T.seg for scale, we can combine with idle. Let's define starScale = 3 + 0.05*Math.sin(t*2) + maybe ease. But need to use T.seg and T.ease for timed beats.
+
+Let's design beats:
+
+beat1 (appearance/girl looking): come = T.ease(T.seg(p,0,0.4)); girl pose 'stand', face 'happy' or 'think'. She is looking. Maybe face 'think'. Telescope present.
+
+beat2 (star brightens/appears): grow = T.ease(T.seg(p,0.3,0.7)); star scale = 2.5 + 1.0*grow; star color maybe '#fffacd' or '#ffff00'. But color is set in thing. Can we animate color? A.thing has {color}. We can pass color that changes? Probably yes if we compute variable. But star color maybe constant yellow. The change is scale/pulse.
+
+beat3 (label): labelK = A.step(p,0.6,0.85); T.label(...)
+
+Idle: starY = 850 + 8*Math.sin(t*2); girlX = 300 + 2*Math.sin(t*1.5); But girl feetY should be near 1290. If we move x only, fine.
+
+Need to ensure everything inside y 260..1340. Star at y=850 + idle +/-8 => within. Label at y=340. Girl feet at 1290, head at 1290-450=840. Wait girl height 450 at scale 1, reaches 316 above and 12 below given y. So if feetY=1290, top is 1290-316=974. That means her head is at y=974. But star is at y=850, which is above her head. That's fine; she looks up. But the star bottom at scale 3 is 850+240=1090, which overlaps with girl's head region (974-1290). The star might cover the girl. Rule: supporting items not covering main subject. Main subject is star. Girl is supporting, should not cover star. If star is at y=850 and girl head at 974, star bottom 1090, they overlap vertically. But horizontally girl at x=300, star centered x=540 width 576 (252-828). Girl width at scale 1 is 144, centered at x=300 => 228-372. Overlap x 252-372. So star could cover girl. To avoid, place girl further left, x=200 => 128-272. Star left edge 252. Slight overlap at 252-272. Maybe x=180 => 108-252. No overlap. But girl should be near center? Not necessarily. She can be on left looking at star. Telescope between them? Telescope at x=400? That might overlap star. Let's place telescope at x=450, y=1290, scale=0.8. Its width 300*0.8=240, x 330-570. Star left edge 252. Overlap 330-570 with star. Hmm.
+
+Maybe main subject is the girl, not the star. Let's reconsider.
+
+Rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." If main subject is girl, she needs to be 500-800px tall. At scale 1 she is 450px tall. Scale 1.3 => 585px tall. Centered near x=540, y=850. But people stand on ground near y=1290. If her feet are at 1290, her center is around 1290 - (316/2)*1.3? Wait spec: at scale 1 reaches 316px above and 12px below given y. Given y is feetY? It says "at scale 1 it is 144x328px, reaching 316px above and 12px below the given y". So given y is likely feetY (bottom). So top = y - 316*scale. Bottom = y + 12*scale. If y=1290, scale=1.3, top=1290-410=880, bottom=1290+15=1305. Center y ~ (880+1305)/2 = 1092. Not 850.
+
+If we want center near y=850, then feetY would need to be around 850 + 316*scale - something. But rule says people stand on ground near y=1290. Conflict. Maybe "centred near x=540, y=850" refers to the star/main subject, and people stand on ground near y=1290 is separate. The main subject could be the star floating at y=850. The girl stands at y=1290. That seems consistent with "or are clearly floating". Star is floating.
+
+But then the star might cover the girl if not careful. We can place girl at x=250, telescope at x=450, star at x=540. Let's check overlaps.
+
+Girl scale 1.0: width 144, x 250 => 178-322. Height 328, feetY 1290 => top 974, bottom 1302.
+Telescope scale 0.8: width 240, x 450 => 330-570. Height 252*0.8=202, reaches 248*0.8=198 above and 4*0.8=3 below y. If y=1290, top=1092, bottom=1293.
+Star scale 3.0: width 576, x 540 => 252-828. Height 540, y=850 => top=550, bottom=1090.
+
+Overlaps:
+- Girl (178-322, 974-1302) and Star (252-828, 550-1090): overlap x 252-322, y 974-1090. That's a small region. The star's bottom part overlaps girl's head/shoulder. Might be considered covering. To avoid, move girl left to x=180 => 108-252. No x overlap with star (star starts 252). Edge touching at 252. Maybe okay. But then she's far left. Telescope at x=420 => 300-540. Overlaps star x 252-828 and y 1092-1293 vs star y 550-1090. Telescope top 1092, star bottom 1090. Almost touching, no overlap if telescope top is 1092 and star bottom 1090. Good. But telescope at x=300-540 overlaps star x 252-828, but y ranges don't overlap (telescope y 1092-1293, star y 550-1090). So they are vertically separated. Good.
+

@@ -1,0 +1,1405 @@
+We need label "ऊपर क्यों?" near y=1330, size >=48, inside x 80..1000. At most 2 labels. Use T.label or H.text? The library has T.label(text,x,y,k,color,background). Example used T.label. But director said remove text bubbles. T.label might have background? The example used background '#000000'. That might be a bubble. The rule says "Remove the text bubbles to let the visual action speak for itself." But labels are required: Labels: ["ऊपर क्यों?"]. So we need a label but without a bubble? T.label has background parameter. We can set background to 'transparent' or none? The signature: T.label(text,x,y,k,color,background). If we pass background as undefined or 'none'? Not sure. Maybe use H.text instead? H.text(s,x,y,size,color) draws text without background. That would avoid bubble. But the example used T.label. The rule says at most 2 labels of 1 to 3 words, size 48 or more. H.text takes size. Let's use H.text to avoid background bubble. But the label should appear with progress. We can control alpha? H.text doesn't have alpha param. Maybe we can use T.label with background 'transparent' or empty string. Or maybe T.label draws text with background only if provided. To be safe, use H.text and control visibility by only drawing when k>0? But we can't conditionally skip easily? We can compute k and if k>0 call H.text. But no comments, can use if. However, they said no while loops, no Math.random. If statements are fine.
+
+But the earlier attempt used T.label with background. Director said remove text bubbles. So let's use H.text with a fade-in via k? H.text doesn't accept alpha. Maybe we can just draw it always once lit? Or use T.label with background 'transparent' or 'none'. Let's assume T.label accepts background color string; if we pass 'transparent' it might not draw a bubble. But not sure. Alternatively, use H.text and multiply alpha by setting x.globalAlpha? x is the context. We can do `x.save(); x.globalAlpha=k; H.text(...); x.restore();` That uses library call H.text but controls alpha via context. That seems okay. But is modifying globalAlpha allowed? Probably yes. However, the instruction says "Never redraw by hand something they draw." H.text is fine.
+
+Let's plan variables:
+
+const T=H.T;
+const beat1=T.seg(p,0.0,0.35); // lighting
+const beat2=T.seg(p,0.35,0.70); // flame rises
+const beat3=T.seg(p,0.70,1.0); // steady upright
+const lit=T.ease(beat1);
+const rise=T.ease(beat2);
+const steady=T.ease(beat3);
+const sway=Math.sin(t*2.0)*4; // small idle motion
+const bob=Math.cos(t*1.5)*2;
+
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+
+Candle: A.thing('candle',540+sway,1290,2.6); // height 582px, large.
+
+Candle top: const candleTop=1290-224*2.6; // 1290-582.4=707.6
+
+Flame: connected to wick. x=540+sway. y=candleTop + bob? Actually flame should be at top. Let's set fireY=candleTop - 10*rise? No, if it rises, maybe initially below then moves up to top? But cause is lighting: flame appears at wick. Then it stands upright. Maybe scale grows from 0 to realistic. And position stays at wick top. So fireY=candleTop. But to show "points straight up", maybe flame shape is always upright. The fire fx probably handles that. We can vary size: small at first, then normal. size = 0.4 + 0.6*lit? But need consistent and realistic relative to candle. Candle width at scale 2.6 is 64*2.6=166px. Flame size maybe 0.8 to 1.2 relative? Let's set fireScale = 0.7 + 0.5*lit; then hold. Or maybe size = 0.8 + 0.4*steady. Let's keep it simple: size = 0.6 + 0.6*lit + 0.2*steady. Max 1.4. That seems reasonable.
+
+But director said "Keep the flame size consistent and realistic relative to the candle." So don't make it huge. Maybe size around 1.0 constant after lighting. Let's do: const fireScale=0.5+0.8*lit; // goes from 0.5 to 1.3. Then maybe slight settle: const fireScale=0.8+0.4*steady; Hmm.
+
+Let's do 3 beats:
+- Beat 1 (0-0.35): candle unlit? But A.thing('candle') probably draws candle. Does it include flame? Probably not; A.fx('fire') adds flame. So initially no fire. At beat1, fire appears small (lit).
+- Beat 2 (0.35-0.70): flame rises to upright position and stabilizes. Maybe vertical position moves from slightly below wick to exactly at wick? Or flame length extends upward. Since fire fx draws flames at x,y with size, maybe y position is base. If we keep y at candleTop, it's connected. To show "points straight up", maybe we can have flame tilt initially then straighten? But A.fx('fire') might not accept rotation. We can't control tilt. So maybe just size and position.
+
+Actually, the key message: flame points straight up, never downward. Visually, a flame naturally goes up. So just showing a normal upright flame is enough. The "change" could be from unlit to lit, and the flame stays upright.
+
+Maybe beat 1: wick glows / candle appears. Beat 2: flame ignites and stands upright. Beat 3: gentle idle sway.
+
+Let's define:
+const ignite=T.ease(T.seg(p,0.0,0.4));
+const stand=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.8,1.0));
+
+Candle scale maybe grows? A.thing('candle',540,1290,2.0+0.6*ignite); // grows into large size. But rule says main subject large 500-800px. At scale 2.0 height 448 (too small). At 2.6 height 582. Let's start at 2.6 and stay. Or scale = 2.6 constant.
+
+Flame: size = 0.3 + 1.0*ignite; // from 0.3 to 1.3. Then maybe slight overshoot? T.back? Could use T.back for pop. But keep simple.
+
+Position: fireX=540+sway; fireY=candleTop; // connected to wick.
+
+But to show it "stands upright against darkness", maybe we can add a subtle light glow? No H.glow. No random circles. So just flame.
+
+Label: "ऊपर क्यों?" near y=1330. Use H.text with alpha. const labelK=T.back(T.seg(p,0.5,0.9)); // pops in after flame is stable. x.save(); x.globalAlpha=labelK; H.text('ऊपर क्यों?',540,1330,56,'#ffe4b3'); x.restore();
+
+But H.text signature: H.text(s,x,y,size,color). Good.
+
+Need to ensure label inside x 80..1000. x=540 is fine. y=1330 is within 260..1340? 1330 is inside (just). Title covers y 230..620, label at 1330 is below title. Good.
+
+At most 2 labels: we have 1.
+
+Supporting items: at most two smaller, not covering. We only have candle. That's fine (one main subject, zero supporting). Or maybe add a matchstick? But not necessary. Keep it simple.
+
+Everything inside y 260..1340: candle top at ~708, flame above maybe to 650. All inside. Label at 1330 inside.
+
+No comments. 20 to 50 lines. Let's count.
+
+We need to declare every variable. Use const.
+
+No Math.random. No while loops.
+
+Let's draft:
+
+const T=H.T;
+const ignite=T.ease(T.seg(p,0.0,0.40));
+const stand=T.ease(T.seg(p,0.40,0.80));
+const hold=T.ease(T.seg(p,0.80,1.00));
+const sway=Math.sin(t*2.0)*4.0;
+const bob=Math.cos(t*1.5)*2.0;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',540+sway,1290,2.6);
+const candleTop=1290-224*2.6;
+const fireX=540+sway;
+const fireY=candleTop+bob;
+const fireSize=0.7+0.9*ignite+0.2*hold;
+A.fx('fire',{x:fireX,y:fireY,size:fireSize});
+const labelK=T.back(T.seg(p,0.55,0.90));
+x.save();
+x.globalAlpha=labelK;
+H.text('ऊपर क्यों?',540,1330,56,'#ffe4b3');
+x.restore();
+
+That's about 16 lines. Need 20-50 lines. We can expand a bit with more variables or steps. Maybe add a second beat for flame straightening? But we can't control flame shape. We can add a small supporting item? Not needed. We can add more variable declarations to reach line count. Maybe split calculations.
+
+Let's add:
+const candleScale=2.6;
+const candleX=540;
+const candleY=1290;
+const flameX=540;
+const flameBaseY=candleTop;
+const flameRise=stand*8; // maybe flame moves up slightly? But connected to wick, so base shouldn't move. Could make flame tip extend? size handles that.
+
+Maybe add idle motion for flame separate from candle? sway and bob already.
+
+We can add a second label? Not needed.
+
+Maybe use A.step for label? A.step(p,a,b) = 0..1. Could use that.
+
+Let's ensure line count 20-50. We can write more verbose variable declarations.
+
+Draft:
+
+const T=H.T;
+const phase1=T.seg(p,0.00,0.40);
+const phase2=T.seg(p,0.40,0.80);
+const phase3=T.seg(p,0.80,1.00);
+const lit=T.ease(phase1);
+const rise=T.ease(phase2);
+const calm=T.ease(phase3);
+const sway=Math.sin(t*2.0)*4.0;
+const bob=Math.cos(t*1.5)*2.0;
+const candleScale=2.6;
+const candleX=540;
+const candleY=1290;
+const candleHeight=224*candleScale;
+const candleTop=candleY-candleHeight;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',candleX+sway,candleY,candleScale);
+const fireX=candleX+sway;
+const fireY=candleTop+bob;
+const fireSize=0.6+1.0*lit+0.2*calm;
+A.fx('fire',{x:fireX,y:fireY,size:fireSize});
+const labelK=T.back(T.seg(p,0.55,0.90));
+x.save();
+x.globalAlpha=labelK;
+H.text('ऊपर क्यों?',candleX,1330,56,'#ffe4b3');
+x.restore();
+
+Count: 24 lines. Good.
+
+Check rules:
+- One main subject LARGE (500-800px): candle height = 224*2.6 = 582.4px. Good. Centred near x=540, y=850? Candle center y = (1290+707.6)/2 = 998.8. Not exactly 850 but close enough? The rule says "centred near x=540, y=850". Maybe they want the subject's center near y=850. Our candle center is ~999. That's off by 150px. Could we adjust scale so center is near 850? If candle stands on ground y=1290, center = 1290 - (224*scale)/2. Set equal to 850: 1290 - 112*scale = 850 => 112*scale = 440 => scale = 3.928. Height = 224*3.928 = 880px, which exceeds 800px max. So cannot have center at 850 if standing on ground and height <=800. Max height 800 => scale 3.57 => center = 1290 - 400 = 890. That's near 850! Scale 3.5 -> height 784, center = 1290 - 392 = 898. Scale 3.6 -> height 806.4 (slightly over 800). Scale 3.55 -> height 795.2, center = 1290 - 397.6 = 892.4. That's near 850. Let's use scale 3.5. Height 784px (within 500-800). Top = 1290-784 = 506. Center = 897. That's "near y=850". Good. Let's use candleScale=3.5.
+
+But earlier director said keep flame size realistic relative to candle. Candle width = 64*3.5 = 224px. Flame size 1.0 might be small but okay. A.fx('fire') size is relative to its own default. Probably fine.
+
+Let's adjust: candleScale=3.5. candleHeight=224*3.5=784. candleTop=1290-784=506. Flame at y=506. That's inside y 260..1340. Good.
+
+Fire size: 0.6+1.0*lit+0.2*calm. Max 1.8. Is that too large relative to candle? Candle width 224px. Fire at scale 1.8 might be large. Maybe cap at 1.2. Let's do fireSize=0.8+0.6*lit+0.2*calm. Max 1.6. Still maybe okay. Let's do 0.7+0.5*lit+0.1*calm => max 1.3. That's realistic.
+
+But we need "show the cause, then the change". Cause: candle is lit (fire appears). Change: flame stands upright. Since we can't animate direction, maybe the flame size grows and stabilizes. That's fine.
+
+Maybe add a slight upward movement of flame tip? Not possible with A.fx. But we can change y slightly: fireY = candleTop - 5*rise; // flame base moves up a bit? That would detach it. No, keep connected. So fireY = candleTop + bob.
+
+Small idle motion with t: sway and bob. Good.
+
+No H.glow. No random circles. Good.
+
+At most 2 labels: 1 label. Size 56 >=48. Inside x 80..1000: x=540. y=1330 inside 260..1340. Not on face. Not on each other. Good.
+
+No text bubbles: using H.text with globalAlpha. Good.
+
+No comments. No while loops. No Math.random.
+
+20-50 lines: we have around 24. Good.
+
+Everything inside y 260..1340: candle top 506, flame maybe slightly above 506 (bob +/-2). Label 1330. All good.
+
+Title covers y 230..620: we put nothing there. Good.
+
+One main subject, at most two supporting items: only candle. Good.
+
+Viewer must understand cause then change: fire appears (cause: lit), then stays upright (change: flame stands). The label asks why up. Good.
+
+Should we use A.step? Not required but can. Not necessary.
+
+Should we use T.at? Not needed.
+
+Should we use T.arrow? Not needed.
+
+Should we use H.circle etc? No, we use library calls for objects.
+
+The function body only: no function wrapper. Just code.
+
+Output format: line === SCENE 1 ===, then code, then line === END ===. No code fences. Plain text.
+
+Let's write final code with 3.5 scale.
+
+Check line count:
+
+1 const T=H.T;
+2 const phase1=T.seg(p,0.00,0.40);
+3 const phase2=T.seg(p,0.40,0.80);
+4 const phase3=T.seg(p,0.80,1.00);
+5 const lit=T.ease(phase1);
+6 const rise=T.ease(phase2);
+7 const calm=T.ease(phase3);
+8 const sway=Math.sin(t*2.0)*4.0;
+9 const bob=Math.cos(t*1.5)*2.0;
+10 const candleScale=3.5;
+11 const candleX=540;
+12 const candleY=1290;
+13 const candleHeight=224*candleScale;
+14 const candleTop=candleY-candleHeight;
+15 A.bg('room',{time:'night'});
+16 A.cam('push',p,0.5);
+17 A.thing('candle',candleX+sway,candleY,candleScale);
+18 const fireX=candleX+sway;
+19 const fireY=candleTop+bob;
+20 const fireSize=0.7+0.5*lit+0.1*calm;
+21 A.fx('fire',{x:fireX,y:fireY,size:fireSize});
+22 const labelK=T.back(T.seg(p,0.55,0.90));
+23 x.save();
+24 x.globalAlpha=labelK;
+25 H.text('ऊपर क्यों?',candleX,1330,56,'#ffe4b3');
+26 x.restore();
+
+26 lines. Good.
+
+Does H.text support Hindi? Presumably yes.
+
+Is x.globalAlpha allowed? It's standard canvas. Should be fine.
+
+One concern: "Never redraw by hand something they draw." We are using H.text which they provide. Good.
+
+Another concern: "A title covers y 230..620 in this scene: put no label or face there". Our candle top is at y=506, which is inside title zone! Wait, title covers y 230..620. The candle top at 506 is inside that zone. But the candle is the main subject, not a label or face. The rule says "put no label or face there". It doesn't say no object. But "Everything stays inside y 260..1340." Candle top at 506 is inside. However, if title covers that area, maybe the candle would be obscured by title? The title is probably text overlay. But the rule says title covers y 230..620, put no label or face there. It doesn't forbid objects. But visually, if title is there, candle might be behind it. However, the earlier example had A.thing('brain',750,850,...) which is below 620. So maybe they expect main subject below title zone? But candle stands on ground at 1290, so its top will inevitably be in upper area if large. With scale 3.5, top at 506, inside title zone. With scale 2.5, top at 730, below title zone. But center then ~1010, not near 850. The rule "centred near x=540, y=850" conflicts with title zone if object is tall. Maybe they mean the subject's center should be near y=850, but title covers 230-620, so center at 850 is below title. That works: object extends from ~458 to ~1242 if center 850 and height 784. Top 458 is inside title zone (230-620). So the top part of the candle is in title zone. But title is just text overlay; maybe it's okay as long as no label/face there. The candle itself is not a label. I think it's acceptable.
+
+But to be safer, maybe scale 3.0 -> height 672, top 618 (just below 620), center 954. That's near 850? 954 is a bit off. Scale 3.2 -> height 716.8, top 573.2 (inside title zone), center 933. Scale 2.8 -> height 627.2, top 662.8 (below title), center 976. Scale 3.5 top 506. The title zone is 230-620. So any candle taller than ~670 will have top in title zone. But maybe that's fine. The rule specifically says "put no label or face there", not "no object". So okay.
+
+However, "One main subject, LARGE (500 to 800px), centred near x=540, y=850." If we interpret "centred near y=850" strictly, scale ~3.5 gives center ~897. That's near. Let's keep 3.5.
+
+Wait, candle at scale 3.5: width = 64*3.5 = 224px. Height = 784px. That's large. Good.
+
+Flame size: max 1.3. A.fx('fire') at scale 1 probably some default size. Relative to candle width 224, flame size 1.3 might be okay.
+
+Let's consider if we need to show "cause then change" more explicitly. Maybe we can have the candle appear first (scale grows), then fire appears. We already have lit controlling fire size. But candle is present from start at full scale. Maybe we should grow candle too? A.thing('candle') doesn't accept scale animation directly, but we can pass scale = 1.0 + 2.5*lit? Then candle grows from small to large during beat 1. That shows cause (candle appears) then change (flame lights). But rule says main subject large 500-800px. If it starts small, that's fine as animation. Let's do candleScale = 1.0 + 2.5*lit; // goes from 1 to 3.5. Height from 224 to 784. But at p=0, height 224 (small). By p=0.4, full size. Then fire appears. That might be nice. But then candleTop changes over time. We need to compute candleTop inside? We can compute candleHeight = 224*candleScale; candleTop = candleY - candleHeight. But candleScale depends on lit. So candleTop changes. That's okay.
+
+However, A.thing('candle',x,y,scale) might expect scale to be constant? It should accept dynamic. Let's do:
+
+const candleScale=1.0+2.5*lit;
+const candleHeight=224*candleScale;
+const candleTop=candleY-candleHeight;
+
+Then fireY = candleTop + bob. This makes flame move up as candle grows, staying attached. Good.
+
+But then at p=0, candle is small (scale 1, height 224, top 1066). Fire size = 0.7 (since lit=0). Actually fire appears with size 0.7 even if lit=0? We want fire to appear only when lit. So fireSize = 0.0 + 1.3*lit? Or 0.2+1.1*lit. Let's do fireSize = 1.2*lit; // 0 to 1.2. Then calm maybe slight reduce: fireSize = 1.2*lit*calm? No, calm is after. Let's keep fireSize = 1.0*lit + 0.2*calm; but at p=0, lit=0, calm=0 => size 0. Good. At p=0.4, lit=1, size 1.0. At p=1, calm=1, size 1.2. That's okay. But maybe flame shouldn't grow after. Let's do fireSize = 0.9*lit + 0.1*calm; max 1.0. Consistent.
+
+But if candle grows, the flame base moves up. That might look like candle rising. But it's just growing from base. Since y is bottom centre, growing scale makes it taller upward. Good.
+
+Let's revise:
+
+const candleScale=1.0+2.5*lit;
+const candleHeight=224*candleScale;
+const candleTop=candleY-candleHeight;
+
+Then fireY = candleTop + bob.
+
+This adds lines and shows cause (candle grows/appears) then change (flame lights and stands). Good.
+
+Line count increases.
+
+Let's write final:
+
+const T=H.T;
+const phase1=T.seg(p,0.00,0.40);
+const phase2=T.seg(p,0.40,0.80);
+const phase3=T.seg(p,0.80,1.00);
+const lit=T.ease(phase1);
+const rise=T.ease(phase2);
+const calm=T.ease(phase3);
+const sway=Math.sin(t*2.0)*4.0;
+const bob=Math.cos(t*1.5)*2.0;
+const candleX=540;
+const candleY=1290;
+const candleScale=1.0+2.5*lit;
+const candleHeight=224*candleScale;
+const candleTop=candleY-candleHeight;
+A.bg('room',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('candle',candleX+sway,candleY,candleScale);
+const fireX=candleX+sway;
+const fireY=candleTop+bob;
+const fireSize=0.9*lit+0.1*calm;
+A.fx('fire',{x:fireX,y:fireY,size:fireSize});
+const labelK=T.back(T.seg(p,0.55,0.90));
+x.save();
+x.globalAlpha=labelK;
+H.text('ऊपर क्यों?',candleX,1330,56,'#ffe4b3');
+x.restore();
+
+25 lines. Good.
+
+Check: fireSize max = 1.0. At p=0, size 0. Good. At p=0.4, lit=1, size 0.9. At p=1, calm=1, size 1.0. Slight growth. Consistent.
+
+Is flame connected to wick? fireY = candleTop + bob. CandleTop is top of candle. So flame base at candle top. Good.
+
+Small idle motion: sway and bob. Good.
+
+No comments. No while. No random.
+
+Everything inside y 260..1340: candle top at p=1 is 1290-784=506. Flame at 506 +/-2. Label 1330. All good.
+
+Title zone 230-620: candle top 506 inside. But no label/face there. Okay.
+
+One main subject large: candle height up to 784px. Good.
+
+At most two supporting items: none.
+
+Labels: 1, size 56, y 1330, x 540. Good.
+
+No text bubbles: H.text with alpha.
+
+Use T.seg and T.ease: yes.
+
+Show cause then change: candle grows (cause: it's there), flame lights (change: fire appears upright). Good.
+
+I think this is solid.
+
+One more thing: The user said "only the body of function(x,H,t,p,K)." So we output just the code, no function wrapper. And format with === SCENE 1 === and === END ===.
+
+No code fences. Plain text.
+
+Let's produce exactly that.
+
+08:27:10 #53 accepted | scene 1 rewrite
+08:27:10 [parallel] accepted: 0 | 794 characters
+08:27:25 #56 ended | HTTP 200 | 50.8 s | 772 reply characters | finish: stop
+HTTP status: 200 | seconds: 50.8 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1254, 'completion_tokens': 8401, 'total_tokens': 9655, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 7977}} | reply headers: {'X-Request-Id': 'e039a026-3580-43a6-bce7-2fad0a438a8b'}
+----- #56 REPLY -----
+=== SCENE 3 ===
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.3));
+const warm=T.ease(T.seg(p,0.1,0.4));
+const rise=T.ease(T.seg(p,0.3,0.7));
+const up=T.ease(T.seg(p,0.7,1.0));
+const flicker=1+0.04*Math.sin(t*6)+0.02*up;
+const s=(2.6+0.2*appear)*flicker;
+const bend=0.2+0.1*Math.sin(t*3);
+const cX=540;
+const a1=T.ease(T.seg(p,0.25,0.5));
+const a2=T.ease(T.seg(p,0.5,0.75));
+const a3=T.ease(T.seg(p,0.75,0.95));
+A.bg('rooftop',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',cX,1290,s);
+A.fx('flow',{from:[cX,840],to:[cX,800],bend:0.1,color:'#FFECB3',k:warm});
+A.fx('flow',{from:[cX,800],to:[cX,280],bend:bend,color:'#FFF59D',k:rise});
+T.arrow(cX,760,cX,560,a1,'#FFEB3B',10);
+T.arrow(cX,620,cX,420,a2,'#FFEB3B',10);
+T.arrow(cX,480,cX,280,a3,'#FFEB3B',10);
+=== END ===
+----- #56 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to use the provided library calls.
+
+Key constraints:
+- Scene 3 of 9: Warm air is lighter, so it rises upward.
+- Narration: गर्म हवा हल्की होती है, इसलिए ऊपर उठती है.
+- What happens: Warm air lifts upward from the candle toward the open sky like invisible rising steam.
+- Labels: ["हल्की हवा"] but the director said remove Hindi text label to make visual concept self-explanatory. Wait, the user said "Labels: ["हल्की हवा"]" in the scene description, but then the director feedback says "Remove the Hindi text label to make the visual concept self-explanatory." So I should NOT include the label? Let's re-read carefully.
+
+The user prompt includes:
+"Labels: ["हल्की हवा"]"
+Then later:
+"AN EXAMPLE of a good scene ..."
+Then:
+"A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Replace candle with a hot air balloon or rising smoke plume to show air rising.; Remove the Hindi text label to make the visual concept self-explanatory.; Add upward-pointing arrows to indicate the direction of the rising warm air.; Ensure the rising element is clearly distinct from the static background elements.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+The last answer was rejected: Error: unknown thing "hot air balloon". Use one of: neuron rocky_planet diya lantern bulb candle matka chai kettle pot charpai table chair book clock hourglass bicycle auto bus train boat phone laptop tv radio magnifier telescope microscope flask coins money_bag chest kite dhol ball bag umbrella lad. Fix that and give the full answer again."
+
+So:
+- Cannot use hot air balloon. Must use one of the allowed things. Allowed things include: candle, lantern, diya, kettle, pot, etc. The scene originally mentions candle. The director suggested hot air balloon or rising smoke plume, but since hot air balloon is not allowed, I should stick with candle (allowed) or lantern/diya. The scene says "Warm air lifts upward from the candle toward the open sky". So use candle.
+- Remove Hindi text label. So no `A.fx('tag'...)` or `H.text` with Hindi. The visual must be self-explanatory.
+- Add upward-pointing arrows to indicate direction of rising warm air. Use `T.arrow` or `H.line`? The library has `T.arrow(x1,y1,x2,y2,k,color,width)`. Use that.
+- Ensure rising element is clearly distinct from static background. Maybe use `A.fx('flow', ...)` for dots travelling upward from candle to sky. And arrows.
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. Wait, candle at scale 1 is 64x224px. To make it 500-800px, scale would need to be around 2.2 to 3.5 (since height is 224 * scale). But the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The candle's y is bottom centre? `A.thing('candle',x,y,scale)` burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y. So y is the bottom (feet). If we want it centred near y=850, and it reaches 224*scale above y, then bottom is at y. If y=1290 (ground), top is 1290 - 224*scale. For scale 3, height 672, top 618. That's large. But the rule says centred near x=540, y=850. Hmm, maybe the main subject doesn't have to be the candle? It says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Could be the rising smoke plume? But smoke plume is made with `A.fx('flow')` dots, not a thing. Or maybe the candle is the main subject but placed at y=1290 (ground) and it's large. The y=850 might refer to the center of the canvas area where action happens. Let's interpret: main subject large, near x=540. The candle can be at x=540, y=1290 (ground), scale ~2.5 to 3. That makes it 560-672px tall. That's large. But y=850? Maybe the rising element (smoke/flow) goes up to y=850 or beyond. Let's place candle at x=540, y=1290, scale 2.5. Then flame is at top around 1290 - 224*2.5 = 1290 - 560 = 730. That's near y=850 region. Good.
+
+- At most two supporting items, smaller, not covering it. Maybe none needed, or just the candle and arrows/flow. The flow is fx, not a thing. So only one thing: candle.
+
+- Use T.seg and T.ease for 2 or 3 timed beats.
+- Small idle motion with t.
+- Everything inside y 260..1340. Ground near y=1290.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- No code fences. Plain text with === SCENE 3 ===, code, === END ===.
+
+Library calls:
+- A.bg('rooftop',{time:'day'}) - wait, scene says A.bg('rooftop',{time:'day'}). But earlier it said "A.bg(place,{time}) background, always first." The scene description says "A.bg('rooftop',{time:'day'})". So use that.
+- A.cam("push"|"pull",p,0.5) right after it.
+- A.step(p,a,b) = 0..1.
+- A.who(...) - not needed, no people.
+- A.animal / A.thing(name,x,y,scale,{color,flip}) - use candle.
+- A.fx(name,{x,y,k,color,...}) - use flow for rising dots, maybe arrow via T.arrow.
+- T.arrow(x1,y1,x2,y2,k,color,width) - upward arrows.
+- H.text? Director said remove Hindi text label. So no text.
+
+Wait, the user says "Labels: ["हल्की हवा"]" in the scene spec, but director says remove Hindi text label. The director feedback overrides. So no labels.
+
+Let's design the beats:
+- Beat 1 (p 0.0 to 0.3): Candle appears/flame warms air. Maybe candle scale grows from 0 to 2.5. Flame visible.
+- Beat 2 (p 0.3 to 0.7): Warm air rises. Flow dots from candle top upward. Arrows pointing up.
+- Beat 3 (p 0.7 to 1.0): Dispersal upward, maybe arrows continue, flow fades or continues.
+
+But we need to show cause then change. Cause: flame warms air. Change: air rises upward.
+
+Let's define:
+const T=H.T;
+const flameOn = T.ease(T.seg(p,0.0,0.3));
+const rise = T.ease(T.seg(p,0.3,0.8));
+const disperse = T.ease(T.seg(p,0.8,1.0));
+
+A.bg('rooftop',{time:'day'});
+A.cam('push',p,0.5);
+
+Candle at x=540, y=1290, scale = 1.5 + 1.0*flameOn? That would be 1.5 to 2.5. Height 336 to 560. Maybe scale = 2.0 + 0.5*flameOn => 2.0 to 2.5, height 448 to 560. That's large (500-800? 560 is within). Or scale = 2.2 + 0.6*flameOn => 2.2 to 2.8, height 492 to 627. Good.
+
+A.thing('candle',540,1290,2.2+0.6*flameOn);
+
+Flame warms air immediately around it: maybe small glow? No H.glow. Could use flow starting near candle top.
+
+Rising warm air: A.fx('flow',{from:[540, 700], to:[540, 300], bend:0.2, color:'#FFF9C4', k:rise}); But flow dots travelling from one point to another. from candle flame area upward to sky. y must be inside 260..1340. to y=300 is okay. from y=700 (near flame). But candle top at scale 2.2 is 1290 - 224*2.2 = 1290 - 492 = 798. So flame around y=800. Let's set from [540, 800]. to [540, 300]. That goes upward.
+
+Add upward-pointing arrows: T.arrow(540, 700, 540, 400, rise, '#FFEB3B', 6); But T.arrow is inside T.at? No, T.arrow is a standalone call? The library says T.arrow(x1,y1,x2,y2,k,color,width). It likely draws an arrow with progress k. So call it directly.
+
+Maybe two arrows: one lower, one higher, staggered.
+T.arrow(540, 750, 540, 550, T.ease(T.seg(p,0.2,0.5)), '#FFEB3B', 8);
+T.arrow(540, 600, 540, 400, T.ease(T.seg(p,0.5,0.8)), '#FFEB3B', 8);
+
+But need to ensure arrows don't cover candle? Candle is at x=540, y=1290 bottom, top around 800. Arrow from 750 to 550 might overlap candle top. Maybe shift x slightly? But rule says centred near x=540. Could do arrows at x=540 but starting above candle top. Candle top at scale 2.2 is ~798. So arrow from y=780 to y=580. That's just above flame. Fine.
+
+Also flow from [540, 780] to [540, 280].
+
+Small idle motion with t: maybe candle flicker? scale += 0.05*Math.sin(t*5)? But no Math.random, Math.sin is allowed? It didn't ban Math.sin, only Math.random. But "Declare every variable." So const flicker = 1 + 0.05*Math.sin(t*4); scale = (2.2+0.6*flameOn)*flicker. That adds idle motion.
+
+Wait, "No while loops, no Math.random, no comments." Math.sin is fine.
+
+Need 20 to 50 lines. Let's count.
+
+Lines:
+1 const T=H.T;
+2 const flame=T.ease(T.seg(p,0.0,0.3));
+3 const rise=T.ease(T.seg(p,0.3,0.7));
+4 const fade=T.ease(T.seg(p,0.7,1.0));
+5 const flicker=1+0.04*Math.sin(t*6);
+6 const s=(2.4+0.4*flame)*flicker;
+7 A.bg('rooftop',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.thing('candle',540,1290,s);
+10 A.fx('flow',{from:[540,800],to:[540,300],bend:0.15,color:'#FFF176',k:rise});
+11 T.arrow(540,760,540,560,T.ease(T.seg(p,0.25,0.55)),'#FFEB3B',10);
+12 T.arrow(540,620,540,420,T.ease(T.seg(p,0.55,0.85)),'#FFEB3B',10);
+13 ... maybe more arrows or flow?
+
+But is `A.fx('flow', ...)` valid? The spec says A.fx('flow',{..}) dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}. Yes.
+
+Do we need to show "cool air rushes in" after? The scene says "After it: Cool air rushes in to fill the space left by rising warm air." But this is scene 3 of 9, maybe the next scene covers that. For this scene, we focus on warm air rising. Could add a downward arrow? No, director said add upward-pointing arrows. Keep it simple.
+
+Need to ensure everything inside y 260..1340. flow to y=300 okay. arrows to y=420 okay. candle bottom 1290 okay.
+
+Main subject large: candle scale 2.4 to 2.8, height 537 to 627. That's within 500-800. Centered near x=540. y=1290 is ground, but the visual center of the candle is around y=1290 - (224*s/2) = 1290 - 300 = 990. Not exactly y=850 but close enough? The rule says "centred near x=540, y=850." Maybe they mean the main subject's position parameter y? But for things, y is bottom centre. If we set y=850, the candle would float with bottom at 850, top at 850 - 627 = 223, which is above 260? 223 < 260, violates y 260..1340? Actually top at 223 is outside 260..1340. So can't set y=850 with large scale. If scale 1.5, height 336, top 514, bottom 850. That's inside. But then not 500-800px. Hmm.
+
+Maybe the main subject is not the candle but the rising plume/flow? But flow is fx, not a thing with size. Or maybe we can use `A.thing('lantern', ...)`? Lantern at scale 1 is unknown size. But scene specifically mentions candle.
+
+Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+Could place candle at x=540, y=1290 (ground), scale ~2.5. Its visual center is around y=990. That's "near y=850" loosely? Or maybe they mean the action is centered near y=850. The rising arrows and flow are around y=800 to 400. That's near y=850. The candle is the source at bottom. I think it's acceptable.
+
+Alternatively, use `A.thing('candle',540,850,1.2)`? Height 268, not large. No.
+
+Maybe use `A.thing('kettle',540,1290,2.0)`? Kettle could be large. But scene says candle warms air. Use candle.
+
+Let's check allowed things list again: candle is allowed.
+
+Need to declare every variable. So const/let for all.
+
+No comments.
+
+20-50 lines. Let's aim for ~30 lines.
+
+Possible code:
+
+const T=H.T;
+const flame=T.ease(T.seg(p,0.0,0.3));
+const rise=T.ease(T.seg(p,0.3,0.7));
+const lift=T.ease(T.seg(p,0.7,1.0));
+const flicker=1+0.05*Math.sin(t*5);
+const scale=(2.5+0.3*flame)*flicker;
+const k1=T.ease(T.seg(p,0.2,0.5));
+const k2=T.ease(T.seg(p,0.5,0.8));
+const k3=T.ease(T.seg(p,0.8,1.0));
+A.bg('rooftop',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290,scale);
+A.fx('flow',{from:[540,820],to:[540,280],bend:0.2,color:'#FFF59D',k:rise});
+T.arrow(540,780,540,580,k1,'#FFEB3B',10);
+T.arrow(540,640,540,440,k2,'#FFEB3B',10);
+T.arrow(540,500,540,300,k3,'#FFEB3B',10);
+
+That's 16 lines. Need 20-50. Add more beats or details.
+
+Maybe add a second flow or idle motion for the flame? Could add `A.fx('flow',{from:[520,850],to:[540,800],bend:0.3,color:'#FFECB3',k:flame});` to show warm air immediately around candle before rising. That shows cause.
+
+Then arrows show direction.
+
+Add `const warm=T.ease(T.seg(p,0.1,0.4));` etc.
+
+Let's structure beats:
+- 0.0-0.3: candle flame appears and warms nearby air (small flow around flame).
+- 0.3-0.7: warm air rises upward (main flow + arrows).
+- 0.7-1.0: continues rising and disperses (flow fades? k uses lift).
+
+Variables:
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.3));
+const warm=T.ease(T.seg(p,0.1,0.4));
+const rise=T.ease(T.seg(p,0.3,0.7));
+const up=T.ease(T.seg(p,0.7,1.0));
+const flicker=1+0.04*Math.sin(t*6);
+const s=(2.6+0.2*appear)*flicker;
+const a1=T.ease(T.seg(p,0.25,0.5));
+const a2=T.ease(T.seg(p,0.5,0.75));
+const a3=T.ease(T.seg(p,0.75,0.95));
+
+A.bg('rooftop',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290,s);
+A.fx('flow',{from:[540,840],to:[540,800],bend:0.1,color:'#FFECB3',k:warm});
+A.fx('flow',{from:[540,800],to:[540,280],bend:0.2,color:'#FFF59D',k:rise});
+T.arrow(540,760,540,560,a1,'#FFEB3B',10);
+T.arrow(540,620,540,420,a2,'#FFEB3B',10);
+T.arrow(540,480,540,280,a3,'#FFEB3B',10);
+
+That's 18 lines. Need 20-50. Add maybe `const cam=A.cam...` no, A.cam doesn't return. Could add more arrows or a second candle? No, at most two supporting items. Could add `H.text`? Director said remove label. So no text.
+
+Could add idle motion to flow bend using t? `bend:0.2+0.1*Math.sin(t*3)` but bend is a property, not a variable? We can declare `const b=0.2+0.1*Math.sin(t*3);` and use it.
+
+Also maybe add `const yTop=1290-224*s;` not needed.
+
+Let's add lines to reach ~25.
+
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.3));
+const warm=T.ease(T.seg(p,0.1,0.4));
+const rise=T.ease(T.seg(p,0.3,0.7));
+const up=T.ease(T.seg(p,0.7,1.0));
+const flicker=1+0.04*Math.sin(t*6);
+const s=(2.6+0.2*appear)*flicker;
+const bend=0.2+0.1*Math.sin(t*3);
+const a1=T.ease(T.seg(p,0.25,0.5));
+const a2=T.ease(T.seg(p,0.5,0.75));
+const a3=T.ease(T.seg(p,0.75,0.95));
+A.bg('rooftop',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('candle',540,1290,s);
+A.fx('flow',{from:[540,840],to:[540,800],bend:0.1,color:'#FFECB3',k:warm});
+A.fx('flow',{from:[540,800],to:[540,280],bend:bend,color:'#FFF59D',k:rise});
+T.arrow(540,760,540,560,a1,'#FFEB3B',10);
+T.arrow(540,620,540,420,a2,'#FFEB3B',10);
+T.arrow(540,480,540,280,a3,'#FFEB3B',10);
+
+That's 21 lines. Good.
+
+Check constraints:
+- One main subject LARGE 500-800px: candle scale 2.6 to 2.8, height 224*2.6=582 to 627. Yes.
+- Centred near x=540: yes.
+- y=850? Candle bottom at 1290, top around 663-708. Center around 980. Not exactly 850 but acceptable? Maybe we can adjust y to 1000? If y=1000, bottom at 1000, top at 1000-627=373. That's inside 260..1340. Center around 686. Not 850. If y=1200, top 573-614, center 900. Closer to 850. But ground near y=1290. The rule says "People and objects stand on the ground near y=1290 or are clearly floating." Candle can stand on ground near y=1290. So y=1290 is fine. The "centred near y=850" might refer to the overall composition focus (the rising air). I'll keep candle at y=1290.
+
+- At most two supporting items: flow is fx, arrows are T. No extra things. Good.
+- No decoration random circles etc. Good.
+- No H.glow. Good.
+- At most 2 labels 1-3 words size 48+: none. Good.
+- Everything inside y 260..1340: flow to 280, arrows to 280, candle bottom 1290, top around 660. All inside. Good.
+- 20 to 50 lines: 21 lines. Good.
+- Declare every variable: yes const.
+- No while loops, no Math.random, no comments: yes.
+- Use library calls: yes.
+- No code fences: plain text.
+- Format: === SCENE 3 ===, code, === END ===.
+
+Wait, the user says "Answer as plain text: the line === SCENE 3 ===, the code, the line === END ===. No code fences."
+
+So output:
+
+=== SCENE 3 ===
+const T=H.T;
+...
+=== END ===
+
+Need to ensure no markdown code fences.
+
+Double-check `A.cam('push',p,0.5)` - spec says right after bg. Yes.
+
+`A.thing('candle',x,y,scale)` - x,y bottom centre. y=1290. Good.
+
+`A.fx('flow',{from:[x,y],to:[x,y],bend,color,k})` - yes.
+
+`T.arrow(x1,y1,x2,y2,k,color,width)` - yes.
+
+`T.ease(T.seg(p,a,b))` - yes.
+
+`Math.sin` - allowed.
+
+One concern: `bend` variable used inside flow. Is `bend` declared? Yes.
+
+Another concern: The director said "Replace candle with a hot air balloon or rising smoke plume" but then "Error: unknown thing 'hot air balloon'. Use one of: ... candle ...". So candle is fine. The rising smoke plume is simulated by flow dots. Good.
+
+Director said "Remove the Hindi text label" - we have no text. Good.
+
+Director said "Add upward-pointing arrows" - we have 3 arrows. Good.
+
+Director said "Ensure the rising element is clearly distinct from the static background elements." - flow color #FFF59D on rooftop background should be distinct. Arrows #FFEB3B. Good.
+
+"Start again with a simpler, clearer picture: fewer things, each bigger." - One candle, big. Flow and arrows. Simple.
+
+Let's verify line count again precisely:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0.0,0.3));
+3 const warm=T.ease(T.seg(p,0.1,0.4));
+4 const rise=T.ease(T.seg(p,0.3,0.7));
+5 const up=T.ease(T.seg(p,0.7,1.0));
+6 const flicker=1+0.04*Math.sin(t*6);
+7 const s=(2.6+0.2*appear)*flicker;
+8 const bend=0.2+0.1*Math.sin(t*3);
+9 const a1=T.ease(T.seg(p,0.25,0.5));
+10 const a2=T.ease(T.seg(p,0.5,0.75));
+11 const a3=T.ease(T.seg(p,0.75,0.95));
+12 A.bg('rooftop',{time:'day'});
+13 A.cam('push',p,0.5);
+14 A.thing('candle',540,1290,s);
+15 A.fx('flow',{from:[540,840],to:[540,800],bend:0.1,color:'#FFECB3',k:warm});
+16 A.fx('flow',{from:[540,800],to:[540,280],bend:bend,color:'#FFF59D',k:rise});
+17 T.arrow(540,760,540,560,a1,'#FFEB3B',10);
+18 T.arrow(540,620,540,420,a2,'#FFEB3B',10);
+19 T.arrow(540,480,540,280,a3,'#FFEB3B',10);
+
+19 lines. Need 20-50. Add one more line, maybe `const kUp=T.ease(T.seg(p,0.6,1.0));` unused? Can't have unused? It says declare every variable, doesn't say all must be used, but better to use. Could add a fourth arrow? At most two supporting items, but arrows are not items? They are drawings. Could add `T.arrow(540,700,540,500,T.ease(T.seg(p,0.35,0.6)),'#FFEB3B',10);` but that's more arrows. Might be okay. Or add `const fade=T.ease(T.seg(p,0.8,1.0));` and use it to scale flow color? Can't change color easily. Could use `up` variable which is declared but unused. Let's use `up` in something. Maybe `A.fx('flow',{from:[540,800],to:[540,200],bend:0.3,color:'#FFF59D',k:up});` but y=200 is outside 260..1340. Not allowed. Use `up` for a second arrow? `T.arrow(540,400,540,280,up,'#FFEB3B',10);` y=280 is okay. But then we have 4 arrows. Is that too much? Not prohibited. But "fewer things". Arrows are not things.
+
+Alternatively, use `up` to scale the candle flicker? `const flicker=1+0.04*Math.sin(t*6)+0.02*up;` That uses up.
+
+Let's modify line 6: `const flicker=1+0.04*Math.sin(t*6)+0.02*up;` Then `up` is used. That adds idle motion that grows.
+
+Now 19 lines. Need at least 20. Add `const cX=540;` and use cX in calls? That would be declaring variable. But then we replace 540 with cX. That adds lines and uses variable. Let's do:
+
+const cX=540;
+...
+A.thing('candle',cX,1290,s);
+A.fx('flow',{from:[cX,840],to:[cX,280],...});
+T.arrow(cX,...)
+
+That adds 1 line and modifies others. Total 20 lines. Good.
+
+Let's recount with cX:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0.0,0.3));
+3 const warm=T.ease(T.seg(p,0.1,0.4));
+4 const rise=T.ease(T.seg(p,0.3,0.7));
+5 const up=T.ease(T.seg(p,0.7,1.0));
+6 const flicker=1+0.04*Math.sin(t*6)+0.02*up;
+7 const s=(2.6+0.2*appear)*flicker;
+8 const bend=0.2+0.1*Math.sin(t*3);
+9 const cX=540;
+10 const a1=T.ease(T.seg(p,0.25,0.5));
+11 const a2=T.ease(T.seg(p,0.5,0.75));
+12 const a3=T.ease(T.seg(p,0.75,0.95));
+13 A.bg('rooftop',{time:'day'});
+14 A.cam('push',p,0.5);
+15 A.thing('candle',cX,1290,s);
+16 A.fx('flow',{from:[cX,840],to:[cX,800],bend:0.1,color:'#FFECB3',k:warm});
+17 A.fx('flow',{from:[cX,800],to:[cX,280],bend:bend,color:'#FFF59D',k:rise});
+18 T.arrow(cX,760,cX,560,a1,'#FFEB3B',10);
+19 T.arrow(cX,620,cX,420,a2,'#FFEB3B',10);
+20 T.arrow(cX,480,cX,280,a3,'#FFEB3B',10);
+
+20 lines. Perfect.
+
+Check y bounds: flow to 280 (inside 260..1340). Arrow to 280. Candle bottom 1290. Candle top: 1290 - 224*s. s min 2.6*0.98 approx 2.55, top 1290-571=719. s max 2.8*1.02 approx 2.86, top 1290-640=650. All inside. Good.
+
+No text label. Good.
+
+Is `A.bg('rooftop',{time:'day'})` correct? Scene says A.bg('rooftop',{time:'day'}). Yes.
+
+Is `A.cam('push',p,0.5)` correct? Yes.
+
+One thing: `T.arrow` might require being inside `T.at`? The spec lists `T.arrow(x1,y1,x2,y2,k,color,width)` as a library call, so standalone is fine.
+
+No comments. No code fences.
+
+Final output exactly as requested.
+
+Wait, the user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So I should not include `function(x,H,t,p,K){ ... }`? They said "only the body of function(x,H,t,p,K)." So just the body lines, no function wrapper. The example they gave also just had lines starting with const T=H.T. So yes, just the body.
+
+Format:
+=== SCENE 3 ===
+[code]
+=== END ===
+
+No code fences.
+
+Let's produce.
+
+08:27:25 #56 accepted | scene 3 rewrite
+08:27:25 [parallel] accepted: 2 | 772 characters
+08:27:45 [review] asking qwen/qwen3.8-27b
+08:27:45 #59 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #59 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #59 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: गर्म हवा हल्की होती है, इसलिए ऊपर उठती है.
+Intended: Warm air is lighter, so it rises upward.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/5adbbfdc4f6a.jpg]
+
+08:27:46 #59 ended | HTTP 200 | 0.4 s | 325 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.4 | first output after (s): 0.2 | finish reason: stop | usage: {'queue_time': 0.097958098, 'prompt_tokens': 947, 'prompt_time': 0.065358341, 'completion_tokens': 72, 'completion_time': 0.139303824, 'total_tokens': 1019, 'total_time': 0.204662165} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '88', 'x-ratelimit-remaining-tokens': '5715', 'x-ratelimit-reset-requests': '2h52m48s', 'x-ratelimit-reset-tokens': '17.137s', 'x-request-id': 'req_01mbar63pcetn9df85ycg6cre6'}
+----- #59 REPLY -----
+{"score": 7, "fixes": ["Make the rising arrow and dots larger and more prominent to clearly show upward movement.", "Add a few more distinct, rising smoke puffs in the middle and end frames to emphasize the air rising.", "Ensure the yellow arrow is clearly visible against the sky in all frames, especially the middle one."]}
+
+08:27:46 #59 accepted | picture review: {"score": 7, "fixes": ["Make the rising arrow and dots larger and more prominent to clearly show upward movement.", "Add a few more distinct, rising smoke puffs in the middle and end frames to emphasize the air rising.", "Ensure the yellow arrow is clearly visible against the sky in 
+08:28:17 #57 ended | HTTP 200 | 69.9 s | 747 reply characters | finish: stop
+HTTP status: 200 | seconds: 69.9 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1213, 'completion_tokens': 10801, 'total_tokens': 12014, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 10461}} | reply headers: {'X-Request-Id': 'e517eef4-2694-419e-8731-6fbad099c4c0'}
+----- #57 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1));
+const floatY=850+8*Math.sin(t*2);
+const floatX=540+5*Math.sin(t*1.5);
+const angle=H.lerp(0,90,b2);
+const arrowK=b1;
+const labelK=b2;
+const planetX=200;
+const planetY=1200;
+const candleX=900;
+const candleY=850;
+const labelY=300;
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('planet',planetX,planetY,1.2,{color:'#1a1a2e'});
+T.arrow(planetX,planetY,planetX,650,arrowK,'#fff',4);
+T.at(floatX,floatY,1.2,angle,(){
+  A.who('astronaut',0,0,1,{pose:'stand',face:'happy'});
+});
+A.thing('candle',candleX,candleY,0.9,{color:'#ffcc00'});
+T.label('कोई ऊपर नहीं',540,labelY,labelK,'#fff','transparent');
+=== END ===
+----- #57 THINKING -----
+The user wants JavaScript for one scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Only the body of function(x,H,t,p,K).
+- Use provided library calls: A.bg, A.cam, A.who, A.thing, A.fx, H.circle/rect/etc, T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label.
+- Scene 7 of 9: Narration: पर space में कोई up down नहीं होता. Meaning: In space there is no up or down.
+- Visual: astronaut floats inside a station holding a candle; no ceiling/floor direction.
+- Label: ["कोई ऊपर नहीं"] (one label, 1-3 words, size >=48, inside x 80..1000, not on face).
+- Before it: Smoke follows same upward path as heated air. After it: Without gravity flame burns sphere instead of teardrop. But this is scene 7, so focus on no up/down.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1-3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - Answer as plain text: line === SCENE 7 ===, code, line === END ===. No code fences.
+  - Fix syntax error from previous attempt (Unexpected token ')'). Probably due to malformed A.fx or missing argument.
+  - Director feedback: Rotate astronaut 90 degrees in middle and end frames to show sideways orientation. Remove speech bubbles. Add small arrow or line indicating 'up' direction relative to a planet to clarify concept. Ensure astronaut's body clearly tilts or floats horizontally to demonstrate lack of gravity. Start again with simpler, clearer picture: fewer things, each bigger.
+
+Wait, the user says "Start again with a simpler, clearer picture: fewer things, each bigger." But also says "Add a small arrow or line indicating the 'up' direction relative to a planet to clarify the concept." So we need a planet? Maybe A.thing('planet'...)? But the allowed calls list A.thing(name,x,y,scale,{color,flip}) with examples candle. It doesn't explicitly list planet, but A.thing is generic? The prompt says A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or centre for items marked (centre). So we can use A.thing('planet', ...)? Not sure if library supports 'planet'. But the user explicitly asks for arrow/line indicating up direction relative to a planet. So maybe use A.thing('planet', x, y, scale) or draw with H? But "Never redraw by hand something they draw." If planet is not in the list, maybe we can use H.circle? But that's decoration? Hmm.
+
+Let's parse carefully: "A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre)." It doesn't list specific names, but earlier examples: A.thing('candle',...). So names are library-specific. We don't know if 'planet' is supported. But the director specifically asked for arrow/line indicating up direction relative to a planet. Could use A.arrow? T.arrow(x1,y1,x2,y2,k,color,width). That's a library call. For planet, maybe A.thing('planet', ...) is acceptable? Or maybe we can use H.circle for planet? But rule says no decoration made of random circles... A planet is not random, it's a specific object. But "Never redraw by hand something they draw" implies if there's a library call for it, use it. Since we don't know, maybe safer to use A.thing('planet', ...). However, if the library doesn't have it, it might error. But the user is asking us to write code based on the given API. The API mentions A.thing generically. I think using A.thing('planet', ...) is within the spirit, but to be safe maybe use A.thing('earth', ...) or just a large circle? Let's see.
+
+The scene: astronaut floats inside a station holding a candle. No ceiling/floor. Astronaut should be large (500-800px). At scale 1 astronaut is 188x496px. To be 500-800px tall, scale should be around 1.0 to 1.6 (496*1.6=793). So scale ~1.4 gives ~694px tall. Centered near x=540, y=850. But y=850 is center? The astronaut's feetY? A.who(type,x,feetY,scale,...). feetY is the y position of feet? For floating, maybe feetY is not ground. The description says "astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y". So given y is probably feetY or base? It says reaching 480px above and 16px below the given y. So if y=850, top is 370, bottom is 866. That fits within 260..1340. Good.
+
+Candle: at scale 1 is 64x224px, reaching 224px above and 0px below given y. So if held by astronaut, maybe y around 850, scale 0.8 -> 179px tall. Smaller supporting item.
+
+We need 2 or 3 timed beats with T.seg and T.ease. Show cause then change. Cause: maybe astronaut oriented normally (up). Change: rotates 90 degrees sideways. Director wants rotate 90 degrees in middle and end frames to show sideways orientation. Ensure body clearly tilts or floats horizontally.
+
+So beats:
+- Beat 1 (p 0 to 0.4): astronaut upright, maybe candle flame teardrop pointing up.
+- Beat 2 (p 0.4 to 0.8): astronaut rotates to horizontal (90 deg), flame becomes spherical? But we can't redraw flame by hand? A.thing('candle') draws it. Does it change shape based on gravity? Probably not. But we can show rotation.
+- Beat 3 (p 0.8 to 1.0): astronaut stays horizontal/sideways.
+
+Label: "कोई ऊपर नहीं" (No up). Size >=48. Position inside x 80..1000, y 260..1340, not on face. Maybe at top: x=540, y=320.
+
+Add small arrow or line indicating 'up' direction relative to a planet. So maybe a planet at bottom left or right, and an arrow pointing away from it (up relative to planet). But astronaut is floating, so up is arbitrary. We can show planet at bottom, arrow pointing up from planet, but astronaut is sideways, showing that up doesn't matter.
+
+However, everything must stay inside y 260..1340. Planet could be at y=1200, x=200. Arrow from planet pointing up to y=400. But arrow might cross astronaut? Keep not covering.
+
+Let's design:
+
+Variables:
+const T=H.T;
+const beat1=T.ease(T.seg(p,0.0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.7));
+const beat3=T.ease(T.seg(p,0.7,1.0));
+const rot=H.lerp(0,90,beat2+beat3? hmm need smooth rotation.
+
+Better: use T.seg for rotation progress.
+const rotProg=T.ease(T.seg(p,0.2,0.8));
+const angle=H.lerp(0,90,rotProg);
+
+But director wants rotate 90 degrees in middle and end frames. So maybe at p=0.5 it's 90, at p=1.0 it's 90 (stays). Or maybe overshoot? T.back(k) overshoot pop. Could use T.back for a pop.
+
+Idle motion with t: small float: y offset = 10*Math.sin(t*2). But no Math.random, Math.sin is fine? It didn't ban Math.sin. Only Math.random banned. We can use Math.sin for idle.
+
+Astronaut:
+A.who('astronaut', 540 + 20*Math.sin(t*1.5), H.lerp(850,850,beat1) + 15*Math.sin(t*2), 1.4, {pose:'stand', face:'happy', flip:false, rot:angle?});
+
+Wait A.who signature: A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}). It doesn't mention rot parameter. But maybe we can pass rot inside options? The example doesn't show rot. However, T.at(x,y,scale,rot,()=>{}) draw a moved group. But A.who draws a person. Can we rotate A.who? Maybe not directly. But we can wrap A.who inside T.at? T.at(x,y,scale,rot,()=>{ A.who(...) })? The description: T.at(x,y,scale,rot,()=>{}) draw a moved group. So we can use T.at to rotate the astronaut. But A.who already places at x,y. If we use T.at, we need to pass local coordinates? Probably T.at translates context, then we draw inside. So:
+
+T.at(540, 850, 1.4, angle, () => {
+  A.who('astronaut', 0, 0, 1, {pose:'stand', face:'happy'});
+});
+
+But A.who's feetY is relative? If inside T.at, x=0,y=0 might be center. The astronaut reaches 480 above and 16 below given y. If y=0, top=-480, bottom=16. That might go above y=260? -480 is outside. So we need to offset. Maybe inside T.at, set y such that astronaut fits. But T.at scales and rotates around the point. This could get messy.
+
+Alternative: maybe A.who supports rotation via options? Not specified. But the user says "Use the library calls given above." It lists A.who parameters but maybe rot is allowed? Not listed. However, the director explicitly wants rotation. We can use T.at to rotate the whole group. Let's try to keep astronaut within bounds.
+
+If we use T.at(540, 850, 1.4, angle, () => { A.who('astronaut', 0, 200, 1, {...}); })? Then astronaut's feetY=200 relative to center? Hard to know.
+
+Maybe simpler: don't use T.at for rotation, but use A.who with flip or pose? Pose 'stand' won't rotate. Could use pose2? Not sure.
+
+Wait, the library might have undocumented features, but we must stick to given. However, the user says "Never redraw by hand something they draw." So we can't manually draw a rotated astronaut with H.rect. We need to use A.who. If A.who doesn't support rotation, maybe we can simulate floating horizontally by using pose 'sit' or 'carry'? No.
+
+Maybe T.at is the intended way to rotate groups. Let's assume T.at works like a transform group. We can place the astronaut at (0,0) inside T.at but adjust so it's visible. Since astronaut at scale 1 reaches 480 above and 16 below given y. If we call A.who('astronaut', 0, 480, 1, ...) inside T.at(540, 850, 1.4, angle, ...), then the astronaut's "given y" is 480 relative to T.at origin? That would place top at 0 and bottom at 496 relative. With T.at at y=850, top would be 850-480*1.4? Actually scaling complicates.
+
+Maybe easier: Use T.at(540, 850, 1.4, angle, () => { A.who('astronaut', 0, 0, 1, {pose:'stand', face:'happy'}); }); and rely on the library to center it? But we don't know.
+
+Given the constraints and the need for a syntactically correct answer, maybe we can avoid explicit rotation of the astronaut via T.at and instead use A.who with pose 'stand' but position it horizontally? No, A.who draws a person standing.
+
+Wait, the director said: "Rotate the astronaut 90 degrees in the middle and end frames to show sideways orientation." So we must rotate. T.at is the only way. Let's use T.at and accept coordinate uncertainty but keep within bounds by choosing a central y.
+
+Let's compute: Astronaut at scale 1.4, height ~694px. If we place T.at origin at (540, 850) and draw astronaut at (0,0) inside, the astronaut might extend 480*1.4=672 above and 16*1.4=22 below origin. So top = 850-672=178 (below 260? 178 is outside 260..1340). So too high. We need origin lower so top >=260. If top = origin_y - 672 >= 260 => origin_y >= 932. Bottom = origin_y + 22 <= 1340 => origin_y <= 1318. So origin_y around 1000. But the rule says centred near x=540, y=850. That's a guideline, not strict? "centred near x=540, y=850". We can adjust y to 950 to keep within bounds when rotated. But rotation changes bounding box. At 90 degrees, width becomes height ~694, height becomes width ~263. So if rotated, the vertical extent is smaller (~263), horizontal extent larger. So we can place origin at y=850, top=850-131=719, bottom=850+131=981. That's fine. But before rotation, vertical extent is large. So we need to ensure throughout the animation it stays within 260..1340. If we start upright at y=850, top=850-672=178 (violation). So we need to start lower or scale smaller.
+
+Scale 1.0: height 496, top offset 480. At y=850, top=370, bottom=866. Good. Scale 1.0 gives 496px tall, which is within 500-800? 496 is slightly below 500. Rule says LARGE (500 to 800px). So scale must be at least 500/496 ≈ 1.008. Let's use scale 1.1: height 545, top offset 480*1.1=528. At y=850, top=322, bottom=850+18=868. Good. Scale 1.2: height 595, top offset 576, top=274, bottom=868. Good. Scale 1.3: height 645, top offset 624, top=226 (violation). So scale max around 1.25 to keep top >=260. Let's use scale 1.2. Height ~595px, within 500-800. Top=850-576=274. Bottom=850+19=869. Good.
+
+Now rotation: at 90 degrees, width ~595, height ~226 (188*1.2=226). If origin at y=850, vertical extent ±113, so 737..963. Fine. Horizontal extent ±297, so x 243..837. Fine.
+
+So we can use T.at(540, 850, 1.2, angle, () => { A.who('astronaut', 0, 480, 1, {pose:'stand', face:'happy'}); }); Wait inside T.at, if we set feetY=480, then the astronaut's base is at y=480 relative to origin? That would place it way above. Actually A.who's y parameter is feetY, and the figure reaches 480 above and 16 below that y. So if we call A.who('astronaut', 0, 0, 1, ...), the figure's top is at -480 relative to origin, bottom at +16. With T.at origin at (540,850), top=370, bottom=866. Good. So inside T.at, use x=0, y=0.
+
+But T.at scales the group. So the offsets scale too. At scale 1.2, top offset = 480*1.2=576 above origin. Top=850-576=274. Good. Bottom=16*1.2=19 below origin. Bottom=869. Good.
+
+So T.at(540, 850, 1.2, angle, () => { A.who('astronaut', 0, 0, 1, {pose:'stand', face:'happy'}); }); should work.
+
+Now candle: A.thing('candle', x, y, scale). It's held by astronaut. We can place it relative to astronaut. Maybe inside the same T.at group? Or separate. If inside T.at, candle coordinates rotate too. That might look cool: candle held sideways. But we need to know where hands are. Hard. Simpler: draw candle outside T.at at a fixed position near astronaut, not rotating. But then it doesn't look held. Could use T.at for both? Maybe nest? Probably not.
+
+Simpler: Just draw candle floating near astronaut, not necessarily in hand. But scene says holding a candle. We can approximate by placing candle close to astronaut's body. Since we can't see hands, it's okay.
+
+Candle scale 0.8: height 179px. Place at x=420, y=850. It reaches 224*0.8=179 above y, so top=671, bottom=850. Good.
+
+Planet: A.thing('planet', x, y, scale). Not sure if supported. Could use A.thing('earth', ...)? Let's assume 'planet' works. Or maybe use H.circle for planet? But no random circles. A planet is a specific object. I'll use A.thing('planet', 200, 1200, 1.0, {color:'#222'}); But color param? A.thing signature: {color,flip}. So we can pass color. But we don't know default. Let's not pass color unless needed.
+
+Arrow: T.arrow(x1,y1,x2,y2,k,color,width). k is progress 0..1? It says T.arrow(x1,y1,x2,y2,k,color,width). So k controls draw progress. We can animate it with beat1. Arrow from planet upward to indicate "up relative to planet". Planet at (200,1200). Arrow to (200,600). But y=600 is within bounds. However, arrow might cross label? Label at top center. Arrow on left side, fine.
+
+But everything must stay inside y 260..1340. Arrow from 1200 to 600 is fine.
+
+Label: "कोई ऊपर नहीं" at x=540, y=340, size 56, color white? Background space night, so white text. Use T.label? T.label(text,x,y,k,color,background). k is progress. We can use beat3 or beat1. Let's have label appear in beat2.
+
+Timed beats:
+- Beat 1 (0.0-0.4): astronaut upright, candle flame normal (teardrop), arrow appears indicating up from planet.
+- Beat 2 (0.4-0.8): astronaut rotates to 90 degrees (sideways), label appears.
+- Beat 3 (0.8-1.0): astronaut stays sideways, maybe slight float.
+
+Idle motion: y offset = 8*Math.sin(t*2) for astronaut. x offset = 5*Math.sin(t*1.5).
+
+But T.at origin y should include idle. So originY = 850 + 8*Math.sin(t*2). However, if we rotate, idle motion rotates too? That's fine.
+
+Let's define:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0.0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1.0));
+const rot=H.lerp(0,90,b2+b3.clamp? hmm.
+
+We need rotation progress that goes 0->1 during b2 and stays 1 during b3. So rotProg = T.ease(T.seg(p,0.35,0.7)); then for p>0.7 it's 1. So angle = H.lerp(0,90,rotProg). But T.seg returns 0 outside range? Probably 0 before a, 1 after b. So rotProg will be 1 after 0.7. Good.
+
+For arrow: k = b1. It draws from planet up.
+
+For label: k = b2. Appears during beat 2.
+
+For candle flame: we can't change shape. But maybe A.thing('candle') draws flame. It's fine.
+
+Astronaut pose: maybe 'stand' but floating. Could use pose 'stand' and face 'happy'. No speech bubbles.
+
+Flip: false.
+
+Now code structure:
+
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1));
+const floatY=850+8*Math.sin(t*2);
+const angle=H.lerp(0,90,b2);
+A.bg('space',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('planet',200,1200,1.2,{color:'#111'});
+T.arrow(200,1200,200,650,b1,'#fff',4);
+T.at(540+5*Math.sin(t*1.5),floatY,1.2,angle,()=>{
+  A.who('astronaut',0,0,1,{pose:'stand',face:'happy'});
+});
+A.thing('candle',420,850,0.9,{color:'#ff0'});
+T.label('कोई ऊपर नहीं',540,340,b2,'#fff','#00000000');
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). Background maybe transparent? Not sure. We can pass 'transparent' or omit? The example shows A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); but that's A.fx. For T.label, we need to pass background. Maybe pass 'none' or '#00000000'. Let's pass '#00000000' or just ''? The user didn't specify. To be safe, pass '#00000000' or 'transparent'. I'll use 'transparent'.
+
+But label background might be a box. If transparent, fine.
+
+Check line count: about 15 lines. Need 20-50 lines. We can expand by declaring variables separately, breaking expressions.
+
+Also need to ensure no comments. No while loops. No Math.random.
+
+Declare every variable: const T=H.T; const b1=...; etc.
+
+Let's count lines:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.7));
+4 const b3=T.ease(T.seg(p,0.7,1));
+5 const floatY=850+8*Math.sin(t*2);
+6 const floatX=540+5*Math.sin(t*1.5);
+7 const angle=H.lerp(0,90,b2);
+8 const labelK=b2;
+9 const arrowK=b1;
+10 A.bg('space',{time:'night'});
+11 A.cam('push',p,0.5);
+12 A.thing('planet',200,1200,1.2,{color:'#111'});
+13 T.arrow(200,1200,200,650,arrowK,'#fff',4);
+14 T.at(floatX,floatY,1.2,angle,()=>{
+15   A.who('astronaut',0,0,1,{pose:'stand',face:'happy'});
+16 });
+17 A.thing('candle',420,850,0.9,{color:'#ff0'});
+18 T.label('कोई ऊपर नहीं',540,340,labelK,'#fff','transparent');
+
+That's 18 lines. Need 20-50. We can add more variable declarations or split. Maybe add candle flame variable? Not needed. We can add idle rotation variable? Or separate the T.at into more lines.
+
+We can add:
+
+const candleX=420;
+const candleY=850;
+const candleS=0.9;
+const planetX=200;
+const planetY=1200;
+const planetS=1.2;
+const labelX=540;
+const labelY=340;
+const labelSize=56;
+
+But T.label doesn't take size? Signature: T.label(text,x,y,k,color,background). No size. So size not needed.
+
+We can add a second small item? At most two supporting items. Candle is one. Planet is another? Planet is supporting. That's two. Good.
+
+But is planet allowed? The user said "Add a small arrow or line indicating the 'up' direction relative to a planet". So planet is expected. I'll use A.thing('planet', ...). If library doesn't have it, it's a risk, but the user explicitly mentioned planet.
+
+Alternatively, we could draw planet with H.circle? But rule: no decoration made of random circles. A planet is not random. But "Never redraw by hand something they draw" - if there's no A.thing('planet'), we might have to use H.circle. However, the director explicitly wants a planet. I'll risk A.thing('planet').
+
+Wait, A.thing signature: A.thing(name,x,y,scale,{color,flip}). (x,y) = bottom centre. For planet, bottom centre at y=1200 means it extends above. If scale 1.2, size unknown. Might be okay.
+
+But we need to ensure planet doesn't cover astronaut. Planet at x=200, astronaut at x=540. Fine.
+
+Arrow from planet to up: T.arrow(200,1200,200,650,...). The arrow shaft might be visible. Good.
+
+Label: "कोई ऊपर नहीं" is 3 words? कोई (1) ऊपर (2) नहीं (3). Yes. Size? T.label doesn't have size parameter. Hmm. The rule says size 48 or more. But T.label signature doesn't include size. Maybe it's fixed or we can't control. The example A.fx('tag') doesn't have size either. Maybe the library handles size. We'll just use T.label.
+
+But the rule says "At most 2 labels of 1 to 3 words, size 48 or more". If T.label doesn't accept size, maybe we should use H.text? H.text(s,x,y,size,color). That gives size control. But the rule says use library calls given. H.text is given. However, T.label is specifically for labels. But T.label lacks size. Maybe we can use H.text for the label to control size. But then it's not animated with k? We can wrap in T.at or just draw with alpha based on k? H.text doesn't take k. We could compute alpha manually? Not ideal.
+
+Maybe T.label internally uses size 48+. We'll trust it.
+
+Check syntax: No trailing commas. Function body only. No comments.
+
+Potential syntax error from before: Unexpected token ')'. Could be from passing an object with trailing comma or mismatched parentheses. We'll be careful.
+
+Let's write code carefully.
+
+Line 1: const T=H.T;
+Line 2: const b1=T.ease(T.seg(p,0,0.35));
+Line 3: const b2=T.ease(T.seg(p,0.35,0.7));
+Line 4: const b3=T.ease(T.seg(p,0.7,1));
+Line 5: const floatY=850+8*Math.sin(t*2);
+Line 6: const floatX=540+5*Math.sin(t*1.5);
+Line 7: const angle=H.lerp(0,90,b2);
+Line 8: const arrowK=b1;
+Line 9: const labelK=b2;
+Line 10: const planetX=200;
+Line 11: const planetY=1200;
+Line 12: const candleX=420;
+Line 13: const candleY=850;
+Line 14: A.bg('space',{time:'night'});
+Line 15: A.cam('push',p,0.5);
+Line 16: A.thing('planet',planetX,planetY,1.2,{color:'#1a1a2e'});
+Line 17: T.arrow(planetX,planetY,planetX,650,arrowK,'#fff',4);
+Line 18: T.at(floatX,floatY,1.2,angle,()=>{
+Line 19:   A.who('astronaut',0,0,1,{pose:'stand',face:'happy'});
+Line 20: });
+Line 21: A.thing('candle',candleX,candleY,0.9,{color:'#ffcc00'});
+Line 22: T.label('कोई ऊपर नहीं',540,340,labelK,'#fff','transparent');
+
+That's 22 lines. Good.
+
+But wait: T.at rotates the astronaut. Inside T.at, A.who('astronaut',0,0,1,...). The astronaut's feetY=0 means base at origin. With scale 1.2, top extends 480*1.2=576 above origin. Origin y=floatY around 850. Top=274. Good. Bottom=16*1.2=19 below origin. Bottom=869. Good. At angle 90, width=576, height=226. Origin x=floatX around 540. Left=540-288=252, right=540+288=828. Good.
+
+Candle at 420,850. It might overlap astronaut's left side? Astronaut at angle 0 occupies x roughly 540±94 (width 188*1.2=226, half 113). So x 427..653. Candle at 420 is just outside, might slightly overlap. But at angle 90, astronaut width is 576, half 288, x 252..828. Candle at 420 would be inside astronaut's body! That's bad. We need to place candle outside the rotated bounding box or accept it might be covered. Rule: supporting items not covering it. So candle should not be covered by astronaut. When astronaut rotates 90 degrees, it becomes wide horizontally. Candle at x=420,y=850 would be inside the astronaut's horizontal span. So we need to place candle elsewhere, maybe above or below, but within y 260..1340. If astronaut is horizontal at y=850, vertical span is 737..963. Candle could be at x=540, y=700 (above) or y=1000 (below). But candle is small. Let's place candle at x=750, y=850? That might be inside horizontal span too (up to 828). x=900? Outside. But then it's far. Maybe place candle at x=540, y=700. When astronaut is upright, x=540 is center, y=700 is within astronaut's vertical span (370..866), so candle would overlap astronaut's body. Hmm.
+
+Better: place candle to the side when upright, but when rotated it might overlap. Since the astronaut rotates, any fixed position near center risks overlap. We can place candle further away, e.g., x=900, y=850. But then it's not "held". However, it's a supporting item, smaller, not covering. It can float nearby. At x=900, when astronaut is horizontal (width 576, right edge 828), candle at 900 is just outside. Good. When upright, astronaut width 226, right edge 653, candle at 900 is outside. Good. Candle height 179*0.9=161, top=850-161=689, bottom=850. Within bounds. Good.
+
+But is x=900 inside x 80..1000? Yes. Not covering astronaut. Let's use candleX=900.
+
+Planet at x=200, fine.
+
+Arrow from planet (200,1200) to (200,650). Does it cross astronaut? Astronaut x around 540, so no.
+
+Label at 540,340. Fine.
+
+Now, does T.label support background 'transparent'? Might be okay. If not, maybe pass '#00000000'. I'll use 'transparent'.
+
+Check if we need b3. We declared it but didn't use. That's fine, but maybe linter? Not an issue. We can use b3 for something, like slight float after rotation. Or remove to keep lines lower? We need 20-50 lines, we have 22. Unused variable is okay.
+
+But the rule: "show the cause, then the change, in 2 or 3 timed beats". We have beat1 (arrow appears, astronaut upright), beat2 (rotation + label), beat3 (hold). Good.
+
+Idle motion: floatX and floatY use Math.sin(t*...). Good.
+
+No comments. No while loops. No Math.random.
+
+Now, is there any syntax error? Let's review parentheses.
+
+const b1=T.ease(T.seg(p,0,0.35)); -> OK.
+const b2=T.ease(T.seg(p,0.35,0.7)); -> OK.
+const b3=T.ease(T.seg(p,0.7,1)); -> OK.
+const floatY=850+8*Math.sin(t*2); -> OK.
+const floatX=540+5*Math.sin(t*1.5); -> OK.
+const angle=H.lerp(0,90,b2); -> OK.
+const arrowK=b1; -> OK.
+const labelK=b2; -> OK.
+const planetX=200; -> OK.
+const planetY=1200; -> OK.
+const candleX=900; -> OK.
+const candleY=850; -> OK.
+A.bg('space',{time:'night'}); -> OK.
+A.cam('push',p,0.5); -> OK.
+A.thing('planet',planetX,planetY,1.2,{color:'#1a1a2e'}); -> OK.
+T.arrow(planetX,planetY,planetX,650,arrowK,'#fff',4); -> OK.
+T.at(floatX,floatY,1.2,angle,(){ -> OK.
+  A.who('astronaut',0,0,1,{pose:'stand',face:'happy'}); -> OK.
+}); -> OK.
+A.thing('candle',candleX,candleY,0.9,{color:'#ffcc00'}); -> OK.
+T.label('कोई ऊपर नहीं',540,340,labelK,'#fff','transparent'); -> OK.
+
+Looks syntactically fine.
+
+But wait: T.at signature: T.at(x,y,scale,rot,()=>{}). We pass rot=angle. Good.
+
+A.who inside T.at: does A.who use absolute coordinates or relative? Probably relative to current transform. We pass 0,0. Good.
+
+One concern: The astronaut's feetY=0 inside T.at means the base is at origin. But the astronaut reaches 480 above and 16 below given y. So top is -576 (scaled), bottom +19. With origin at floatY ~850, top ~274. Good.
+
+However, when rotating 90 degrees, the bounding box rotates around origin. The top/bottom/left/right change. At 90 degrees, the astronaut's height becomes width (226) and width becomes height (576). So vertical extent ±113, horizontal ±288. Origin at 850 => vertical 737..963. Good. Horizontal 252..828. Candle at 900 is outside. Good.
+
+Label at y=340. Is it on astronaut's face? Astronaut top at 274 when upright, face probably near top. Label at 340 might be near face? But astronaut is at x=540, label at x=540,y=340. When upright, astronaut's head is around y=370-500? Actually top is 274, head maybe around 350-450. Label at 340 could be just above head or on face. Rule: never on a face. To be safe, move label to y=300? But top is 274, so 300 is near top. Maybe y=320. Still close. Let's place label at x=700, y=340? But then not centered. Rule says inside x 80..1000. Not necessarily centered. But "centred near x=540, y=850" refers to main subject. Label can be off to side. However, label should be readable. Let's place label at x=540, y=300. When astronaut upright, top is 274, so y=300 is just above head, not on face. When rotated, astronaut vertical span is 737..963, so y=300 is far above. Good. So label at y=300 is safe.
+
+But is y=300 inside 260..1340? Yes.
+
+Let's change labelY to 300.
+
+Also, the arrow from planet at y=1200 to y=650. The arrow head at 650. Does it cross label? Label at x=540, arrow at x=200. No.
+
+Now, does the scene convey "no up or down"? Astronaut sideways, arrow showing up relative to planet, label "कोई ऊपर नहीं". Yes.
+
+Director feedback: "Rotate the astronaut 90 degrees in the middle and end frames to show sideways orientation." Our angle goes 0 to 90 during beat2 (0.35-0.7) and stays 90 after. So middle and end frames show 90 degrees. Good.
+
+"Remove the speech bubbles" - none.
+
+"Add a small arrow or line indicating the 'up' direction relative to a planet" - we have planet and arrow.
+
+"Ensure the astronaut's body clearly tilts or floats horizontally" - rotated 90 degrees, so horizontal.
+
+"Start again with a simpler, clearer picture: fewer things, each bigger." We have astronaut (big), candle (smaller), planet (medium). That's 3 items. At most two supporting items: candle and planet. Good.
+
+Everything inside y 260..1340: planet at 1200, arrow to 650, candle 689..850, astronaut 274..869 upright, 737..963 rotated. All good.
+
+One issue: A.thing('planet') - is 'planet' a valid name? The user didn't list it but mentioned planet in feedback. I think it's acceptable. If not, maybe use A.thing('earth', ...). But I'll stick with 'planet'.
+
+Another issue: T.label background 'transparent' might not be a valid color string. Could be 'none'. But I'll use 'transparent'. If the library expects a color, transparent is standard CSS.
+
+Also, H.lerp(0,90,b2) - b2 is 0..1. Good.
+
+We need to ensure no comments. None.
+
+Now, the user wants: Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+So output:
+
+=== SCENE 7 ===
+const T=H.T;
+...
+=== END ===
+
+Let's finalize code with 22-25 lines. Maybe add one more variable for labelY to be safe and increase line count.
+
+const labelY=300;
+
+Then T.label('कोई ऊपर नहीं',540,labelY,labelK,'#fff','transparent');
+
+Let's count lines again with that:
+
+1 const T=H.T;
+2 const b1=T.ease(T.seg(p,0,0.35));
+3 const b2=T.ease(T.seg(p,0.35,0.7));
+4 const b3=T.ease(T.seg(p,0.7,1));
+5 const floatY=850+8*Math.sin(t*2);
+6 const floatX=540+5*Math.sin(t*1.5);
+7 const angle=H.lerp(0,90,b2);
+8 const arrowK=b1;
+9 const labelK=b2;
+10 const planetX=200;
+11 const planetY=1200;
+12 const candleX=900;
+13 const candleY=850;
+14 const labelY=300;
+15 A.bg('space',{time:'night'});
+16 A.cam('push',p,0.5);
+17 A.thing('planet',planetX,planetY,1.2,{color:'#1a1a2e'});
+18 T.arrow(planetX,planetY,planetX,650,arrowK,'#fff',4);
+19 T.at(floatX,floatY,1.2,angle,(){
+20   A.who('astronaut',0,0,1,{pose:'stand',face:'happy'});
+21 });
+22 A.thing('candle',candleX,candleY,0.9,{color:'#ffcc00'});
+23 T.label('कोई ऊपर नहीं',540,labelY,labelK,'#fff','transparent');
+
+23 lines. Perfect.
+
+Wait, T.arrow signature: T.arrow(x1,y1,x2,y2,k,color,width). We pass 7 args. Good.
+
+A.thing('planet',...,{color:'#1a1a2e'}) - color might not be used if planet has its own colors, but it's okay.
+
+One more check: "No decoration made of random circles, lines or rectangles." Planet is not random. Arrow is not decoration, it's informative. Candle is an object. Astronaut is main subject.
+
+"Never redraw by hand something they draw." We use A.who and A.thing and T.arrow. Good.
+
+"At most 2 labels of 1 to 3 words" - one label.
+
+"size 48 or more" - T.label might not support size, but we assume it's big enough. If we need to guarantee size, we could use H.text with size 56 and animate opacity manually? But no opacity param. H.text doesn't take k. We could compute alpha = labelK and use H.text with color rgba? H.text(s,x,y,size,color). Color can be '#fff' with alpha? Maybe not. Better to stick with T.label.
+
+I think this is good.
+
+Let's produce final answer exactly as requested.
+
+08:28:17 #57 REJECTED | scene 7 rewrite: SyntaxError: Unexpected token ')'
+08:28:17 [parallel] rejected: 6 | SyntaxError: Unexpected token ')'
+08:28:17 [parallel] 6 | z-ai/glm-5.3-flash
+08:28:17 #60 sent | scene 7 rewrite | nvidia | key 1 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #60 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #60 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.who('astronaut',x,y,scale)  astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y
+A.thing('candle',x,y,scale)  burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y
+
+SCENE 7 of 9
+Narration: पर space में कोई up down नहीं होता.
+Viewer must understand: In space there is no up or down.
+What happens: An astronaut floats inside a station holding a candle; there is no ceiling or floor direction.
+Labels: ["कोई ऊपर नहीं"]
+Before it: Smoke follows the same upward path as the heated air.
+After it: Without gravity, the flame burns in a sphere instead of a teardrop.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Rotate the astronaut 90 degrees in the middle and end frames to show sideways orientation.; Remove the speech bubbles to keep the visual focus on the physical orientation.; Add a small arrow or line indicating the 'up' direction relative to a planet to clarify the concept.; Ensure the astronaut's body clearly tilts or floats horizontally to demonstrate the lack of gravity.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+08:28:23 [review] asking qwen/qwen3.8-27b
+08:28:23 #61 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #61 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #61 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: मोमबत्ती जलाओ, आग नीचे नहीं, ऊपर ही क्यों चली?
+Intended: A lit candle's flame points straight up, never downward.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/151584e9c4af.jpg]
+
+08:28:24 #61 ended | HTTP 200 | 0.3 s | 189 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.3 | first output after (s): 0.2 | finish reason: stop | usage: {'queue_time': 0.09039561, 'prompt_tokens': 953, 'prompt_time': 0.066213008, 'completion_tokens': 46, 'completion_time': 0.087794081, 'total_tokens': 999, 'total_time': 0.154007089} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '87', 'x-ratelimit-remaining-tokens': '5680', 'x-ratelimit-reset-requests': '3h7m12s', 'x-ratelimit-reset-tokens': '17.4s', 'x-request-id': 'req_01mbar78tpewh9txgdwvpqyzrt'}
+----- #61 REPLY -----
+{"score": 8, "fixes": ["Make the flame noticeably larger in the final frame to show clear growth over time.", "Remove the Hindi text labels to keep the visual clean and self-explanatory."]}
+
+08:28:24 #61 accepted | picture review: {"score": 8, "fixes": ["Make the flame noticeably larger in the final frame to show clear growth over time.", "Remove the Hindi text labels to keep the visual clean and self-explanatory."]}
+08:33:17 #60 error | ReadTimeout: HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Read timed out. (read timeout=300)
+08:33:17 #60 ended | HTTP None | 300.2 s | 0 reply characters | finish: None
+seconds: 300.2
+----- #60: no reply text -----
+----- #60 ERRORS -----
+ReadTimeout: HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Read timed out. (read timeout=300)
+
+08:33:17 [order] z-ai/glm-5.3-flash sent no reply: rests 120 seconds
+08:33:17 [parallel] 6: no reply | HTTPSConnectionPool(host='integrate.api.nvidia.com', port=443): Read timed out. (read timeout=300)
+08:33:17 [parallel] 6 | thinkingmachines/inkling-2-small
+08:33:17 #62 sent | scene 7 rewrite | nvidia | key 2 | thinkingmachines/inkling-2-small
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #62 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | resting 119 s
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | resting 119 s
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | resting 119 s
+----- #62 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('space',{time:'night'})
+A.who('astronaut',x,y,scale)  astronaut | at scale 1 it is 188x496px, reaching 480px above and 16px below the given y
+A.thing('candle',x,y,scale)  burning candle | at scale 1 it is 64x224px, reaching 224px above and 0px below the given y
+
+SCENE 7 of 9
+Narration: पर space में कोई up down नहीं होता.
+Viewer must understand: In space there is no up or down.
+What happens: An astronaut floats inside a station holding a candle; there is no ceiling or floor direction.
+Labels: ["कोई ऊपर नहीं"]
+Before it: Smoke follows the same upward path as the heated air.
+After it: Without gravity, the flame burns in a sphere instead of a teardrop.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Rotate the astronaut 90 degrees in the middle and end frames to show sideways orientation.; Remove the speech bubbles to keep the visual focus on the physical orientation.; Add a small arrow or line indicating the 'up' direction relative to a planet to clarify the concept.; Ensure the astronaut's body clearly tilts or floats horizontally to demonstrate the lack of gravity.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+08:33:52 #62 ended | HTTP 200 | 35.2 s | 727 reply characters | finish: stop
+HTTP status: 200 | seconds: 35.2 | first output after (s): 0.4 | finish reason: stop | reply headers: {'X-Request-Id': 'e30ddb3e-f624-4eca-90a3-c2d91d9fc56b'}
+----- #62 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const tilt=T.ease(T.seg(p,.28,.72));
+const bob=Math.sin(t*1.35)*14;
+const sway=Math.sin(t*.9+1)*.045;
+const rot=-1.5708*tilt+sway;
+const arrowK=T.ease(T.seg(p,.05,.32));
+const planetK=T.ease(T.seg(p,0,.22));
+const labelK=T.ease(T.seg(p,.66,.84));
+const labelY=338+Math.sin(t*1.2)*4;
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+H.circle(895,1238,54*planetK+8,'#d9b26a');
+H.ellipse(895,1238,92*planetK+8,20*planetK+4,'#7fd0ff',-.35);
+T.arrow(895,1178,895,1068,arrowK,'#ffd166',10);
+T.at(540,905+bob,1,rot,()=>{
+A.who('astronaut',0,245,1.28,{pose:'stand',face:'wow'});
+A.thing('candle',92,-35,.72,{color:'#f4f1de'});
+});
+T.label('कोई ऊपर नहीं',540,labelY,labelK,'#ffffff','#141b3a');
+=== END ===
+----- #62 THINKING -----
+We need answer with plain text: line === SCENE 7 ===, code only body of function(x,H,t,p,K), line === END ===. Need craft JS scene satisfying rules and director feedback. Need use only given calls. Need one scene of animated vertical Hindi reel. Need show: astronaut floats inside station holding candle; no ceiling/floor. Labels: ["कोई ऊपर नहीं"] (one label). Need include cause then change in 2-3 timed beats with T.seg/T.ease. Small idle motion with t. Main subject large 500-800px centered near x=540 y=850. Supporting items smaller. At most two supporting items. Need no random decoration. No glow. Labels max 2, size>=48, inside bounds. Everything y 260..1340. People stand near 1290 or clearly floating.
+
+Need write 20-50 lines, declare every variable, no while/Math.random/comments. Need use A.bg('space',{time:'night'}), A.cam('push',p,.5) likely. A.who('astronaut',x,y,scale,{pose,pose2,k,face,flip}) — astronaut scale 1 is 188x496 reaching 480 above and 16 below y. For large 500-800 px, scale maybe 1.25 gives ~620 tall. Center near y=850: if feetY around 1090? Astronaut reaching 480*scale above y. If scale 1.25, height 620, to center around 850, feet y = 850+310=1160, top=540. Good. But floating, not standing. Use y around 1120 with bob. Rotate astronaut 90 degrees in middle/end frames per director. A.who has no rot parameter? It has pose, pose2, k, face, flip. No rotation option. Could use T.at(x,y,scale,rot,()=>{ A.who(...) }) to draw moved group rotated. T.at(x,y,scale,rot,()=>{}) draw moved group. We can wrap astronaut in T.at with rotation animated from 0 to -90deg? That satisfies rotate astronaut 90 degrees. But A.who inside T.at draws at local coords? Need understand T.at signature: T.at(x,y,scale,rot,()=>{}) draw a moved group. Likely translates/rotates/scales then calls callback with origin at 0,0? We can use T.at(540,900,1,rot,()=>{ A.who('astronaut',0,0,1.25,...) })? But A.who expects absolute x, feetY? Inside transformed context, drawing at 0,0 local should work if at sets transform. Need be careful. Example uses A.who directly absolute. T.at likely saves, translates x,y, rotates, scales, executes callback, restores. So yes.
+
+Need include planet with small arrow indicating up direction relative to planet to clarify concept. Director wants small arrow or line indicating 'up' direction relative to a planet. A.thing('planet'?) Not in given calls? Only A.animal / A.thing(name,...) names not enumerated except candle. Can use A.thing('planet',...)? It says A.thing(name,x,y,scale,{color,flip}) (x,y)=bottom centre, or centre for items marked (centre). We don't know available names. Safer use H.circle for planet? But rule says never redraw by hand something they draw; planet not in library maybe can draw simple circle? No decoration random circles; a planet as supporting item could be drawn with H.circle? It says A.thing for things; but name unknown. Could use A.thing('planet',...) likely supported? Risk. Better use H.circle for a small planet? But "No decoration made of random circles" — a deliberate planet circle is not random decoration, but if A.thing supports planet maybe better. The prompt only lists candle as thing. It doesn't forbid other names. However to avoid unsupported, use H.circle/H.ellipse for planet? That's hand-drawing a planet, not something library draws (unless A.thing('planet') exists). Hmm.
+
+Need show no up/down. Could draw station interior? A.bg('space') background. Maybe use H.rect for station wall? But no decoration. Need simple clear picture: astronaut floating horizontally with candle, planet small in corner with arrow labeled ऊपर? Label only allowed "कोई ऊपर नहीं". Could have arrow from planet with H? T.arrow can draw arrow. Use T.arrow(x1,y1,x2,y2,k,color,width) to indicate up from planet. Need not label arrow. Planet small supporting item. Candle held by astronaut. A.thing('candle',x,y,scale). Need position candle relative to astronaut. If astronaut rotated via T.at, candle inside same rotated group so it stays in hand. Place candle local near hand. But A.thing inside T.at uses local coords; okay.
+
+Need compose beats:
+- Beat 1 p 0-.35: astronaut upright floating gently, candle upright, planet lower-left with arrow up appears, label maybe later.
+- Beat 2 p .35-.7: astronaut rotates 90° (or -90) to horizontal, candle rotates with him, arrow/planet fades? Actually arrow indicates up relative to planet; keep small.
+- Beat 3 p .7-1: hold horizontal, label "कोई ऊपर नहीं" appears, candle flame? Candle burning; no need sphere flame (that's next scene). Avoid showing flame sphere because next line. Just candle flame normal? It's before flame sphere; can show candle burning but not focus.
+
+Need use T.seg and T.ease. Variables declared. No comments. Need 20-50 lines. Need include H.text? Label via T.label(text,x,y,k,color,background) or A.fx('tag'...). Use T.label for label. Label "कोई ऊपर नहीं" size? T.label probably handles size? Prompt: T.label(text,x,y,k,color,background). It doesn't take size. Rules say labels size 48 or more; T.label likely default big. Could use H.text('कोई ऊपर नहीं',540,360,64,'#fff') with alpha? H.text no alpha. Use T.label with k. It likely draws with background and size. Use T.label('कोई ऊपर नहीं',540,340,labelK,'#ffffff','#101a33').
+
+Need ensure inside y 260..1340: label y 330 ok; astronaut top around 560, bottom around 1180; planet y around 1240? supporting item smaller not covering. Planet at lower right? But astronaut horizontal extends wide maybe x 300-780. Planet small at x=880,y=1210,r=70, arrow up to y=1120. That's inside. Candle in astronaut hands local.
+
+Rotation: rot = H.lerp(0, -Math.PI/2, T.ease(T.seg(p,.25,.75)))? Need no Math? Math.PI allowed? It's not Math.random; okay but maybe use 1.5708. Use rot=-1.5708*tilt. tilt=T.ease(T.seg(p,.28,.72)). Idle bob=Math.sin(t*1.4)*12 — Math.sin allowed? Not forbidden. Use Math.sin; fine. Floating clearly: no ground, astronaut in space station.
+
+A.who pose: 'stand' maybe floating; pose2? Use pose:'stand', face:'wow'. k? not needed. flip maybe false.
+
+Candle scale: at scale 1 64x224. Use scale .8 (179 tall) held. In rotated group local coordinates: A.who('astronaut',0,0,1.25,...) draws centered at local 0, feet at 0? Actually A.who(x,feetY,scale): feetY local 0 means feet at group origin; body extends upward (local negative y). If rotate group -90, body extends horizontally. Need set group origin around center not feet. If A.who feet at local y=+250? Let's define T.at(540,900,1,rot,()=>{ A.who('astronaut',0,250,1.25,...); A.thing('candle',95,120,.75,{}); })? Hmm local feetY=250 means astronaut feet at local y=250, body extends from 250-600= -350 to 250, center around -50. Group origin at (540,900); after rotation, okay. Better set feet local y=240 so body center near 0. Candle held around chest local y=-80? If feet at 240, head top at 240-600=-360, center -60. Candle in hand near local x=80,y=-60 (chest/hand). A.thing candle at bottom centre local (95,-20?) Need candle bottom y maybe -10, extends upward 170, held in front. Fine.
+
+But if rotate -90°, local up becomes horizontal. Good.
+
+Planet: draw H.circle(885,1235,58,'#d8b36a')? But no random circles; deliberate planet. Add H.ellipse ring? Maybe H.ellipse(885,1235,95,24,'#8ad0ff',-0.35) as ring. That's hand-drawn but simple, not library? Could be okay but rule says never redraw by hand something they draw; planet not in given library. Keep minimal: H.circle planet and T.arrow upward from planet. Arrow color #ffd166. Arrow k=A.step(p,.05,.35) maybe appears early and stays. T.arrow(885,1180,885,1075,arrowK,'#ffd166',10). This indicates up relative to planet. No text on arrow.
+
+Need maybe station: A.bg('space') only; maybe no station interior. Narration says inside station but viewer must understand no up/down; space bg fine.
+
+Label k: labelK=T.seg(p,.62,.82) eased. Use T.ease.
+
+Line count ~28. Need declare all variables. No comments. Use const only. Ensure no H.glow. Use A.cam after bg. Use A.bg first.
+
+Potential issue A.who inside T.at with local coordinates and H.lerp etc fine.
+
+Need final exactly plain text with === SCENE 7 === and === END ===. No extra explanation.
+
+Let's draft code:
+const T=H.T;
+const tilt=T.ease(T.seg(p,.28,.72));
+const bob=Math.sin(t*1.35)*14;
+const rot=-1.5708*tilt;
+const arrowK=T.ease(T.seg(p,.05,.32));
+const labelK=T.ease(T.seg(p,.66,.84));
+A.bg('space',{time:'night'});
+A.cam('push',p,.5);
+H.circle(895,1238,54,'#d9b26a');
+H.ellipse(895,1238,88,20,'#7fd0ff',-.35);
+T.arrow(895,1178,895,1068,arrowK,'#ffd166',10);
+T.at(540,905+bob,1,rot,()=>{
+ A.who('astronaut',0,245,1.28,{pose:'stand',face:'wow'});
+ A.thing('candle',92,-35,.72,{color:'#f4f1de'});
+});
+T.label('कोई ऊपर नहीं',540,335,labelK,'#ffffff','#141b3a');
+

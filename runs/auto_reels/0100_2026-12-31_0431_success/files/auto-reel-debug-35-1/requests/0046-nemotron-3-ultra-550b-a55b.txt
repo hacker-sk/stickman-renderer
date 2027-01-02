@@ -1,0 +1,264 @@
+POST https://integrate.api.nvidia.com/v1/chat/completions
+key: NVIDIA_API_KEY
+----- #46 INPUT -----
+model: nvidia/nemotron-3-ultra-550b-a55b
+temperature: 0.8
+max_tokens: 32000
+messages:
+  -
+    role: system
+    content: Reply with one JSON object only.
+  -
+    role: user
+    content:
+      These words come from a Hindi script written fully in Devanagari. Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet).
+      Words: ["आपकी", "धड़कन", "दरवाजों", "की", "आवाज़", "है", "मांसपेशी", "नहीं", "दिल", "में", "चार", "वाल्व", "हैं", "एक-तरफा", "दरवाजे", "जैसे", "दायें", "तरफ", "tricuspid", "और", "pulmonary", "बैठते", "बायें", "mitral", "aortic", "काम", "करते", "पहला", "लब्ब", "S1", "बंद", "होने", "से", "दूसरा", "डब", "S2", "chordae", "tendineae", "रस्सी", "mitral-tricuspid", "पकड़ते", "papillary", "muscles", "खींचते", "ताकि", "पीछे", "न", "मुड़ें", "aortic-pulmonary", "अर्धचंद्राकार", "जेब", "बहाव", "रोकते", "साँस", "अंदर", "लेने", "पर", "दो", "हिस्सों", "बंटता", "पहले", "होता", "थोड़ा", "बाद", "अपनी", "नब्ज़", "उंगली", "रखो", "धीरे", "लो", "लब्ब-डब्ब", "सुनो", "क्रम", "होते"]
+      Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names.
+stream: true
+HTTP 200 | 18.3 s
+headers: {'X-Request-Id': '467d0bf7-a428-444b-b9d6-71bc9e2bf036'}
+----- #46 REPLY -----
+{"words": {"tricuspid": "tricuspid", "pulmonary": "pulmonary", "mitral": "mitral", "aortic": "aortic", "S1": "S1", "S2": "S2", "chordae": "chordae", "tendineae": "tendineae", "mitral-tricuspid": "mitral-tricuspid", "papillary": "papillary", "muscles": "muscles", "aortic-pulmonary": "aortic-pulmonary", "वाल्व": "valve", "लब्ब": "lubb", "डब": "dub", "लब्ब-डब्ब": "lubb-dubb"}}
+--- thinking ---
+The user wants me to return a JSON object with only the English words from the given list, mapped to their correct English spelling. The list contains Hindi/Urdu words written in Devanagari, some English words written in Devanagari (like साइंस = science), and some actual English words (like "tricuspid", "pulmonary", "S1", "S2", etc.).
+
+I need to identify which words in the list are English words (either written in Latin script or Devanagari transliteration of English words). Then map them to their correct English spelling.
+
+Let's go through the list:
+
+["आपकी", "धड़कन", "दरवाजों", "की", "आवाज़", "है", "मांसपेशी", "नहीं", "दिल", "में", "चार", "वाल्व", "हैं", "एक-तरफा", "दरवाजे", "जैसे", "दायें", "तरफ", "tricuspid", "और", "pulmonary", "बैठते", "बायें", "mitral", "aortic", "काम", "करते", "पहला", "लब्ब", "S1", "बंद", "होने", "से", "दूसरा", "डब", "S2", "chordae", "tendineae", "रस्सी", "mitral-tricuspid", "पकड़ते", "papillary", "muscles", "खींचते", "ताकि", "पीछे", "न", "मुड़ें", "aortic-pulmonary", "अर्धचंद्राकार", "जेब", "बहाव", "रोकते", "साँस", "अंदर", "लेने", "पर", "दो", "हिस्सों", "बंटता", "पहले", "होता", "थोड़ा", "बाद", "अपनी", "नब्ज़", "उंगली", "रखो", "धीरे", "लो", "लब्ब-डब्ब", "सुनो", "क्रम", "होते"]
+
+Identify English words:
+
+- "tricuspid" - English medical term
+- "pulmonary" - English
+- "mitral" - English
+- "aortic" - English
+- "S1" - English abbreviation
+- "S2" - English abbreviation
+- "chordae" - Latin/English medical term
+- "tendineae" - Latin/English medical term
+- "mitral-tricuspid" - compound English
+- "papillary" - English
+- "muscles" - English (plural)
+- "aortic-pulmonary" - compound English
+- "S1" and "S2" already noted
+
+Also check for Devanagari words that are English transliterations:
+- "वाल्व" = "valve" (English word written in Devanagari)
+- "एक-तरफा" = "one-way" but that's Hindi
+- "लब्ब" = "lubb" (heart sound) - but this is Hindi representation of English "lubb"
+- "डब" = "dub" (heart sound) - Hindi representation of English "dub"
+- "लब्ब-डब्ब" = "lubb-dubb" - Hindi representation
+- "रस्सी" = rope, not English
+- "अर्धचंद्राकार" = semilunar, Hindi
+- "जेब" = pocket, Hindi/Urdu
+- "नब्ज़" = pulse, Urdu
+- etc.
+
+The instruction: "Some are English words written in Devanagari (for example साइंस = science, प्लैनेट = planet)." So I need to include those too.
+
+Let's identify Devanagari words that are English loanwords:
+
+- "वाल्व" = "valve" (valve)
+- "लब्ब" = "lubb" (but "lubb" is onomatopoeia, not really an English word? It's used in English as "lub")
+- "डब" = "dub"
+- "लब्ब-डब्ब" = "lubb-dubb" or "lub-dub"
+- "S1" and "S2" are already in Latin script.
+- "चोरदाई" not present.
+- "पैपिलरी" not present, but "papillary" is in Latin script.
+- "मांसपेशी" = muscle, but that's Hindi word for muscle, not English transliteration.
+- "वाल्व" is definitely valve.
+
+Also "एक-तरफा" is Hindi for one-way.
+
+"दायें" = right, "बायें" = left.
+
+"अर्धचंद्राकार" = semilunar.
+
+"जेब" = pocket.
+
+"चोरदाई टेंडिनी" not there.
+
+So the English words in the list (including Devanagari transliterations) are:
+
+1. "tricuspid" -> "tricuspid"
+2. "pulmonary" -> "pulmonary"
+3. "mitral" -> "mitral"
+4. "aortic" -> "aortic"
+5. "S1" -> "S1"
+6. "S2" -> "S2"
+7. "chordae" -> "chordae"
+8. "tendineae" -> "tendineae"
+9. "mitral-tricuspid" -> "mitral-tricuspid"
+10. "papillary" -> "papillary"
+11. "muscles" -> "muscles"
+12. "aortic-pulmonary" -> "aortic-pulmonary"
+13. "वाल्व" -> "valve"
+14. "लब्ब" -> "lubb" (or "lub") but the example "साइंस = science" suggests we should give the correct English spelling. "lubb" is not standard; "lub" is more common. But "लब्ब" is used for "lubb". Could be "lub". However, the user might expect "lubb". Let's see context: "पहला लब्ब S1" - first lubb S1. In English, heart sounds are "lub" and "dub". "लब्ब" transliterates to "lubb". "डब" to "dub". "लब्ब-डब्ब" to "lubb-dubb". I'll map to "lubb", "dub", "lubb-dubb" respectively.
+15. "डब" -> "dub"
+16. "लब्ब-डब्ब" -> "lubb-dubb"
+
+Also "रस्सी" is Hindi for rope, but "chordae tendineae" are tendon chords. Not English.
+
+"पैपिलरी" not present.
+
+"सेमीलूनर" not present.
+
+So total English words: the Latin script ones plus the Devanagari loanwords.
+
+The user says: "Return JSON {"words": {word exactly as given: correct English spelling}} with every English word in the list, plural forms included. Leave out all Hindi and Urdu words and Indian names."
+
+So we must include each word exactly as it appears in the list as key, and value is correct English spelling.
+
+Thus we need to include keys like "वाल्व", "लब्ब", "डब", "लब्ब-डब्ब", "tricuspid", "pulmonary", "mitral", "aortic", "S1", "S2", "chordae", "tendineae", "mitral-tricuspid", "papillary", "muscles", "aortic-pulmonary".
+
+Also check if any other Devanagari words are English: "साइंस" not in list. "प्लैनेट" not in list.
+
+"एक-तरफा" is Hindi.
+
+"दरवाजे" is Hindi.
+
+"वाल्व" is valve.
+
+"लब्ब" and "डब" are onomatopoeic but used in English medical context.
+
+"लब्ब-डब्ब" same.
+
+"S1" and "S2" are in list as "S1" and "S2". Good.
+
+"chordae" and "tendineae" are Latin but used in English.
+
+"mitral-tricuspid" and "aortic-pulmonary" are compound.
+
+"muscles" is plural.
+
+Now, ensure we don't include Hindi words like "आपकी", "धड़कन", etc.
+
+Also "रस्सी" is Hindi.
+
+"अर्धचंद्राकार" Hindi.
+
+"जेब" Hindi.
+
+"नब्ज़" Urdu.
+
+"उंगली" Hindi.
+
+"लब्ब-डब्ब" is Devanagari representation of English sound.
+
+Thus final JSON.
+
+We must output only JSON object.
+
+Let's construct:
+
+{
+  "words": {
+    "tricuspid": "tricuspid",
+    "pulmonary": "pulmonary",
+    "mitral": "mitral",
+    "aortic": "aortic",
+    "S1": "S1",
+    "S2": "S2",
+    "chordae": "chordae",
+    "tendineae": "tendineae",
+    "mitral-tricuspid": "mitral-tricuspid",
+    "papillary": "papillary",
+    "muscles": "muscles",
+    "aortic-pulmonary": "aortic-pulmonary",
+    "वाल्व": "valve",
+    "लब्ब": "lubb",
+    "डब": "dub",
+    "लब्ब-डब्ब": "lubb-dubb"
+  }
+}
+
+Check if any other English words in Devanagari: "साइंस" not there. "प्लैनेट" not there.
+
+"एक-तरफा" is not English.
+
+"दायें" "बायें" Hindi.
+
+"काम" Hindi.
+
+"पहला" Hindi.
+
+"बंद" Hindi.
+
+"दूसरा" Hindi.
+
+"रस्सी" Hindi.
+
+"पकड़ते" Hindi.
+
+"खींचते" Hindi.
+
+"ताकि" Hindi.
+
+"पीछे" Hindi.
+
+"मुड़ें" Hindi.
+
+"अर्धचंद्राकार" Hindi.
+
+"जेब" Hindi.
+
+"बहाव" Hindi.
+
+"रोकते" Hindi.
+
+"साँस" Hindi.
+
+"अंदर" Hindi.
+
+"लेने" Hindi.
+
+"पर" Hindi.
+
+"दो" Hindi.
+
+"हिस्सों" Hindi.
+
+"बंटता" Hindi.
+
+"पहले" Hindi.
+
+"होता" Hindi.
+
+"थोड़ा" Hindi.
+
+"बाद" Hindi.
+
+"अपनी" Hindi.
+
+"नब्ज़" Urdu.
+
+"उंगली" Hindi.
+
+"रखो" Hindi.
+
+"धीरे" Hindi.
+
+"लो" Hindi.
+
+"सुनो" Hindi.
+
+"क्रम" Hindi.
+
+"होते" Hindi.
+
+"आपकी", "धड़कन", "दरवाजों", "की", "आवाज़", "है", "मांसपेशी", "नहीं", "दिल", "में", "चार", "हैं", "एक-तरफा", "दरवाजे", "जैसे", "दायें", "तरफ", "और", "बैठते", "बायें", "काम", "करते", "पहला", "लब्ब", "बंद", "होने", "से", "दूसरा", "डब", "रस्सी", "पकड़ते", "खींचते", "ताकि", "पीछे", "न", "मुड़ें", "अर्धचंद्राकार", "जेब", "बहाव", "रोकते", "साँस", "अंदर", "लेने", "पर", "दो", "हिस्सों", "बंटता", "पहले", "होता", "थोड़ा", "बाद", "अपनी", "नब्ज़", "उंगली", "रखो", "धीरे", "लो", "लब्ब-डब्ब", "सुनो", "क्रम", "होते"
+
+All covered.
+
+Now, note that "S1" and "S2" appear as "S1" and "S2" in the list. Good.
+
+Also "mitral-tricuspid" and "aortic-pulmonary" appear with hyphens.
+
+Now, the JSON must have the word exactly as given. So keys must match exactly the strings in the list, including Devanagari characters.
+
+Thus final answer.
+--- also sent ---
+finish reason: stop
+#46 accepted | caption words

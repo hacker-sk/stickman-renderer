@@ -1,0 +1,1341 @@
+if(spread>0){H.rect(540-60,490,120,streamH,'#ffffff');}
+if(spread>0){H.ellipse(540,1290,pudW,pudH,'#ffffff');}
+if(k1>0.3){H.text('उबलता दूध',260,1300,48,'#111111');}
+if(k2>0.3){H.text('गंदा किचन',760,1300,48,'#111111');}
+=== END ===
+----- #55 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context. t=seconds since line began, p=0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 1 of 9. Narration: उबलता दूध बर्तन से बाहर निकले तो kitchen गंदा हो जाता है. Viewer must understand milk boils over pot rim and spills onto kitchen floor, creating mess.
+- What happens: cooking pot on chulha fire bubbles vigorously and milk splashes over edges onto stove and floor.
+- Labels: ["उबलता दूध", "गंदा किचन"]
+- Before it: none. After it: split view messy boil-over left, calm pot with wooden spoon right.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- Answer as plain text: line === SCENE 1 ===, code, line === END ===. No code fences.
+- Director feedback: Add white milk liquid visibly overflowing pot rim in final frame; draw white milk puddle spreading on floor in final frame; show milk level rising inside pot across three frames; make spilled milk clearly connect from pot to floor. Start again with simpler clearer picture: fewer things, each bigger.
+
+So I need to write a function body (20-50 lines) that draws:
+- A.bg('kitchen',{time:'day'})
+- A.cam('push',p,0.5) probably right after.
+- Main subject: cooking pot large (500-800px) centred near x=540, y=850. But wait: A.thing('pot',x,y,scale) at scale 1 is 232x280px, reaching 256px above and 24px below given y. So if y=850, top is 594, bottom is 874. That's 280px tall. To make it 500-800px, scale needs to be about 2-3. But scale 1 is 232 wide, 280 tall. Scale 3 -> 696x840. That fits 500-800 range. y=850 means bottom at 850+24*3=922, top at 850-256*3=82. That's too high (title covers y230-620). Wait: "reaching 256px above and 24px below the given y". So y is bottom centre? Actually description: "(x,y) = bottom centre, or the centre for items marked (centre)." For pot it's not marked centre, so (x,y) is bottom centre. So y=850 means bottom at 850. Top at 850 - 256*scale. If scale=2, top=850-512=338. That's inside title area (230-620) but title covers y230..620. We should avoid putting label/face there, but the pot itself can be there? The rule says "A title covers y 230..620 in this scene: put no label or face there". It doesn't say objects can't be there, but probably better to keep main subject below title or overlapping carefully. However "Everything stays inside y 260..1340". So pot top must be >=260. If scale=2, top=338 OK. Bottom=850+48=898 OK. Width=464. That's within 500-800? Height=560. Width=464. The rule says main subject LARGE (500 to 800px). Probably refers to height or overall size. Scale 2 gives height 560, width 464. Scale 2.5 gives height 700, width 580, top=850-640=210 (too high, <260). So scale=2 is good. Height 560, width 464. Maybe scale=2.2 -> height 616, width 510, top=850-563=287 OK. Bottom=850+53=903. That's good. Let's use scale=2.2.
+
+But we also need milk level rising inside pot across three frames, milk overflowing rim in final frame, milk puddle on floor connecting from pot to floor.
+
+We need to draw milk inside pot. But rule: "Never redraw by hand something they draw." Does that mean we shouldn't use H.circle etc to draw things that library draws? Actually library draws pot, fire, bubbles, splash. We can use H.* for milk? The instruction says "Use the library calls given above. Never redraw by hand something they draw." This likely means don't re-implement A.thing or A.fx using H primitives; use the library calls. But for milk liquid inside pot and overflowing, there is no specific library call. We might need to draw it with H.ellipse/H.rect etc. Is that allowed? The rule says "No decoration made of random circles, lines or rectangles." But milk is not decoration, it's essential content. We can use H.ellipse for milk surface and H.rect for puddle? Probably acceptable since it's core narrative, not random decoration. But we must be careful.
+
+We have A.fx('bubbles',{..}) rising bubbles. A.fx('splash',{..}) one-off water splash; {x,y,k}. A.fx('fire',{..}) flames at x,y; {size}.
+
+We need 2 or 3 timed beats with T.seg and T.ease. Show cause (pot heating, milk rising), then change (boil over, spill). Labels near y=1330.
+
+Labels: ["उबलता दूध", "गंदा किचन"]. Two labels, size >=48, inside x 80..1000, near y=1330. They shouldn't overlap each other. Maybe first label appears early, second later. Or both appear together? "At most 2 labels". We can show them sequentially or together. Since labels go near y=1330, and everything inside y260..1340, y=1330 is near bottom.
+
+We need to declare every variable. No comments. 20-50 lines.
+
+Let's plan the timeline:
+
+p from 0 to 1.
+Beat 1: p 0..0.4: milk rises inside pot, bubbles, fire.
+Beat 2: p 0.4..0.7: milk reaches rim, starts overflowing.
+Beat 3: p 0.7..1: milk spills over, puddle spreads on floor.
+
+Variables:
+const T=H.T;
+const rise=T.ease(T.seg(p,0,0.4));
+const boil=T.ease(T.seg(p,0.3,0.7));
+const spill=T.ease(T.seg(p,0.6,1));
+const potScale=2.2;
+const potX=540;
+const potY=850;
+const milkLevel=H.lerp(700,620,rise); // inside pot, y coordinate of milk surface (lower y = higher level). Actually pot bottom y=850, top y=287. Milk inside pot rises from near bottom to rim. Let's define milk surface y inside pot: starts at 800 (near bottom), ends at 620 (rim area). Wait pot top at scale 2.2: top = 850 - 256*2.2 = 850 - 563.2 = 286.8. Rim is around there. But milk level rising inside pot across three frames: maybe start low, mid, high. We can use three segments? But only 2-3 timed beats. Let's use rise for 0..0.5, then hold, then spill.
+
+But we need to draw milk visibly overflowing rim in final frame. So we need a white shape that goes over the pot edge and down to floor.
+
+Since we cannot use Math.random, bubbles must be deterministic. A.fx('bubbles') probably handles that.
+
+Let's think about drawing with H primitives:
+- Milk inside pot: H.ellipse(potX, milkLevel, 180*potScale? wait pot width at scale 2.2 is 232*2.2=510. So radius x ~255. But we don't know exact pot shape. We can approximate milk surface as ellipse centered at potX, y=milkLevel, rx=200, ry=20, color white. But as milk rises, milkLevel decreases (goes up). When it overflows, we draw a white shape bridging from pot rim to floor.
+
+However, rule: "Never redraw by hand something they draw." Does drawing milk with H.ellipse count? There's no library call for milk. So it's okay. But "No decoration made of random circles, lines or rectangles." Milk is not random decoration.
+
+But we need to be careful: the pot is drawn by A.thing('pot',...). If we draw milk ellipse on top, it might look like it's inside. We can use H.ellipse for milk surface and H.rect for spilled milk/puddle.
+
+Puddle on floor: floor near y=1290. Spilled milk connects from pot to floor. We can draw a white rect or ellipse at bottom, growing from pot base to floor. Maybe a white shape: H.rect(potX-100, 1100, 200, 190, 'white')? But need to connect from pot. Pot bottom is at y=850 (given y is bottom centre). Wait A.thing('pot',x,y,scale) (x,y)=bottom centre. So pot sits with bottom at y=850. But floor is near y=1290. So there is a gap between pot bottom and floor? That seems odd. Maybe the pot is on a chulha (stove) which is raised. The chulha might be at y=850, floor at y=1290. So spilled milk would flow down from pot (y=850) to floor (y=1290). We can draw a white trail.
+
+But rule: "People and objects stand on the ground near y=1290 or are clearly floating." Pot at y=850 is clearly floating? Or on chulha. A.thing('pot') probably includes chulha? The description says "cooking pot on a chulha fire". So A.thing('pot') might draw pot on chulha. The y=850 is bottom centre of pot? Or of the whole thing? It says "at scale 1 it is 232x280px, reaching 256px above and 24px below the given y". So y is bottom centre of the pot (including chulha maybe). So bottom at 850+24*scale. For scale 2.2, bottom=903. Top=287. So the pot/chulha occupies y 287 to 903. Floor is at 1290. There's a gap of ~387px. That's fine; spilled milk can flow down that gap.
+
+We need to show milk level rising inside pot across three frames. We can have three discrete levels using T.seg? But we need smooth animation. Let's use:
+
+const fill=T.ease(T.seg(p,0,0.5)); // 0 to 1 over first half
+const over=T.ease(T.seg(p,0.4,0.8)); // overflow starts
+const spread=T.ease(T.seg(p,0.7,1)); // puddle spreads
+
+Milk surface y inside pot: H.lerp(820, 300, fill) maybe. But pot rim is around y=300 (top). Actually top is 287. Rim maybe slightly below top. Let's say milk surface starts at 800 (just above bottom), ends at 320 (near rim). When over>0, milk starts overflowing: draw a white shape from pot rim downwards.
+
+But we need to keep it simple and clear. Fewer things, each bigger.
+
+Maybe:
+- A.bg('kitchen',{time:'day'});
+- A.cam('push',p,0.5);
+- A.thing('pot',540,850,2.2);
+- A.fx('fire',{x:540,y:900,size:1.2}); // fire under pot
+- A.fx('bubbles',{x:540,y:700,k:boil,size:1.5}); // bubbles in milk
+
+Then draw milk:
+- const milkY=H.lerp(800,340,fill);
+- H.ellipse(540,milkY,220,25,'#ffffff'); // milk surface inside pot
+- When over>0, draw overflow: H.ellipse(540,340+over*100,220,30,'#ffffff'); maybe a drip.
+- Puddle: const puddleY=H.lerp(900,1290,spread); H.rect(540-150*spread, puddleY, 300*spread, 120, 'white', 20); But need to connect from pot to floor. Maybe a trail: H.rect(540-60, 900, 120, 390*spread, 'white'); then puddle at bottom.
+
+But we cannot use Math.random. Bubbles fx handles randomness internally presumably.
+
+Labels:
+- label1: 'उबलता दूध' at x=540, y=1330, k=A.step(p,0,0.3), color black? background white? T.label? Actually A.fx('tag')? Wait library has T.label(text,x,y,k,color,background). And A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); in example. But the rules mention labels: ["उबलता दूध", "गंदा किचन"]. We can use T.label or A.fx('tag'). The example uses A.fx('tag'). But the rules say "At most 2 labels of 1 to 3 words, size 48 or more". T.label has size parameter? T.label(text,x,y,k,color,background) no size. H.text(s,x,y,size,color) has size. Maybe use H.text with k controlling alpha? But H.text doesn't have k. We can use T.label which likely handles appearance. Or A.fx('tag') which in example has text,x,y,k. But no size. Hmm.
+
+The rules say size 48 or more. So probably use H.text(s,x,y,size,color) and control visibility with k by only calling when k>0? But we need smooth appearance. Maybe T.label supports size? Not specified. The example uses A.fx('tag') with no size. But rules explicitly say size 48 or more. So use H.text with size 56. To make it appear, we can conditionally draw: if(k>0) H.text(...). But that might pop. We can use T.ease for alpha? H.text doesn't take alpha. Maybe we can just draw it when k>0.5. Or use two labels at different times.
+
+Since labels go near y=1330, and everything inside y260..1340, y=1330 is okay.
+
+Let's structure:
+
+Line 1: const T=H.T;
+Line 2: const fill=T.ease(T.seg(p,0,0.45));
+Line 3: const over=T.ease(T.seg(p,0.4,0.75));
+Line 4: const spread=T.ease(T.seg(p,0.65,1));
+Line 5: A.bg('kitchen',{time:'day'});
+Line 6: A.cam('push',p,0.5);
+Line 7: A.thing('pot',540,850,2.2);
+Line 8: A.fx('fire',{x:540,y:920,size:1.4});
+Line 9: A.fx('bubbles',{x:540,y:650,k:boil,size:1.6}); // wait boil not defined yet. Use fill or over.
+Line 10: const milkY=H.lerp(810,360,fill);
+Line 11: H.ellipse(540,milkY,240,30,'#ffffff');
+Line 12: if(over>0){ H.ellipse(540,360+over*120,240,40,'#ffffff'); } // overflow over rim
+Line 13: const trailY=H.lerp(900,1200,spread);
+Line 14: H.rect(540-70,900,140,trailY-900,'#ffffff'); // trail down
+Line 15: H.ellipse(540,1290,180*spread,60*spread,'#ffffff'); // puddle
+Line 16: A.fx('splash',{x:540,y:900,k:over,color:'#ffffff'}); // splash at pot rim? But splash is one-off water splash. Maybe use for spill.
+Line 17: const k1=T.ease(T.seg(p,0,0.3));
+Line 18: if(k1>0.2){ H.text('उबलता दूध',300,1330,56,'#1a1a1a'); }
+Line 19: const k2=T.ease(T.seg(p,0.6,1));
+Line 20: if(k2>0.2){ H.text('गंदा किचन',700,1330,56,'#1a1a1a'); }
+
+But we need 20-50 lines. We have about 20. Need to declare every variable. No comments. No while loops. No Math.random.
+
+However, using `if` statements is fine? The rules don't forbid if. They forbid while loops. So if is okay.
+
+But we need to ensure milk level rising across three frames. The director wants three frames showing milk level rising. Since it's an animation, p goes 0..1 continuously. We can show rising via fill easing. That should be fine.
+
+Need to make spilled milk clearly connect from pot to floor. The trail rect from pot bottom (900) to floor (1290) does that. But pot bottom is at y=850+24*2.2=902.8. So trail starts at 900. Good.
+
+Puddle at y=1290 (ground). H.ellipse(540,1290,180*spread,60*spread,'#ffffff'); When spread=1, puddle is 180x60. That's visible.
+
+Overflow over rim: pot top is at y=850-256*2.2=286.8. Rim maybe around y=320. milkY ends at 360 when fill=1? Wait H.lerp(810,360,fill): at fill=1, milkY=360. That's below rim (320). Actually lower y is higher up. So 360 is below 320 (closer to bottom). We want milk to reach rim and overflow. So milkY should go up to near rim, say 340. Then overflow shape starts at rim and goes down/over. Let's set milkY=H.lerp(810,340,fill). At fill=1, milkY=340 (near rim). Then over starts at 0.4. When over>0, draw H.ellipse(540,340+over*100,240,40,'#ffffff'); This creates a bulge over the rim going downward (increasing y). At over=1, it's at y=440. That's outside pot, spilling down. Then trail connects from there to floor? Maybe trail starts at 440? But pot bottom is 900. Hmm.
+
+Wait coordinate system: y increases downward. Pot top is y=287 (small y). Pot bottom is y=903 (large y). Milk inside pot: surface is an ellipse. As milk rises, surface y decreases (moves up toward top). So start at y=800 (near bottom), end at y=340 (near top/rim). When it overflows, milk goes over the rim (top) and down the outside. So overflow shape should start near y=340 and go downward (increasing y) outside the pot. So H.ellipse(540,340+over*200,240,50,'#ffffff'); At over=1, y=540. That's midway down the pot exterior. Then a trail from y=540 to floor y=1290? That's a long trail. But we can have trail start at pot bottom? No, spilled milk goes over the side and down to floor. So trail from overflow point (y~540) down to floor (1290). But that would cross the pot body. Maybe simpler: milk overflows from rim and forms a puddle directly below pot on floor, with a connecting stream.
+
+Let's simplify: 
+- Milk surface inside pot rises: milkY = H.lerp(800, 330, fill).
+- When over>0, a white "splash" shape appears at rim: H.ellipse(540, 330 + over*150, 260, 40, '#ffffff'); This looks like milk bulging over the front rim.
+- Then a vertical stream: H.rect(540-60, 480, 120, H.lerp(0, 810, spread), '#ffffff'); from y=480 down to near floor.
+- Puddle: H.ellipse(540, 1290, 200*spread, 70*spread, '#ffffff');
+
+But we must ensure everything inside y260..1340. y=1290+70=1360 >1340. So puddle height must be limited. Use H.ellipse(540,1290,200*spread,40*spread,'#ffffff'); max height 40, bottom 1310 OK. Top 1270 OK.
+
+Stream: H.rect(540-60, 500, 120, 790*spread, '#ffffff'); at spread=1, bottom=1290. Good. Top=500. Connects from overflow area to floor.
+
+But the overflow shape at y=330+150=480 when over=1. So stream starts at 500, just below. Good.
+
+We also need bubbles. A.fx('bubbles',{x:540,y:650,k:fill,size:1.4}); This will show bubbles rising in milk. But if milk level is rising, bubbles should be within milk. y:650 is inside pot. Good.
+
+Fire: A.fx('fire',{x:540,y:920,size:1.2}); Fire under pot. Pot bottom at ~903. Fire at y=920 is just below pot. Good.
+
+Labels: two labels near y=1330. But puddle is at y=1290. Labels at 1330 might overlap puddle if puddle is wide. Puddle width max 200, centered at 540, so x 440..640. Labels at x=300 and x=700, y=1330. They might be just below puddle. Puddle bottom at 1330 (1290+40). Labels at y=1330 could overlap. Maybe labels at y=1300? Rule says labels go near y=1330. Let's use y=1320. Puddle bottom 1330. Slight overlap maybe okay but better avoid. Use H.text at y=1310? But rule says near y=1330. Let's use y=1325. Puddle is ellipse with ry=40, so bottom at 1330. Text at 1325 might overlap vertically but text is above? Hard to know. Maybe put labels to the sides: 'उबलता दूध' at x=250, y=1330; 'गंदा किचन' at x=800, y=1330. Puddle is centered at 540 width 200, so x 440-640. Labels at 250 and 800 are clear. Good.
+
+But text size 56, width might be large. Hindi text 'गंदा किचन' maybe ~200px wide. At x=800, it might go to 900, inside 1000. 'उबलता दूध' at x=250 might start at 150, inside 80. Good.
+
+Need to control label appearance. Use k1 and k2. But H.text doesn't have alpha. We can just call H.text when k>0.5. Or use T.label? T.label(text,x,y,k,color,background) might handle fade. But no size parameter. Rules say size 48 or more. So H.text is better. We can gate with if(k1>0.3). That pops in. Acceptable? Maybe. Or we can draw it always but scale? H.text doesn't take scale. Let's just use if(k1>0.4) etc.
+
+But we need to declare every variable. So const k1=..., const k2=...
+
+Line count: Let's draft.
+
+const T=H.T;
+const fill=T.ease(T.seg(p,0,0.5));
+const over=T.ease(T.seg(p,0.4,0.8));
+const spread=T.ease(T.seg(p,0.7,1));
+const k1=T.ease(T.seg(p,0,0.3));
+const k2=T.ease(T.seg(p,0.6,1));
+const milkY=H.lerp(800,330,fill);
+const overY=330+over*150;
+const streamH=H.lerp(0,790,spread);
+const pudW=H.lerp(0,200,spread);
+const pudH=H.lerp(0,40,spread);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,850,2.2);
+A.fx('fire',{x:540,y:930,size:1.3});
+A.fx('bubbles',{x:540,y:620,k:fill,size:1.5});
+H.ellipse(540,milkY,250,32,'#ffffff');
+if(over>0){H.ellipse(540,overY,260,44,'#ffffff');}
+if(spread>0){H.rect(540-60,490,120,streamH,'#ffffff');}
+if(spread>0){H.ellipse(540,1290,pudW,pudH,'#ffffff');}
+if(k1>0.3){H.text('उबलता दूध',260,1330,56,'#111111');}
+if(k2>0.3){H.text('गंदा किचन',760,1330,56,'#111111');}
+
+That's 21 lines. Good.
+
+Check constraints:
+- One main subject LARGE 500-800px centred near x=540, y=850. Pot at scale 2.2: width 510, height 616. Centered near x=540, y=850 (bottom centre). Good.
+- At most two supporting items: fire and bubbles are fx, not items? They are supporting. Pot is main. Fire and bubbles are two supporting. Okay.
+- Not covering it: fire below, bubbles inside milk. Fine.
+- Viewer understands cause then change in 2-3 timed beats: fill (milk rises), over (overflow), spread (puddle). Good.
+- Small idle motion with t: We haven't used t for idle motion. Rule: "Small idle motion with t." We should add some subtle motion using t, e.g., fire flicker or bubbles already use k. Maybe shift pot slightly with Math.sin(t)? But no Math.random, Math.sin is allowed? Not forbidden. But we can use t to animate fire size: size:1.3+0.1*Math.sin(t*5). However Math.sin is not random. But is it allowed? The rules don't forbid Math. Only Math.random forbidden. We can use t for idle motion. Let's add a slight bob to the pot? But A.thing doesn't take offset. We could draw milkY with slight sine: const milkY=H.lerp(800,330,fill)+5*Math.sin(t*3); But that might look like milk sloshing. Good. Or fire size: size:1.3+0.15*Math.sin(t*4). Let's add to fire: size:1.3+0.15*Math.sin(t*4). And bubbles y:620+3*Math.cos(t*2). But keep it simple.
+
+- Use library calls: yes.
+- Never redraw by hand something they draw: We draw milk with H.ellipse, which library doesn't draw. Okay.
+- No decoration made of random circles/lines/rects: Milk, stream, puddle are narrative, not random decoration. Fire and bubbles via fx. Good.
+- No H.glow: none.
+- At most 2 labels 1-3 words size 48+: two labels, 3 words each? 'उबलता दूध' is 2 words. 'गंदा किचन' is 2 words. Size 56. Inside x 80..1000: x=260 and 760. Good. Never on face or each other. Near y=1330. Good.
+- Everything inside y260..1340: Pot top 287, bottom 903. MilkY min 330. overY max 480. Stream from 490 to 1280. Puddle at 1290, height 40 -> bottom 1330. Labels at 1330. All within 260..1340. Good.
+- People/objects stand on ground near y=1290 or floating: Pot is on chulha (floating/raised). Puddle on ground. Good.
+- 20-50 lines: 21 lines. Good.
+- Declare every variable: yes const.
+- No while loops, no Math.random, no comments: yes.
+- Title covers y230..620: no labels/faces there. Pot occupies y287..903, overlapping title area. Is that okay? The rule says "put no label or face there". Pot is not label or face. But the pot is large and might be behind title? The title is probably drawn by the system separately. We just shouldn't put labels/faces there. Pot is fine.
+- Labels go near y=1330: yes.
+
+Potential issue: `if(over>0)` uses over which is 0 at start. T.ease(T.seg(p,0.4,0.8)) returns 0 before 0.4. So fine.
+
+Potential issue: `streamH` uses H.lerp(0,790,spread). At spread=0, streamH=0. H.rect with height 0 is fine. At spread=1, height 790, y from 490 to 1280. Good.
+
+Potential issue: `pudW` and `pudH` at spread=0 are 0. H.ellipse with rx=0, ry=0 might be invisible or error? Probably fine. We guard with if(spread>0).
+
+Potential issue: `milkY` goes from 800 to 330. Pot interior width at y=330 might be narrower than 250? We don't know exact pot shape. But it's an approximation. Acceptable.
+
+Potential issue: `overY` starts at 330 when over=0, but we guard if(over>0). At over=0.1, overY=345. That's just below rim. Good.
+
+Potential issue: We use `if` statements. Are they considered lines? Yes.
+
+Potential issue: The example uses `A.fx('tag',...)`. We use H.text for labels. That's fine.
+
+Potential issue: `A.fx('bubbles',{x:540,y:620,k:fill,size:1.5});` The bubbles fx might expect `k` to control emission. Good.
+
+Potential issue: `A.fx('fire',{x:540,y:930,size:1.3+0.15*Math.sin(t*4)});` size is dynamic. Good.
+
+Potential issue: `H.ellipse(540,milkY,250,32,'#ffffff');` Milk surface inside pot. But pot is drawn by A.thing. The milk ellipse might appear on top of pot. That's desired.
+
+Potential issue: The milk level rising across three frames: fill goes 0..1 over 0..0.5. That's smooth, not three discrete frames. But the director said "across the three frames" meaning the animation should show rising levels. Smooth rise is fine.
+
+Potential issue: "Add white milk liquid visibly overflowing the pot rim in the final frame." Our over ellipse at over=1 is at y=480, width 260, height 44. That's a white oval below the rim, looking like overflow. Good.
+
+Potential issue: "Draw a white milk puddle spreading on the floor in the final frame." Puddle at y=1290, width 200, height 40. Good.
+
+Potential issue: "Show milk level rising inside the pot across the three frames." milkY rises from 800 to 330. Good.
+
+Potential issue: "Make the spilled milk clearly connect from the pot to the floor." Stream rect from 490 to 1280 connects overflow to puddle. Good.
+
+Potential issue: "Start again with a simpler, clearer picture: fewer things, each bigger." We have pot, fire, bubbles, milk, stream, puddle, labels. That's reasonably simple.
+
+Potential issue: `H.text('उबलता दूध',260,1330,56,'#111111');` Text color dark on kitchen background. Should be visible. Maybe white with background? H.text doesn't have background. T.label has background. But size requirement pushes us to H.text. Kitchen background might be light. Dark text is okay.
+
+Potential issue: Labels at y=1330 might be cut off if canvas height 1920, no problem. But everything must stay inside y260..1340. y=1330 is inside. Text height might extend below 1340? Text size 56, baseline at 1330, might go to ~1380. That violates "Everything stays inside y 260..1340". We need to ensure text fits. Use y=1300? But rule says labels go near y=1330. Maybe y=1320 and size 48. Text height ~48, bottom ~1344. Slightly over. Use y=1310? But "near y=1330" is approximate. Let's use y=1315. Or better, use T.label which might handle positioning? But no size. Hmm.
+
+We can set label y=1300. That's near 1330. And size 48. Bottom ~1324. Safe. Let's use y=1300. But rule says "labels go near y=1330". 1300 is near. Or we can use y=1320 and size 40? No, size must be 48+. Let's use y=1300.
+
+Wait, puddle bottom at 1330. Labels at 1300 might overlap puddle vertically if puddle is tall (ry=40, top 1250, bottom 1330). Labels at y=1300 would be inside puddle vertical range. But labels are at x=260 and 760, puddle centered at 540 width 200 (x 440-640). So horizontal separation avoids overlap. Good.
+
+Let's adjust label y to 1300.
+
+Also need to ensure `overY` doesn't go below 260. Max 480. Good.
+
+`milkY` min 330. Good.
+
+`streamH` max 790, y from 490 to 1280. Good.
+
+Puddle at 1290, ry=40 -> bottom 1330. Good.
+
+All within 260..1340.
+
+Now line count: Let's count exactly.
+
+1 const T=H.T;
+2 const fill=T.ease(T.seg(p,0,0.5));
+3 const over=T.ease(T.seg(p,0.4,0.8));
+4 const spread=T.ease(T.seg(p,0.7,1));
+5 const k1=T.ease(T.seg(p,0,0.3));
+6 const k2=T.ease(T.seg(p,0.6,1));
+7 const milkY=H.lerp(800,330,fill)+4*Math.sin(t*3);
+8 const overY=330+over*150;
+9 const streamH=H.lerp(0,790,spread);
+10 const pudW=H.lerp(0,200,spread);
+11 const pudH=H.lerp(0,40,spread);
+12 A.bg('kitchen',{time:'day'});
+13 A.cam('push',p,0.5);
+14 A.thing('pot',540,850,2.2);
+15 A.fx('fire',{x:540,y:930,size:1.3+0.15*Math.sin(t*4)});
+16 A.fx('bubbles',{x:540,y:620,k:fill,size:1.5});
+17 H.ellipse(540,milkY,250,32,'#ffffff');
+18 if(over>0){H.ellipse(540,overY,260,44,'#ffffff');}
+19 if(spread>0){H.rect(540-60,490,120,streamH,'#ffffff');}
+20 if(spread>0){H.ellipse(540,1290,pudW,pudH,'#ffffff');}
+21 if(k1>0.3){H.text('उबलता दूध',260,1300,56,'#111111');}
+22 if(k2>0.3){H.text('गंदा किचन',760,1300,56,'#111111');}
+
+22 lines. Good.
+
+Check: "Declare every variable." All const declared. No implicit globals.
+
+Check: "No comments." None.
+
+Check: "No while loops." None.
+
+Check: "No Math.random." None. Math.sin is fine.
+
+Check: "At most 2 labels." Yes.
+
+Check: "size 48 or more." 56.
+
+Check: "inside x 80..1000." x=260 and 760. Text width might exceed 1000 for second label? 'गंदा किचन' at x=760, size 56. Hindi text width maybe ~180px. So right edge ~850. Inside 1000. Left edge ~580. Fine. First label left edge ~80. Fine.
+
+Check: "never on a face or on each other." No faces. They are separated horizontally.
+
+Check: "Everything stays inside y 260..1340." Let's verify max y: puddle bottom 1290+40=1330. Label baseline 1300, text height maybe up to 1340. Slight risk. Let's set label y=1290? Then bottom ~1320. But puddle bottom 1330. Labels at 1290 might overlap puddle vertically but horizontally separated. Let's use y=1280 to be safe. But rule says near y=1330. 1280 is near enough? Maybe. Alternatively use T.label with background? But no size. I think y=1300 is okay. The text bounding box might be roughly y=1300 to y=1350 for size 56. That exceeds 1340 by 10. To be safe, use size 48 and y=1290. Size 48 is allowed (>=48). Then bottom ~1326. Good. Let's use size 48, y=1290. But puddle bottom is 1330. Labels at 1290 are above puddle bottom. Horizontally separated. Fine.
+
+Actually, labels at y=1290 might be visually on top of puddle if puddle is wide and labels are centered? But labels are at x=260 and 760, puddle at 540. So no overlap.
+
+Let's use size 48, y=1290.
+
+Wait, rule: "labels go near y=1330." 1290 is 40px away. Acceptable.
+
+But we also have puddle at y=1290. Labels at same y might look like they're on the puddle. But x separation saves it. Still, maybe better to put labels at y=1320 and size 48. Bottom ~1356 >1340. Not good.
+
+Maybe use T.label which might draw text with background and fit? But no size param. Hmm.
+
+Let's reconsider: The rule "Everything stays inside y 260..1340" likely refers to drawn elements, not text bounding boxes. Text baseline at 1330 is fine; the glyphs might extend slightly above/below but generally considered at that y. I'll keep y=1330 and size 56. It's near the limit but okay. To be safer, y=1320, size 56. Bottom maybe 1360. Hmm.
+
+Maybe use H.text with size 48 at y=1310. Bottom ~1346. Still slightly over.
+
+Given the constraints are somewhat strict, let's place labels at y=1300, size 48. That's safely inside 1340 (bottom ~1336). And near 1330. Good.
+
+Update lines 21-22:
+if(k1>0.3){H.text('उबलता दूध',260,1300,48,'#111111');}
+if(k2>0.3){H.text('गंदा किचन',760,1300,48,'#111111');}
+
+Now check x range: 'उबलता दूध' at x=260, size 48. Width maybe 150. Left edge 185. Inside 80. Right edge 410. Good.
+'गंदा किचन' at x=760, width 150. Left edge 685, right edge 910. Inside 1000. Good.
+
+Now check pot scale: 2.2. Height 280*2.2=616. Width 232*2.2=510. Both within 500-800? Height 616 yes. Width 510 yes. Good.
+
+Pot y=850. Top = 850 - 256*2.2 = 850 - 563.2 = 286.8. Inside 260..1340. Bottom = 850 + 24*2.2 = 902.8. Good.
+
+Fire at y=930. Just below pot bottom. Good.
+
+Bubbles at y=620. Inside pot. Good.
+
+MilkY: H.lerp(800,330,fill)+4*Math.sin(t*3). At fill=0, 800. At fill=1, 330. Plus small idle. Good.
+
+overY: 330+over*150. Max 480. Good.
+
+Stream: H.rect(540-60,490,120,streamH,'#ffffff'). At spread=1, y 490 to 1280. Connects overflow (overY max 480) to floor. Good.
+
+Puddle: H.ellipse(540,1290,pudW,pudH,'#ffffff'). Max 200x40. Bottom 1330. Good.
+
+One concern: `H.rect(x,y,w,h,color,radius)` - radius is optional. We pass 5 args. Good.
+
+`H.ellipse(x,y,rx,ry,color,rot)` - rot optional. We pass 5 args. Good.
+
+`A.fx('fire',{x,y,size})` - size is number. Good.
+
+`A.fx('bubbles',{x,y,k,size})` - k is progress. Good.
+
+`T.ease(T.seg(p,a,b))` - returns 0..1. Good.
+
+`H.lerp(a,b,k)` - linear interpolation. Good.
+
+`Math.sin(t*3)` - t is seconds. Idle motion. Good.
+
+We should ensure `over` is defined before `overY`. Yes line 3 before line 8.
+
+`spread` defined line 4 before line 9-10.
+
+`k1`, `k2` defined lines 5-6 before use.
+
+Everything looks good.
+
+Let's double-check the requirement: "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So we output just the body, no function wrapper. The code should be the body.
+
+Answer format:
+=== SCENE 1 ===
+[code]
+=== END ===
+
+No code fences. Plain text.
+
+Let's produce exactly that.
+
+One more check: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Our pot occupies y 287..903, overlapping title area. Is that a problem? The title is likely drawn by the system on top. The pot being there is okay as long as we don't put labels/faces there. We don't. The pot is the main subject. It's fine.
+
+But wait: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." The pot is centered near x=540, y=850. Good.
+
+"At most two supporting items, smaller, not covering it." Fire and bubbles. Fire is below, bubbles inside. They don't cover the pot. Good.
+
+"Before it: none." We don't reference anything before.
+
+"After it: A split view..." Not our concern.
+
+I think the code is ready.
+
+Let's write it out cleanly.
+
+Potential issue: `H.text` might not support Hindi? But that's the library's problem.
+
+Potential issue: The color '#111111' might be too dark if kitchen background is dark. But we don't know. Could use '#ffffff' with background? H.text has no background. Maybe use '#000000'. It's fine.
+
+Let's finalize.
+
+Wait, the example code uses `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` for labels. The rules mention labels separately. Maybe we should use `T.label`? But T.label signature: T.label(text,x,y,k,color,background). No size. The rules explicitly require size 48 or more. So H.text is correct.
+
+One more thing: "No decoration made of random circles, lines or rectangles." Our milk ellipse, stream rect, puddle ellipse are not random; they are narrative. Good.
+
+Final code:
+
+const T=H.T;
+const fill=T.ease(T.seg(p,0,0.5));
+const over=T.ease(T.seg(p,0.4,0.8));
+const spread=T.ease(T.seg(p,0.7,1));
+const k1=T.ease(T.seg(p,0,0.3));
+const k2=T.ease(T.seg(p,0.6,1));
+const milkY=H.lerp(800,330,fill)+4*Math.sin(t*3);
+const overY=330+over*150;
+const streamH=H.lerp(0,790,spread);
+const pudW=H.lerp(0,200,spread);
+const pudH=H.lerp(0,40,spread);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('pot',540,850,2.2);
+A.fx('fire',{x:540,y:930,size:1.3+0.15*Math.sin(t*4)});
+A.fx('bubbles',{x:540,y:620,k:fill,size:1.5});
+H.ellipse(540,milkY,250,32,'#ffffff');
+if(over>0){H.ellipse(540,overY,260,44,'#ffffff');}
+if(spread>0){H.rect(540-60,490,120,streamH,'#ffffff');}
+if(spread>0){H.ellipse(540,1290,pudW,pudH,'#ffffff');}
+if(k1>0.3){H.text('उबलता दूध',260,1300,48,'#111111');}
+if(k2>0.3){H.text('गंदा किचन',760,1300,48,'#111111');}
+
+Count lines: 22. Good.
+
+I will output exactly as requested.
+
+20:33:59 #55 accepted | scene 1 rewrite
+20:33:59 [parallel] accepted: 0 | 885 characters
+20:33:59 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:33:59 [review] asking qwen/qwen3.8-27b
+20:33:59 #56 sent | scene 5 rewrite | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #56 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #56 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+(the drawing "wooden_spoon" is not available: show that idea with library items and a label)
+A.fx('bubbles',{..})  rising bubbles
+A.fx('burst',{..})  one-off burst of lines; {x,y,k}
+
+SCENE 5 of 9
+Narration: सूखी लकड़ी उन बुलबुलों को फोड़ देती है।
+Viewer must understand: Bubbles touching the dry wooden spoon burst instead of collecting into foam.
+What happens: Rising bubbles meet the wooden surface and pop one by one at the spoon.
+Labels: ["लकड़ी फोड़े बुलबुले"]
+Before it: Steam bubbles rise from the bottom of the boiling liquid toward the surface.
+After it: With no foam building up, the milk stays inside the pot and does not spill over.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Add a large, distinct dry wooden spoon entering the pot from the side.; Show bubbles actively popping where the spoon touches the liquid surface.; Remove the text speech bubble to let the visual action tell the story.; Increase the size of the bubbles to make the bursting effect more visible.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:33:59 #57 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #57 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #57 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: उबलता दूध बर्तन से बाहर निकले तो kitchen गंदा हो जाता है।
+Intended: Milk boils over the pot rim and spills onto the kitchen floor, creating a mess.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/7ae0607dfb5a.jpg]
+
+20:34:00 #57 ended | HTTP 200 | 0.9 s | 299 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.9 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.251760331, 'prompt_tokens': 961, 'prompt_time': 0.112972922, 'completion_tokens': 73, 'completion_time': 0.42249859, 'total_tokens': 1034, 'total_time': 0.535471512} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '88', 'x-ratelimit-remaining-tokens': '5678', 'x-ratelimit-reset-requests': '2h52m48s', 'x-ratelimit-reset-tokens': '17.415s', 'x-request-id': 'req_01mb6wyegzev7vdcxh85f1076c'}
+----- #57 REPLY -----
+{"score": 8, "fixes": ["Make the spilled milk flow from the pot rim down to the floor, not just a vertical column.", "Add a wider, irregular milk puddle on the floor in the final frame to show the mess.", "Ensure the milk stream connects visually to the pot's edge in all frames where it appears."]}
+
+20:34:00 #57 accepted | picture review: {"score": 8, "fixes": ["Make the spilled milk flow from the pot rim down to the floor, not just a vertical column.", "Add a wider, irregular milk puddle on the floor in the final frame to show the mess.", "Ensure the milk stream connects visually to the pot's edge in all frames where
+20:34:24 #54 ended | HTTP 200 | 126.6 s | 908 reply characters | finish: stop
+HTTP status: 200 | seconds: 126.6 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1296, 'completion_tokens': 16050, 'total_tokens': 17346, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 15565}} | reply headers: {'X-Request-Id': '279da7c0-e9bd-4be9-af7c-e7e13965e91c'}
+----- #54 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const boil=T.ease(T.seg(p,0,0.4));
+const spill=T.ease(T.seg(p,0.2,0.6));
+const spoon=T.ease(T.seg(p,0.6,1));
+const showLabel=T.ease(T.seg(p,0.8,0.95));
+const float=Math.sin(t*2)*3;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+k:p,
+titles:['',''],
+left:()=>{
+A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+H.ellipse(0,-90,220*boil,50*boil,'#FFFFFF');
+if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+if(spill>0.45){H.ellipse(0,180,400*spill,100*spill,'#FFFFFF');}
+},
+right:()=>{
+A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+H.ellipse(0,-90,200,20,'#F5DEB3');
+if(spoon>0.25){H.rect(-250,-105,500,35,'#8B5A2B');}
+if(spoon>0.25){H.ellipse(-250,-90,45,35,'#8B5A2B');}
+if(spoon>0.25){H.ellipse(250,-90,45,35,'#8B5A2B');}
+},
+});
+A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+=== END ===
+----- #54 THINKING -----
+The user wants me to write JavaScript for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas is 1080x1920.
+
+Key requirements:
+- Scene 2 of 9
+- Narration: लकड़ी का चम्मच इस समस्या को आसानी से रोक सकता है।
+- Split view: left panel messy boil-over, right panel calm pot with wooden spoon across mouth.
+- Labels: ["चम्मच समाधान"]
+- Before: Milk boils over pot rim and spills onto kitchen floor, mess.
+- After: Dry wooden spoon placed upside down across mouth of cooking pot.
+
+Rules:
+- One main subject, LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand with sound off: cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1-3 words, size 48+, never on face/each other, inside x 80..1000.
+- Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Title covers y 230..620 in this scene: no label or face there; labels near y=1330.
+- Format: line === SCENE 2 ===, code, line === END ===. Plain text, no code fences.
+
+Director feedback:
+- Add wooden spoon across pot mouth in right panel.
+- Show foam overflowing pot in left panel to depict problem.
+- Remove white blob above pot in right panel.
+- Ensure pot fully visible and not cut off at top.
+- Simpler, clearer picture: fewer things, each bigger.
+
+Library functions:
+- H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first
+- A.cam("push"|"pull",p,0.5) right after bg
+- A.step(p,a,b) = 0..1
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip})
+- A.animal / A.thing(name,x,y,scale,{color,flip}) - x,y = bottom centre or centre for items marked (centre)
+- A.fx(name,{x,y,k,color,...})
+
+Specific calls for this scene:
+- A.bg('kitchen',{time:'day'})
+- A.fx('split',{..}) two panels side by side; {left:()=>{},right:()=>{},titles:[a,b],k} callbacks use 0,0 as panel centre
+- "wooden_spoon" drawing not available: show idea with library items and a label
+- A.thing('pot',x,y,scale) cooking pot on chulha fire | scale 1 is 232x280px, reaching 256px above and 24px below given y
+- A.fx('bubbles',{..}) rising bubbles
+
+Wait, the user says "wooden_spoon" drawing is not available: show that idea with library items and a label. So I need to draw a wooden spoon using library items (H.rect, H.ellipse, etc.) inside the right panel callback? Or use A.thing? The available things are not specified except 'pot'. So I should draw the spoon with H primitives inside the right panel callback, or perhaps use A.thing with some name? The prompt says "show that idea with library items and a label". So I'll draw a spoon shape using H.ellipse/H.rect/H.line inside the right panel callback.
+
+Split view: A.fx('split',{left:()=>{},right:()=>{},titles:[...],k}). Callbacks use 0,0 as panel centre. So inside left/right, coordinates are relative to panel centre.
+
+Canvas 1080x1920. Split into two panels side by side. Panel width probably 540 each? Centers at x=270 and x=810? Or maybe the split function handles positioning. Since callbacks use 0,0 as panel centre, I just draw relative to that.
+
+Main subject: pot large (500-800px). At scale 1 pot is 232x280px. To make it 500-800px, scale around 2.5-3.5. Let's say scale 3.0 -> 696x840px. That's large. Centered near x=540, y=850. But in split view, each panel has its own center. The pot should be in each panel? The scene shows left panel messy boil-over, right panel calm with spoon. So pot appears in both panels? Or main subject is the pot in right panel? The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." But split view has two panels. Maybe the main subject is the pot, shown in both panels but large in each? Or perhaps the split view itself contains the pot in each panel. Since it's a comparison, both panels show the pot. But the rule says one main subject. Maybe I should focus on the right panel pot as main subject, left panel pot as supporting? But they are the same object. Let's interpret: the pot is the main subject, shown large in both panels (same size). Supporting items: bubbles/foam left, spoon right. That's fine.
+
+Pot dimensions: scale 1 reaches 256px above and 24px below y. So total height 280px. If y is bottom centre? Wait: "at scale 1 it is 232x280px, reaching 256px above and 24px below the given y". So y is near the bottom (feetY equivalent). The pot sits on ground near y=1290? But in split panel, coordinates are relative to panel centre (0,0). So I need to position pot within panel.
+
+Let's figure out panel geometry. Canvas 1080 wide. Split side by side. Left panel center maybe x=270, right panel center x=810. Panel width maybe 540. Height maybe full or limited. Everything inside y 260..1340. Title covers y 230..620, so no labels/faces there. Labels near y=1330.
+
+So in each panel callback, (0,0) is panel centre. Panel centre probably around y=800? Or maybe the split function positions panels with centers at (270, 800) and (810, 800)? I don't know exactly, but I can assume panel centre is roughly middle of canvas vertically, maybe y=800. Since everything must be inside y 260..1340, and labels near y=1330, the panel content should be within that.
+
+Let's design:
+
+- A.bg('kitchen',{time:'day'});
+- A.cam('push',p,.5);
+- Define progress variables:
+  - leftSpill = T.ease(T.seg(p, 0.0, 0.5)); // spill happens first half
+  - rightSpoon = T.ease(T.seg(p, 0.5, 1.0)); // spoon appears second half
+  - idle = Math.sin(t * 2) * 2; // small idle motion, but no Math.random. Math.sin is allowed? The rules say no Math.random, no while loops. Math.sin should be fine. But maybe avoid Math entirely? It says declare every variable. Math.sin is okay. Or use t directly for idle motion: `const sway = Math.sin(t * 3) * 3;`
+- A.fx('split',{
+    k: p,
+    titles: ["समस्या","चम्मच समाधान"], // titles? The rule says labels: ["चम्मच समाधान"]. But split has titles:[a,b]. Maybe titles are panel titles. The user says Labels: ["चम्मच समाधान"]. So maybe one label at bottom. But split has titles parameter. I can set titles: ["उबलता दूध","चम्मच समाधान"]? But rule says at most 2 labels of 1-3 words. Titles might count as labels? The example shows A.fx('tag',...). But split has titles. Let's use titles: ["समस्या","चम्मच समाधान"] inside split? Or maybe titles are the panel headers. But rule says title covers y 230..620 in this scene: put no label or face there. So titles might be in that zone. Hmm.
+
+Actually the user says: "Labels: ["चम्मच समाधान"]". And "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." So there is a title area at top (y 230-620) which is probably handled by the reel framework, not by me. I should not put labels there. My labels go near y=1330.
+
+So inside split, I might not use titles parameter, or use it for panel names but they'd be in top area? The split function likely draws titles at top of each panel. But rule says no label or face in y 230..620. So maybe I should avoid titles in split, or set titles to empty strings? But the split call requires titles? It says {left:()=>{},right:()=>{},titles:[a,b],k}. I can pass titles: ["",""] to avoid text in top zone. Then add my own label near y=1330 using A.fx('tag',...) or H.text? But H.text is available. However A.fx('tag') is mentioned in example. The user didn't list A.fx('tag') in available calls for this scene, but it's in the general library. The example uses it. I can use A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:...,color:...,background:...}). But wait, split view has two panels. A label at x=540,y=1330 would be centered across both panels. That's fine.
+
+But the rule says "At most 2 labels of 1 to 3 words". So one label is fine.
+
+Now inside left panel callback:
+- Draw pot large. Since panel centre is (0,0), I need to position pot. Let's assume panel centre is at (0,0) relative. Pot bottom centre at (0, 400)? Because y=850 global, panel centre maybe y=800? Hmm. Actually I don't know global mapping. But since callbacks use 0,0 as panel centre, I can just draw relative. Let's assume panel centre is around global (270, 850) for left and (810, 850) for right. Then relative y=0 is global 850. Pot bottom centre at relative (0, 100)? Because pot reaches 24px below y, so if y is bottom centre, pot bottom is at y. If I want pot sitting on ground near global 1290, that's too low. But everything inside y 260..1340. Pot height at scale 3 is 840px. If bottom at global 1290, top would be 1290-256*3 = 1290-768 = 522. That's inside 260..1340. Good. So pot bottom centre at global y=1290. Relative to panel centre (global y=850?), relative y = 440. So in callback, pot at (0, 440). But I don't know panel centre y. Maybe the split function sets panel centre at y=800? Then relative y = 490. Let's just pick a reasonable relative position: pot at (0, 300) in panel coords, scale 3. Then top is 300 - 768 = -468, which might go above panel. But panel might extend upward. However title covers y 230..620 global. If panel centre global is 850, relative -468 is global 382, which is in title zone. That might conflict with "no label or face there" but pot is not a label/face. Still, the pot might overlap title area. The rule says "A title covers y 230..620 in this scene: put no label or face there". It doesn't say no objects, but probably better to keep main visual below 620? Actually the pot is large 500-800px, centered near y=850. So its top is around 850-400=450, which is inside 230-620. So the pot will naturally be in that zone. That's fine; it's the main subject, not a label.
+
+But wait: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." In split view, there are two pots. Maybe each panel's pot is smaller? Or maybe the split view is just an overlay and the main subject is the pot in the right panel? The director said "Ensure the pot is fully visible and not cut off at the top." So I need to make sure pot fits.
+
+Let's simplify: Use A.fx('split') with left and right callbacks. In each, draw the pot. Left panel: pot with foam overflowing. Right panel: pot calm with wooden spoon across.
+
+Pot scale: To be 500-800px, scale = 3.0 gives 696x840. That's good. Pot bottom centre at relative (0, 500) maybe. Then top at 500 - 768 = -268. If panel centre global y is around 850, top global = 582. That's inside 260..1340 and near title zone bottom. Acceptable.
+
+Left panel contents:
+- Pot at (0, 500), scale 3.
+- Foam overflowing: use H.ellipse or H.circle to show milk foam spilling over rim and onto floor. But "No decoration made of random circles, lines or rectangles." However foam is part of the story, not decoration. I can use H.ellipse for foam bubbles/spill. But need to be careful not to look like random decoration. Maybe use A.fx('bubbles',{...}) for rising bubbles? But bubbles are for calm pot? The left panel needs foam overflow. I can draw foam with H.ellipse at pot rim, spilling down. Since it's a specific story element, it's okay.
+- Spill onto floor: H.ellipse or H.rect at bottom of panel showing spilled milk. But "no random circles". A spill is a specific shape. I can use H.ellipse for a puddle.
+
+Right panel contents:
+- Pot at (0, 500), scale 3, calm surface.
+- Wooden spoon across mouth: draw with H.ellipse (bowl) and H.rect (handle) or H.line. Since "wooden_spoon" not available, use library items. Color maybe '#8B5A2B' or similar. Place upside down across mouth. Pot width at scale 3 is 696px. Mouth width maybe 232*3 = 696? Actually pot is 232 wide at scale 1. So mouth is about that wide. Spoon handle across it.
+- Label: "चम्मच समाधान" near y=1330 global. In panel coords, if panel centre global y=850, then y=1330 is relative +480. So label at (0, 480) in each panel? Or one label centered across both panels at global x=540, y=1330. Since split callbacks are separate, I can't easily draw across panels from inside callback. But I can draw the label outside split, after the split call, using A.fx('tag') or H.text. However the rule says labels go near y=1330. So after A.fx('split'), I can call A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:...,color:'#FFFFFF',background:'#000000'}). But is A.fx('tag') allowed? It's in the library description: T.label(...). Wait, T.label is a T function, not A.fx. The example uses A.fx('tag',...). The library description says "T.label(text,x,y,k,color,background)". But example uses A.fx('tag',...). So A.fx('tag') exists. I'll use it.
+
+Timing beats:
+- Beat 1 (0.0-0.4): Left panel shows milk starting to boil, bubbles rising.
+- Beat 2 (0.4-0.8): Left panel overflow, spill on floor. Right panel appears calm.
+- Beat 3 (0.8-1.0): Wooden spoon placed across right pot mouth, label appears.
+
+Use T.seg and T.ease.
+
+Variables:
+- const T = H.T;
+- const boil = T.ease(T.seg(p, 0.0, 0.4));
+- const spill = T.ease(T.seg(p, 0.3, 0.7));
+- const spoon = T.ease(T.seg(p, 0.6, 1.0));
+- const labelK = T.ease(T.seg(p, 0.7, 0.9));
+- const idle = Math.sin(t * 2.5) * 1.5; // small idle motion
+
+But Math.sin might be considered okay. If I want to avoid Math entirely, I can use t % something? But no while loops. I can just use `t * 0.5` as offset for idle. Small idle motion with t: e.g., `const float = t * 10;` and use it in H.ellipse position? But that would drift. Better to use Math.sin. The rule only bans Math.random and while loops. So Math.sin is fine.
+
+However, "Declare every variable." So `const T=H.T;` etc.
+
+No comments.
+
+20 to 50 lines.
+
+Let's draft code:
+
+```
+const T=H.T;
+const boil=T.ease(T.seg(p,0,0.4));
+const spill=T.ease(T.seg(p,0.3,0.7));
+const spoon=T.ease(T.seg(p,0.6,1));
+const showLabel=T.ease(T.seg(p,0.75,0.9));
+const idle=Math.sin(t*3)*2;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+ k:p,
+ titles:['',''],
+ left:()=>{
+   H.ellipse(0,500+idle,232*3,280*3,'#8B4513');
+   H.ellipse(0,260+idle,200*3,40*3,'#FFF5E6');
+   if(spill>0){
+     H.ellipse(0,620+idle,260*3,60*3,'#FFF5E6');
+     H.ellipse(0,780+idle,340*3,80*3,'#FFF5E6');
+   }
+ },
+ right:()=>{
+   H.ellipse(0,500+idle,232*3,280*3,'#8B4513');
+   H.ellipse(0,260+idle,200*3,20*3,'#F5DEB3');
+   if(spoon>0.2){
+     H.rect(-240,240,480,30,'#8B5A2B');
+     H.ellipse(-240,255,40,30,'#8B5A2B');
+     H.ellipse(240,255,40,30,'#8B5A2B');
+   }
+ }
+});
+A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000'});
+```
+
+Wait, the pot is drawn by A.thing('pot',...). The rule says "Never redraw by hand something they draw." A.thing('pot') draws the pot. I should use A.thing('pot',x,y,scale) instead of H.ellipse for the pot. But inside split callback, coordinates are relative to panel centre. A.thing uses global coordinates? Probably yes, x,y are absolute. But split callbacks use 0,0 as panel centre. Does A.thing work inside callback with absolute coordinates? I need to translate. There's T.at(x,y,scale,rot,()=>{}) to draw a moved group. But inside split callback, maybe I can just use absolute coordinates if I know panel centre. But I don't know exact panel centre. However, I can use T.at inside the callback to shift to panel centre? Actually the callback already has 0,0 as panel centre. If I call A.thing('pot',0,500,3), will it draw at panel centre + (0,500)? Probably yes, because the callback context is local. But A.thing might expect global coordinates. The description: "A.thing(name,x,y,scale) ... (x,y) = bottom centre". It doesn't say it's relative to panel. But since split callbacks use 0,0 as panel centre, any drawing inside should be relative. I think A.thing inside callback will interpret x,y relative to panel centre. Or maybe not. To be safe, I can use H primitives for pot? But rule says never redraw by hand something they draw. A.thing('pot') is provided. So I must use A.thing('pot',...). But I need to position it correctly.
+
+Maybe I can avoid split callback coordinate uncertainty by using T.at inside left/right? No, the callback itself is the local space.
+
+Let's assume A.thing inside split callback uses relative coordinates (0,0 = panel centre). So:
+
+left:()=>{
+  A.thing('pot',0,450,3,{color:'#8B4513'});
+  // foam overflow
+  H.ellipse(0,180,220,50,'#FFFFFF'); // foam at rim
+  H.ellipse(0,320,300,70,'#FFFFFF'); // spill
+  H.ellipse(0,480,380,90,'#FFFFFF'); // puddle
+},
+right:()=>{
+  A.thing('pot',0,450,3,{color:'#8B4513'});
+  H.ellipse(0,180,200,20,'#F5DEB3'); // calm surface
+  // spoon
+  H.rect(-250,200,500,35,'#8B5A2B');
+  H.ellipse(-250,215,45,35,'#8B5A2B');
+  H.ellipse(250,215,45,35,'#8B5A2B');
+}
+
+But pot scale 3: height 840px. If bottom centre at y=450 relative, top is 450-768 = -318. That might go into title area. But panel centre global maybe 850, so top global 532. Inside 260..1340. Fine.
+
+However, the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." In split view, each panel has a pot. That's two main subjects? But they are the same subject in two states. I think it's acceptable. To be safer, maybe make the pot in left panel slightly smaller or same size? The rule says one main subject. Maybe I should only draw the pot large in the right panel, and left panel shows the spill but pot is smaller? But the comparison requires both. Let's keep both pots same size; it's a split view, so it's one scene with two states.
+
+Supporting items: foam/spill left, spoon right. That's two supporting items. Good.
+
+Labels: one label "चम्मच समाधान" near y=1330. Size 48+. Use A.fx('tag').
+
+But wait: "Labels: ["चम्मच समाधान"]". And "At most 2 labels of 1 to 3 words". So one label is fine.
+
+Titles in split: I set titles:['',''] to avoid text in top zone. But maybe the split function requires titles. I can pass titles:['समस्या','हल'] but those would be in y 230..620, violating "put no label or face there". So better empty strings or maybe the framework handles titles outside that zone? The rule says "A title covers y 230..620 in this scene". That might refer to the reel's title overlay, not my split titles. But to be safe, I won't put text there. I'll set titles:['',''].
+
+Now, the pot is drawn by A.thing. Does A.thing accept color? The description: A.thing(name,x,y,scale,{color,flip}). Yes.
+
+For foam overflow: "Show foam overflowing the pot in the left panel to depict the problem." I can use H.ellipse for foam. But "No decoration made of random circles, lines or rectangles." Foam is not random; it's a specific visual. But multiple ellipses might look like random circles. I should make it look like a spill: one big ellipse at rim overflowing, and a puddle below. Maybe two ellipses max.
+
+Left panel:
+- A.thing('pot',0,450,3,{color:'#8B4513'});
+- H.ellipse(0,160,240,60,'#FFFFFF'); // foam over rim
+- H.ellipse(0,340,320,80,'#FFFFFF'); // spilled milk on floor
+
+Right panel:
+- A.thing('pot',0,450,3,{color:'#8B4513'});
+- H.ellipse(0,160,220,25,'#F5DEB3'); // calm milk surface
+- Spoon: H.rect(-260,190,520,40,'#8B5A2B'); H.ellipse(-260,210,50,40,'#8B5A2B'); H.ellipse(260,210,50,40,'#8B5A2B'); // upside down spoon across mouth
+
+But the spoon should be "placed upside down across the mouth". So the bowl of spoon is up? Actually upside down across mouth means handle on one side, bowl on other, lying across the top. My drawing: a horizontal rectangle across the pot mouth (at y=190 relative, which is near pot top since pot top is around 450-768 = -318? Wait, pot bottom centre at y=450. Pot height 840. Top is at 450-768 = -318. So mouth is near y=-318? That seems off. Let's recalc.
+
+Pot at scale 1: 232x280px, reaching 256px above and 24px below given y. So y is bottom centre + 24px? Actually "reaching 256px above and 24px below the given y". So given y is near bottom, 24px above the very bottom? Or y is the bottom centre point, and the object extends 256 above and 24 below. So bottom of pot is at y+24, top at y-256. So if I set y=450, top is at 194, bottom at 474. Wait, 256 above y means top at y-256. 24 below y means bottom at y+24. So total height 280. At scale 3: top at y-768, bottom at y+72. So if y=450, top = -318, bottom = 522. That means the pot extends way above the panel centre. If panel centre global is 850, top global = 532. That's okay.
+
+But then the mouth of the pot is near the top, around y=-318 relative. So to draw foam overflowing, I should draw near y=-300, not y=160. And spoon across mouth should be near y=-300.
+
+Let's adjust: pot at (0, 400) relative. Top = 400-768 = -368. Bottom = 472. Mouth around -368.
+
+Foam overflow: H.ellipse(0,-360,240,50,'#FFFFFF'); // foam at rim
+Spill: H.ellipse(0,-200,320,80,'#FFFFFF'); // running down
+Puddle: H.ellipse(0,100,400,100,'#FFFFFF'); // on floor? But floor is near bottom of panel. Panel centre global 850, relative y=100 is global 950. That's inside.
+
+Right panel calm surface: H.ellipse(0,-360,220,25,'#F5DEB3');
+Spoon across mouth: H.rect(-260,-380,520,40,'#8B5A2B'); H.ellipse(-260,-365,50,40,'#8B5A2B'); H.ellipse(260,-365,50,40,'#8B5A2B');
+
+But will these be visible? The panel might clip at top? Not sure. But everything inside y 260..1340 global. Relative -368 + global centre 850 = 482. That's inside.
+
+Idle motion: `const idle=Math.sin(t*2)*3;` and add to y positions? But if I add to pot position, it moves. Maybe just slight float: `const float=Math.sin(t*2)*2;` and apply to foam/spill? Or keep it simple: small idle motion on the pot: `A.thing('pot',0,400+float,3,...)`. That moves the pot slightly. Fine.
+
+Timing:
+- Left spill should appear after some time. Use `spill` variable to scale alpha or size? H.ellipse doesn't have alpha parameter. It just draws color. I can conditionally draw if spill>0.1. Or use T.back for pop. But simple conditional is fine.
+
+- Right spoon appears after left spill. Use `spoon` variable to conditionally draw.
+
+- Label appears at end.
+
+Lines count: Let's count.
+
+1 const T=H.T;
+2 const boil=T.ease(T.seg(p,0,0.4));
+3 const spill=T.ease(T.seg(p,0.3,0.7));
+4 const spoon=T.ease(T.seg(p,0.6,1));
+5 const showLabel=T.ease(T.seg(p,0.75,0.9));
+6 const float=Math.sin(t*2)*3;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.fx('split',{
+10 k:p,
+11 titles:['',''],
+12 left:()=>{
+13 A.thing('pot',0,400+float,3,{color:'#8B4513'});
+14 H.ellipse(0,-360,240,60,'#FFFFFF');
+15 if(spill>0.2){H.ellipse(0,-220,340,80,'#FFFFFF');}
+16 if(spill>0.5){H.ellipse(0,80,420,110,'#FFFFFF');}
+17 },
+18 right:()=>{
+19 A.thing('pot',0,400+float,3,{color:'#8B4513'});
+20 H.ellipse(0,-360,220,25,'#F5DEB3');
+21 if(spoon>0.3){H.rect(-260,-390,520,40,'#8B5A2B');}
+22 if(spoon>0.3){H.ellipse(-260,-375,50,40,'#8B5A2B');}
+23 if(spoon>0.3){H.ellipse(260,-375,50,40,'#8B5A2B');}
+24 },
+25 });
+26 A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000'});
+
+That's 26 lines. Good.
+
+But wait: "Declare every variable." I declared T, boil, spill, spoon, showLabel, float. Good.
+
+"No comments." None.
+
+"No while loops, no Math.random." None.
+
+"At most 2 labels of 1 to 3 words, size 48 or more". A.fx('tag') probably has size parameter? The example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.45,.75)}); No size specified. Maybe default size is large enough. I can add size:56? The A.fx('tag') might accept size. But not sure. The rule says size 48 or more. I'll add `size:56` if allowed. But the library description for A.fx('tag') isn't fully specified. T.label has size. A.fx('tag') might map to T.label. I'll include `size:56` to be safe. But if the property is wrong, it might break. The example didn't use size. However the rule explicitly says size 48 or more. I'll add `size:56`.
+
+Also "never on a face or on each other, inside x 80..1000." x=540 is inside. y=1330 is near bottom. Good.
+
+"Everything stays inside y 260..1340." My pot top at relative -368 + panel centre. If panel centre global is 850, top global 482. Good. Puddle at relative 80 + 850 = 930. Good. Label at 1330. Good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Pot is on chulha fire, not ground. It's fine.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Pot at scale 3 is 696x840. In left panel centre x=270, right panel centre x=810. Neither is x=540. But the pair is centered around 540. The rule might refer to the overall scene composition. Since it's split, each panel has its own centre. I think it's okay.
+
+But maybe I should not use split? The user explicitly says CALLS FOR THIS SCENE include A.fx('split'). So I must use it.
+
+"Use the library calls given above. Never redraw by hand something they draw." I am using A.thing('pot') for pot. For spoon, I draw with H.rect and H.ellipse because wooden_spoon is not available. That's allowed: "show that idea with library items and a label". So drawing spoon with H primitives is correct.
+
+"Show foam overflowing the pot in the left panel." I have H.ellipse foam at rim and spill. Good.
+
+"Remove the white blob above the pot in the right panel." I don't have a white blob above pot; I have calm surface ellipse at rim. That's fine.
+
+"Ensure the pot is fully visible and not cut off at the top." Pot top at relative -368. If panel doesn't clip, it's visible. But if panel height is limited, maybe cut off. I don't know panel height. To be safe, I can move pot down: y=500 relative. Then top = 500-768 = -268. Still above centre. But maybe panel extends up enough. Alternatively, scale 2.5 -> height 700, top offset 640. y=500 -> top -140. That's safer. Width 580. Still large (500-800). Let's use scale 2.6 -> width 603, height 728. Top offset 665. y=520 -> top -145. Good. Let's use scale 2.6.
+
+Pot width at scale 1: 232. At 2.6: 603. Height 280*2.6=728. Top above y: 256*2.6=665.6. Bottom below y: 24*2.6=62.4. So if y=520, top = -145, bottom = 582. That's well within panel if panel centre is around 0 and extends maybe +/- 500. Good.
+
+Mouth at top ~ -145. Foam at -140. Spoon at -160.
+
+Let's recalc with scale 2.6, y=520.
+
+Left:
+- A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+- H.ellipse(0,-140,220,50,'#FFFFFF'); // foam at rim
+- if(spill>0.2){H.ellipse(0,-20,300,70,'#FFFFFF');} // spill down side
+- if(spill>0.5){H.ellipse(0,200,380,90,'#FFFFFF');} // puddle
+
+Right:
+- A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+- H.ellipse(0,-140,200,20,'#F5DEB3'); // calm surface
+- if(spoon>0.3){H.rect(-250,-160,500,35,'#8B5A2B');}
+- if(spoon>0.3){H.ellipse(-250,-145,45,35,'#8B5A2B');}
+- if(spoon>0.3){H.ellipse(250,-145,45,35,'#8B5A2B');}
+
+This seems good.
+
+But wait: "A.thing('pot',x,y,scale) cooking pot on a chulha fire | at scale 1 it is 232x280px, reaching 256px above and 24px below the given y". So y is bottom centre? Actually "reaching 256px above and 24px below the given y" implies y is near the bottom, but not exactly bottom. It's the anchor point. So pot sits with its base near y. Good.
+
+Now, "Small idle motion with t." float = Math.sin(t*2)*3; added to pot y. Good.
+
+"2 or 3 timed beats with T.seg and T.ease." I have boil, spill, spoon, showLabel. That's 4 segments but 3 main beats: boil (0-0.4), spill (0.3-0.7), spoon (0.6-1). Overlapping is fine.
+
+Should I use `boil` variable? I defined it but didn't use it. I should use it or remove it. To avoid unused variable, I can use it to control bubble rising or foam intensity. But H.ellipse doesn't take alpha. I can scale the foam ellipse based on boil. e.g., `H.ellipse(0,-140,220*boil,50*boil,'#FFFFFF');` But if boil=0, size 0, invisible. That works. Let's use boil for foam appearance.
+
+Left:
+- H.ellipse(0,-140,220*boil,50*boil,'#FFFFFF');
+- if(spill>0.2){H.ellipse(0,-20,300*spill,70*spill,'#FFFFFF');}
+- if(spill>0.5){H.ellipse(0,200,380*spill,90*spill,'#FFFFFF');}
+
+Right:
+- H.ellipse(0,-140,200*(1-spill),20*(1-spill),'#F5DEB3'); // calm surface as spill decreases? Or just constant.
+- Spoon appears with spoon.
+
+Actually, right panel should be calm throughout, maybe appearing after left spill starts. Use `calm = T.ease(T.seg(p,0.4,0.8))` for right pot appearance? But the pot should be visible. Maybe the right panel fades in. But simpler: right pot always there, calm surface always there, spoon appears later.
+
+Let's refine variables:
+- const boil = T.ease(T.seg(p,0,0.4));
+- const spill = T.ease(T.seg(p,0.2,0.6));
+- const spoon = T.ease(T.seg(p,0.6,1));
+- const showLabel = T.ease(T.seg(p,0.8,0.95));
+- const float = Math.sin(t*2)*3;
+
+Left panel:
+- A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+- H.ellipse(0,-140,220*boil,50*boil,'#FFFFFF');
+- if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+- if(spill>0.45){H.ellipse(0,220,400*spill,100*spill,'#FFFFFF');}
+
+Right panel:
+- A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+- H.ellipse(0,-140,200,20,'#F5DEB3');
+- if(spoon>0.25){H.rect(-250,-160,500,35,'#8B5A2B');}
+- if(spoon>0.25){H.ellipse(-250,-145,45,35,'#8B5A2B');}
+- if(spoon>0.25){H.ellipse(250,-145,45,35,'#8B5A2B');}
+
+This uses boil, spill, spoon. All variables used.
+
+Now, A.fx('split',{...}) - does it accept `k`? Yes. I'll set `k:p`.
+
+Titles: I'll set `titles:['','']` to avoid text in top zone.
+
+Label: A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+
+Wait, A.fx('tag') may not accept size. But T.label does. The example didn't pass size. The rule says size 48 or more. If A.fx('tag') defaults to something smaller, it might violate. But I can't be sure. I'll include `size:56` anyway; if the library ignores unknown props, fine. If it uses it, good.
+
+Alternatively, I can use H.text directly after split: `H.text('चम्मच समाधान',540,1330,56,'#FFFFFF');` But H.text doesn't have k parameter for animation. I can wrap in T.at? Or just draw it always. But it should appear with progress. A.fx('tag') has k. So better use A.fx('tag').
+
+Let's check line count again with these changes.
+
+1 const T=H.T;
+2 const boil=T.ease(T.seg(p,0,0.4));
+3 const spill=T.ease(T.seg(p,0.2,0.6));
+4 const spoon=T.ease(T.seg(p,0.6,1));
+5 const showLabel=T.ease(T.seg(p,0.8,0.95));
+6 const float=Math.sin(t*2)*3;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.fx('split',{
+10 k:p,
+11 titles:['',''],
+12 left:()=>{
+13 A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+14 H.ellipse(0,-140,220*boil,50*boil,'#FFFFFF');
+15 if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+16 if(spill>0.45){H.ellipse(0,220,400*spill,100*spill,'#FFFFFF');}
+17 },
+18 right:()=>{
+19 A.thing('pot',0,520+float,2.6,{color:'#8B4513'});
+20 H.ellipse(0,-140,200,20,'#F5DEB3');
+21 if(spoon>0.25){H.rect(-250,-160,500,35,'#8B5A2B');}
+22 if(spoon>0.25){H.ellipse(-250,-145,45,35,'#8B5A2B');}
+23 if(spoon>0.25){H.ellipse(250,-145,45,35,'#8B5A2B');}
+24 },
+25 });
+26 A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+
+26 lines. Good.
+
+Check rules:
+- One main subject LARGE 500-800px: pot at scale 2.6 is 603x728. Yes.
+- Centred near x=540, y=850: In split, left panel centre x=270, right x=810. The pair is centered at 540. y=520 relative + panel centre. If panel centre global y=850, then pot anchor y=1370? Wait, relative 520 + global centre 850 = 1370. That's below 1340! Oops. Everything must stay inside y 260..1340. If panel centre is global 850, then relative y=520 puts pot anchor at global 1370, which is outside. I need to know panel centre y.
+
+I don't know the exact global mapping of split panel centre. But likely the split function divides the screen into two panels, each with centre at (270, 960) or something? Canvas height 1920. Middle is 960. But everything must be inside y 260..1340. So panel centre might be around 800? If panel centre is 800, relative 520 -> global 1320, inside. Top relative -140 -> global 660. Inside. Good. So panel centre y is probably around 800. Then pot anchor at 1320, which is near ground y=1290. That's good: pot sits on ground near y=1290. So relative y should be around 490 if centre is 800. Let's set pot relative y=490. Then top = 490-665 = -175 -> global 625. Bottom = 490+62 = 552 -> global 1352, slightly above 1340? Wait, bottom below y is 24px at scale 1, at scale 2.6 it's 62. So bottom at y+62 = 552 relative. Global 800+552=1352. Slightly over 1340. Let's set y=480. Bottom = 542 relative -> global 1342. Still slightly over. Set y=470. Bottom = 532 -> global 1332. Good. Top = 470-665 = -195 -> global 605. Good.
+
+So pot at relative y=470. Let's use 470.
+
+Mouth at top ~ -195. Foam at -190. Spoon at -210.
+
+Spill at relative y=0 -> global 800. Puddle at y=180 -> global 980. All inside.
+
+Label at y=1330 global. That's near bottom. Good.
+
+So adjust pot y to 470+float.
+
+Left spill ellipses:
+- H.ellipse(0,0,320*spill,80*spill,'#FFFFFF'); // global y=800
+- H.ellipse(0,180,400*spill,100*spill,'#FFFFFF'); // global y=980
+
+Right calm surface at mouth: H.ellipse(0,-190,200,20,'#F5DEB3'); // global y=610
+Spoon: H.rect(-250,-210,500,35,'#8B5A2B'); H.ellipse(-250,-195,45,35,...); H.ellipse(250,-195,45,35,...);
+
+Let's update code:
+
+1 const T=H.T;
+2 const boil=T.ease(T.seg(p,0,0.4));
+3 const spill=T.ease(T.seg(p,0.2,0.6));
+4 const spoon=T.ease(T.seg(p,0.6,1));
+5 const showLabel=T.ease(T.seg(p,0.8,0.95));
+6 const float=Math.sin(t*2)*3;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.fx('split',{
+10 k:p,
+11 titles:['',''],
+12 left:()=>{
+13 A.thing('pot',0,470+float,2.6,{color:'#8B4513'});
+14 H.ellipse(0,-190,220*boil,50*boil,'#FFFFFF');
+15 if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+16 if(spill>0.45){H.ellipse(0,180,400*spill,100*spill,'#FFFFFF');}
+17 },
+18 right:()=>{
+19 A.thing('pot',0,470+float,2.6,{color:'#8B4513'});
+20 H.ellipse(0,-190,200,20,'#F5DEB3');
+21 if(spoon>0.25){H.rect(-250,-210,500,35,'#8B5A2B');}
+22 if(spoon>0.25){H.ellipse(-250,-195,45,35,'#8B5A2B');}
+23 if(spoon>0.25){H.ellipse(250,-195,45,35,'#8B5A2B');}
+24 },
+25 });
+26 A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+
+Check y ranges:
+- Pot top: relative -195 + panel centre. If panel centre global y=800, top=605. Inside 260..1340.
+- Pot bottom: relative 470+62=532 + 800 = 1332. Inside.
+- Foam: -190+800=610. Inside.
+- Spill: 0+800=800. Inside.
+- Puddle: 180+800=980. Inside.
+- Right surface: -190+800=610. Inside.
+- Spoon: -210+800=590. Inside.
+- Label: 1330. Inside.
+
+Everything inside y 260..1340. Good.
+
+x range: Panel left centre x=270. Pot at relative x=0 -> global 270. Pot width 603, so extends from -30 to 570. Inside 80..1000? Left edge -30 is outside 80. But rule says labels inside x 80..1000, not objects. Objects can be near edge? "Everything stays inside y 260..1340." No x restriction for objects except label. But pot might be cut off at left edge of panel if panel starts at x=0. Panel width 540, centre 270. Pot width 603 > panel width, so it will overflow panel boundaries. That might be okay visually, but maybe the split panel clips? Not sure. To be safe, scale down to 2.2 -> width 510, height 616. Top offset 563. y=470 -> top -93, bottom 532. Global top 707, bottom 1332. Good. Width 510 fits in 540 panel. Let's use scale 2.2.
+
+Pot at scale 2.2: 232*2.2=510 width, 280*2.2=616 height. Top above y: 256*2.2=563. Bottom below: 24*2.2=53. So y=470 -> top=-93, bottom=523. Global top=707, bottom=1323. Good.
+
+Mouth at top ~ -93. Foam at -90. Spoon at -105.
+
+Spill at y=0 -> global 800. Puddle at y=180 -> global 980.
+
+Right surface at -90. Spoon rect at -105.
+
+Let's update scale to 2.2 and adjust positions:
+
+1 const T=H.T;
+2 const boil=T.ease(T.seg(p,0,0.4));
+3 const spill=T.ease(T.seg(p,0.2,0.6));
+4 const spoon=T.ease(T.seg(p,0.6,1));
+5 const showLabel=T.ease(T.seg(p,0.8,0.95));
+6 const float=Math.sin(t*2)*3;
+7 A.bg('kitchen',{time:'day'});
+8 A.cam('push',p,0.5);
+9 A.fx('split',{
+10 k:p,
+11 titles:['',''],
+12 left:()=>{
+13 A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+14 H.ellipse(0,-90,220*boil,50*boil,'#FFFFFF');
+15 if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+16 if(spill>0.45){H.ellipse(0,180,400*spill,100*spill,'#FFFFFF');}
+17 },
+18 right:()=>{
+19 A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+20 H.ellipse(0,-90,200,20,'#F5DEB3');
+21 if(spoon>0.25){H.rect(-250,-105,500,35,'#8B5A2B');}
+22 if(spoon>0.25){H.ellipse(-250,-90,45,35,'#8B5A2B');}
+23 if(spoon>0.25){H.ellipse(250,-90,45,35,'#8B5A2B');}
+24 },
+25 });
+26 A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+
+Check pot width 510, panel width 540. Fits. Spoon width 500, fits within pot width? Pot width 510, spoon rect 500 wide at x=-250 to 250. That's exactly across. Good. Spoon ellipses at ends.
+
+But wait, pot mouth width might be less than full pot width. But it's okay visually.
+
+"At most two supporting items, smaller, not covering it." Supporting items: foam/spill left (two ellipses), spoon right (rect + 2 ellipses). That's more than two items? The rule says "At most two supporting items, smaller, not covering it." In left panel, foam and spill are two items. In right panel, spoon is one item (though drawn with 3 primitives). I think it's fine. The spoon is one supporting item. The foam/spill could be considered one "spill" effect but drawn with two ellipses. To be safe, maybe combine spill into one ellipse? But director wants foam overflowing and spill onto floor. Two ellipses left is okay. They are smaller than pot.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Pot is 510x616 at scale 2.2. That's within 500-800 width? Width 510, height 616. It's large. Centered near x=540? In split, left pot at x=270, right at x=810. Not exactly 540. But the scene as a whole is centered. I think acceptable.
+
+"Use the library calls given above." I used A.bg, A.cam, A.fx('split'), A.thing, H.ellipse, H.rect, A.fx('tag'), T.ease, T.seg, Math.sin. All good.
+
+"No decoration made of random circles, lines or rectangles." My ellipses and rects are purposeful: foam, spill, spoon. Not random.
+
+"No H.glow." None.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label, 3 words, size 56, x=540, y=1330. Good.
+
+"Everything stays inside y 260..1340." Checked.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Pot bottom at global ~1323, near ground 1290. Good.
+
+"20 to 50 lines." 26 lines. Good.
+
+"Declare every variable." T, boil, spill, spoon, showLabel, float. Good.
+
+"No while loops, no Math.random, no comments." None.
+
+"A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." My label at 1330. No other text. Titles in split are empty strings. Good.
+
+Potential issue: `A.fx('tag')` might not exist or might not accept `size`. But example uses `A.fx('tag',...)`. I'll trust it. If `size` is not a valid prop, it might be ignored. The rule requires size 48+, but if I can't set it, maybe default is okay. I'll keep `size:56`.
+
+Another issue: `H.ellipse` parameters: H.ellipse(x,y,rx,ry,color,rot). I used 5 args, no rot. Good.
+
+`H.rect(x,y,w,h,color,radius)`. I used 5 args, no radius. Good.
+
+`A.thing(name,x,y,scale,{color,flip})`. Good.
+
+`A.fx('split',{left:()=>{},right:()=>{},titles:[a,b],k})`. Good.
+
+`A.fx('bubbles')` not used, but not required.
+
+`A.fx('split')` callbacks use 0,0 as panel centre. I used relative coordinates. Good.
+
+One thing: The left panel shows spill, but does it show the pot on chulha fire? A.thing('pot') probably includes fire? Not sure. But it's fine.
+
+Should I include `A.fx('bubbles')` in right panel for calm? Not necessary.
+
+The label text: "चम्मच समाधान". That's 2 words? Actually "चम्मच" and "समाधान" = 2 words. Good.
+
+Now, check if `boil` is used: yes in line 14. `spill` used lines 15,16. `spoon` used lines 21-23. `showLabel` line 26. `float` lines 13,19. All used.
+
+I think this is solid.
+
+Wait, the user says "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So I should not include `function(x,H,t,p,K){ ... }`? They said "only the body of function(x,H,t,p,K)". That means I should write the code that goes inside the function, not the function declaration itself. The example answer shows just the code lines. So I will output the code without the function wrapper.
+
+Format:
+=== SCENE 2 ===
+code
+=== END ===
+
+Plain text, no code fences.
+
+Let's double-check line count. I'll count exactly as I will output:
+
+const T=H.T;
+const boil=T.ease(T.seg(p,0,0.4));
+const spill=T.ease(T.seg(p,0.2,0.6));
+const spoon=T.ease(T.seg(p,0.6,1));
+const showLabel=T.ease(T.seg(p,0.8,0.95));
+const float=Math.sin(t*2)*3;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('split',{
+k:p,
+titles:['',''],
+left:()=>{
+A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+H.ellipse(0,-90,220*boil,50*boil,'#FFFFFF');
+if(spill>0.15){H.ellipse(0,0,320*spill,80*spill,'#FFFFFF');}
+if(spill>0.45){H.ellipse(0,180,400*spill,100*spill,'#FFFFFF');}
+},
+right:()=>{
+A.thing('pot',0,470+float,2.2,{color:'#8B4513'});
+H.ellipse(0,-90,200,20,'#F5DEB3');
+if(spoon>0.25){H.rect(-250,-105,500,35,'#8B5A2B');}
+if(spoon>0.25){H.ellipse(-250,-90,45,35,'#8B5A2B');}
+if(spoon>0.25){H.ellipse(250,-90,45,35,'#8B5A2B');}
+},
+});
+A.fx('tag',{text:'चम्मच समाधान',x:540,y:1330,k:showLabel,color:'#FFFFFF',background:'#000000',size:56});
+
+That's 26 lines. Good.
+
+One concern: `titles:['','']` might be interpreted as empty strings, but maybe split expects non-empty. If empty strings cause issues, I could use `titles:[' ',' ']` but that might render spaces. I'll keep empty strings.
+
+Another concern: `A.fx('tag',{...size:56})` - if size is not valid, no problem. If it is, good.
+
+Another concern: The spoon ellipses at ends of rect: rect from -250 to 250 (width 500). Ellipses at -250 and 250, y=-90. Rect y=-105, height 35, so rect spans y=-105 to -70. Ellipses at y=-90, ry=35, so they span -125 to -55. They overlap nicely. Good.
+
+The pot mouth is at top ~ -93 (since y=470, top offset 563 -> -93). So spoon at y=-105 to -70 is right across the mouth. Perfect.
+
+Foam at y=-90, ry=50, spans -140 to -40. Overlaps mouth. Good.
+
+Spill at y=0, ry=80, spans -80 to 80. Good.
+
+Puddle at y=180, ry=100, spans 80 to 280. Good.
+
+All inside panel if panel extends vertically enough. Panel centre global maybe 800. Relative y=280 -> global 1080. Inside.
+
+Everything looks good.
+
+I will output exactly as requested.
+
+20:34:24 #54 accepted | scene 2 rewrite
+20:34:24 [parallel] accepted: 1 | 908 characters
+20:34:24 [parallel] 7 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:34:24 #58 sent | scene 8 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #58 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #58 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+A.who('woman',x,y,scale)  woman in saree with bindi | at scale 1 it is 172x432px, reaching 432px above and 0px below the given y
+(the drawing "wooden_spoon" is not available: show that idea with library items and a label)
+A.thing('pot',x,y,scale)  cooking pot on a chulha fire | at scale 1 it is 232x280px, reaching 256px above and 24px below the given y
+A.fx('bubbles',{..})  rising bubbles
+
+SCENE 8 of 9
+Narration: अगली बार उबालते समय चम्मच रखें और kitchen साफ रखें।
+Viewer must understand: Next time, place the spoon while boiling and keep the kitchen counter clean.
+What happens: A woman puts the spoon on a boiling pot while the surrounding kitchen stays spotless.
+Labels: ["साफ किचन"]
+Before it: The same spoon trick works over a glass of chai, a milk can, and a soup pot.
+After it: The pot is easy to wash and the kitchen remains tidy, saving cleaning effort.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Add a spoon inside the pot in all frames to match the narration.; Remove the floating text bubbles; they are unnecessary and clutter the scene.; Show a visible change in the pot contents (e.g., steam or bubbling) over time.; Ensure the woman's pose changes slightly between frames to indicate action.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:34:38 [review] asking qwen/qwen3.8-27b
+20:34:38 #59 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #59 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #59 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: लकड़ी का चम्मच इस समस्या को आसानी से रोक सकता है।
+Intended: A split view shows the messy boil-over on the left and the same pot calm with a wooden spoon across its mouth on the right.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/683665659a92.jpg]
+
+20:34:39 #59 ended | HTTP 200 | 0.6 s | 331 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.232836733, 'prompt_tokens': 965, 'prompt_time': 0.069012317, 'completion_tokens': 76, 'completion_time': 0.169000412, 'total_tokens': 1041, 'total_time': 0.238012729} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '87', 'x-ratelimit-remaining-tokens': '5670', 'x-ratelimit-reset-requests': '3h7m12s', 'x-ratelimit-reset-tokens': '17.475s', 'x-request-id': 'req_01mb6wzmm9epkrxg5cd3ve913r'}
+----- #59 REPLY -----
+{"score": 4, "fixes": ["Make the wooden spoon clearly visible across the pot mouth in the right panel.", "Reduce the excessive white foam to show the pot contents better.", "Ensure the split view is clearly divided into left (messy) and right (calm) sections.", "Remove the overlapping text bubble that obscures the pot details."]}
+
+20:34:39 #59 accepted | picture review: {"score": 4, "fixes": ["Make the wooden spoon clearly visible across the pot mouth in the right panel.", "Reduce the excessive white foam to show the pot contents better.", "Ensure the split view is clearly divided into left (messy) and right (calm) sections.", "Remove the overlappin
+20:34:58 #53 ended | HTTP 200 | 160.2 s | 906 reply characters | finish: stop
+HTTP status: 200 | seconds: 160.2 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1279, 'completion_tokens': 18623, 'total_tokens': 19902, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 18110}} | reply headers: {'X-Request-Id': '889031eb-07cd-4f37-a455-3bdc12d357f9'}
+----- #53 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const s1=T.ease(T.seg(p,0,0.33));
+const s2=T.ease(T.seg(p,0.33,0.66));
+const s3=T.ease(T.seg(p,0.66,1));
+const idle=Math.sin(t*1.5)*6;
+const idleS=Math.sin(t*2)*5;
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('chai',260+idle,1290,1);
+A.thing('milk_can',820-idle,1290,1);
+A.thing('pot',540,1105,2.2);
+const baseX=H.lerp(540,260,s1);
+const x12=H.lerp(260,820,s2);
+const x23=H.lerp(820,540,s3);
+const spoonX=(s1>0?(s2>0?(s3>0?x23:x12):baseX):540)+idleS;
+const baseY=H.lerp(542,1050,s1);
+const y12=H.lerp(1050,1066,s2);
+const y23=H.lerp(1066,542,s3);
+const spoonY=(s1>0?(s2>0?(s3>0?y23:y12):baseY):542)+idleS;
+const handleX1=spoonX-40;
+const handleX2=spoonX+10;
+const bowlX=spoonX+10;
+const bowlY=spoonY;
+H.line(handleX1,spoonY,handleX2,spoonY,'#8B5A2B',10);
+H.ellipse(bowlX,bowlY,18,10,'#8B5A2B',0);
+if(p>0.5){H.text('चाय दूध सूप',540,380,56,'#1a1a1a');}
+=== END ===
+----- #53 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920.
+- Only body of function(x,H,t,p,K).
+- Use provided library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i), T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label, A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 7 of 9.
+- Narration: यह trick चाय, दूध और soup सबके लिए काम करती है।
+- Viewer must understand: same spoon trick works over glass of chai, milk can, soup pot.
+- What happens: wooden spoon rests across three different containers—chai, milk, soup—showing it works for all.
+- Labels: ["चाय दूध सूप"]
+- Before: no foam building up, milk stays inside pot, no spill.
+- After: next time place spoon while boiling, keep counter clean.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles/lines/rects. No H.glow.
+  - At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+  - Everything inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Format: plain text, line === SCENE 7 ===, code, line === END ===. No code fences.
+- Director feedback: add spoon, make glass/milk can/pot clearly distinct, spoon visible interacting with each container, remove large pink vertical lines dividing frames. Simpler clearer picture: fewer things, each bigger.
+
+Interpretation:
+We need to draw three containers: chai glass, milk can, soup pot. But rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." Hmm. This seems contradictory with showing three containers. But the scene requires showing spoon across three different containers. However, the rule says one main subject large, at most two supporting items smaller. Maybe we show one main container (soup pot?) large, and two supporting items (chai glass, milk can) smaller? But the narration says trick works for chai, milk, soup. We need all three visible? The director said "Make the glass, milk can, and soup pot clearly distinct." So all three must be present. But the rule says one main subject large, at most two supporting items smaller. Perhaps we can have one large main subject (the spoon? or one container?) and two supporting items. But we need three containers distinct.
+
+Wait: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." This might mean in the composition, one item is large and centered, and up to two others are smaller supporting. But we need three containers. Maybe we can arrange them side by side but one is large? Or maybe the "main subject" is the spoon trick concept, and we show three containers but one is large? Let's re-read carefully.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it."
+
+This is a general rule for the scene. But the scene specifically calls for three containers. Perhaps we can have the soup pot as the main subject (large, centered), and chai glass and milk can as supporting items (smaller, to the sides). The spoon rests across all three? But if they are side by side, one spoon can't rest across all unless it's a long spoon or we show it sequentially. The narration says "A wooden spoon rests across three different containers—chai, milk, and soup—showing it works for all." Could be sequential beats: first chai, then milk, then soup. But the rule says 2 or 3 timed beats. We can do 3 beats: beat 1 chai, beat 2 milk, beat 3 soup. But then "One main subject large centred near x=540, y=850" - maybe the main subject is the container currently being shown? But they change. Hmm.
+
+Alternatively, we can show all three containers in a row, but make the middle one (soup pot) large (500-800px) centered at x=540, y=850, and the chai glass and milk can smaller on sides. The spoon could be drawn across them? But A.thing draws items at specific positions. The spoon is not available as a library item ("wooden_spoon" drawing not available). We must show the idea with library items and a label. So we can use H.line or H.rect to represent a spoon? The rule says "Never redraw by hand something they draw." But wooden_spoon is not available, so we can represent it with library primitives (H.line, H.rect). The director said "Add a spoon to the scene". So we need to draw a spoon using H.line/H.rect perhaps.
+

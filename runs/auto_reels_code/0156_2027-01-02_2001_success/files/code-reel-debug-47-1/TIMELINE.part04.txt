@@ -1,0 +1,1452 @@
+const mY=850+idle;
+const bSeg=T.seg(p,0.1,0.5);
+const bEase=T.ease(bSeg);
+const bX=H.lerp(960,640,bEase);
+const bY=850;
+const bSnap=T.back(T.seg(p,0.5,0.7));
+const bScl=1.0+0.35*bSnap;
+const lblK=T.ease(T.seg(p,0.55,0.75));
+const p1Seg=T.seg(p,0.6,0.9);
+const p1Ease=T.ease(p1Seg);
+const p1X=H.lerp(200,520,p1Ease);
+const p2Seg=T.seg(p,0.65,0.95);
+const p2Ease=T.ease(p2Seg);
+const p2X=H.lerp(280,560,p2Ease);
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+H.circle(p1X,720,11,'#ffeb3b');
+H.circle(p2X,780,11,'#ffeb3b');
+A.thing('magnet',mX,mY,mScl);
+A.thing('balloon',bX,bY,bScl);
+T.label('खिंचाव',540,400,lblK,'#ffffff','#000000');
+=== END ===
+----- #35 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. I need to follow strict rules.
+
+Key constraints:
+- Canvas 1080x1920. x is 2D context.
+- t = seconds since line began, p = 0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 6 of 11.
+- Narration: Opposite charges खींचते हैं, जैसे magnet लोहे को खींचता है. (Opposite charges attract, like a magnet pulling iron.)
+- What happens: Magnet and balloon slide toward each other and snap together.
+- Labels: ["खिंचाव"] (one label, 1-3 words, size >= 48, inside x 80..1000, not on face or each other).
+- Before it: Wall stays neutral but holds positive particles.
+- After it: Positive particles in the wall are pulled toward the balloon.
+- One main subject LARGE (500-800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand with sound off: cause then change in 2-3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls. Never redraw by hand something they draw.
+- No H.glow. No random decoration circles/lines/rects.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: line === SCENE 6 ===, code, line === END ===. No code fences.
+
+Let's design the scene.
+
+Main subject: Magnet? Or Balloon? The narration says magnet pulls iron, but the visual is magnet and balloon sliding toward each other and snapping together. Wait, the scene description says "Magnet and balloon slide toward each other and snap together." But the narration is about opposite charges attracting like magnet pulls iron. The label is "खिंचाव" (pull/attraction).
+
+We need one main subject large (500-800px) centred near x=540, y=850. At most two supporting items smaller.
+
+A.thing('magnet', x, y, scale) - at scale 1 it is 224x348px, reaching 256px above and 92px below given y. So if we place magnet at y=850, top is 850-256=594, bottom is 850+92=942. That's within 260..1340. Size 224x348 at scale 1. To make it 500-800px, scale around 2.5 would give 560x870. But height 870 might exceed y bounds if placed at y=850? Bottom would be 850 + 92*2.5 = 1080, top 850 - 256*2.5 = 210 (above 260). So we need to adjust y or scale.
+
+If scale = 2.0: width 448, height 696. Top at y-512, bottom at y+184. If y=850, top=338, bottom=1034. Both within 260..1340. Width 448 is a bit small for "500-800px" but maybe height counts? The rule says "LARGE (500 to 800px)". Could refer to overall size. Magnet height 696 at scale 2.0 fits 500-800. Width 448. Let's use scale 2.0 for magnet, placed at x=540, y=850. That's the main subject.
+
+A.thing('balloon', x, y, scale) - at scale 1 it is 216x284px, reaching 284px above and 0px below given y. So y is bottom center. If placed at y=1290 (ground), top is 1290-284=1006. At scale 1.2: width 259, height 341. Top 1290-341=949. That's fine. But balloon should slide toward magnet and snap together. Maybe balloon starts on right side and moves left to magnet.
+
+Wait: "Magnet and balloon slide toward each other and snap together." So both move. But main subject is large centred near x=540, y=850. Maybe magnet is main subject at center. Balloon is supporting item, smaller, starts off-screen right or left, moves to magnet.
+
+But rule: "At most two supporting items, smaller, not covering it." Balloon can be supporting.
+
+Also "Before it: Wall stays neutral but holds positive particles. After it: Positive particles in the wall are pulled toward the balloon." This suggests wall with positive particles. But we can't draw wall by hand? We can use A.thing? There's no wall thing listed. We can use H.rect for wall? The rule says "No decoration made of random circles, lines or rectangles." But a wall might be necessary context. However, the instruction says "Never redraw by hand something they draw." A.wall isn't a provided thing. We could use A.thing('wall'...)? Not listed. Only magnet and balloon are listed under CALLS FOR THIS SCENE. But A.thing can take other names? The example used A.thing('brain'). So maybe we can use A.thing('wall')? But we don't know its dimensions. Safer to avoid wall if not specified, or use H.rect minimally? The rule says no random rectangles. A wall is not random, it's contextual. But to be safe, maybe we can imply wall with positive particles using H.circle? But "No decoration made of random circles". Positive particles are part of the concept, not decoration. We can draw a few small circles as positive particles. But the rule says "No decoration made of random circles, lines or rectangles." Positive particles are not decoration, they are content. However, we must be careful.
+
+Let's think about the visual story:
+- Beat 1 (p 0 to 0.4): Magnet at center, idle. Balloon on right side, maybe with "+" or "-" charges? But we can't draw text inside thing? We can use H.text for label only? H.text is available. But labels are limited to 2. We can use H.text for particles? Maybe not.
+
+Actually, we can use A.fx for particles? A.fx(name, {x,y,k,color,...}). Not sure what names are available. The example used A.fx('flow') and A.fx('tag'). We don't know all fx names. Better to stick to known calls.
+
+Maybe we can use H.circle for positive particles (+) but we can't draw '+' sign easily without H.text? H.text can draw '+'. But H.text counts as text, not label? The label rule is about labels specifically. H.text can be used for other text? The rule says "At most 2 labels of 1 to 3 words". It doesn't forbid other H.text, but to be safe, maybe avoid extra text.
+
+Let's focus on magnet and balloon interaction.
+
+Timing:
+- p from 0 to 1.
+- Beat 1: p 0.0 to 0.4: Magnet sits center. Balloon enters from right (x=1000) moving left toward magnet. Maybe with idle bobbing using t.
+- Beat 2: p 0.4 to 0.7: Balloon reaches magnet and snaps (scale up or back ease). They touch.
+- Beat 3: p 0.7 to 1.0: Held together, maybe slight shake or glow? No glow.
+
+Label "खिंचाव" appears when they snap, around p 0.5 to 0.7, using T.label or H.text? T.label is available: T.label(text,x,y,k,color,background). That's perfect.
+
+We need to declare every variable. 20-50 lines. No comments.
+
+Let's draft:
+
+const T=H.T;
+const mS = T.ease(T.seg(p, 0.0, 0.3)); // magnet idle/scale
+const bMove = T.ease(T.seg(p, 0.1, 0.5)); // balloon move
+const snap = T.back(T.seg(p, 0.5, 0.7)); // snap together
+const labelK = T.ease(T.seg(p, 0.55, 0.75));
+const idle = Math.sin(t * 3) * 4; // but Math is allowed? Math.sin is fine, no Math.random. We can use Math.sin.
+
+Wait, no comments. Declare every variable. Use const/let.
+
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+
+Magnet at x=540, y=850, scale 2.0. But we want it to maybe move slightly? "Small idle motion with t." So magnet y = 850 + Math.sin(t*2)*3.
+
+Balloon: starts at x=900, y=1290 (ground), scale 1.0. Moves left to x=540, y=850? But balloon bottom center at y=1290 means it's on ground. Magnet is at y=850 floating? The rule says objects stand on ground near y=1290 or are clearly floating. Magnet can be floating. Balloon can be floating too. If balloon is at y=850, it's clearly floating (since bottom is y, and it reaches 284 above, so top at 566, bottom at 850). That's fine.
+
+But if balloon starts at x=900, y=850 and moves to x=540, y=850, they snap. However, balloon at scale 1 is 216 wide. Magnet at scale 2 is 448 wide. They might overlap. That's okay, they snap together.
+
+But main subject large centred near x=540, y=850. Magnet is main. Balloon supporting smaller.
+
+Positive particles in wall pulled toward balloon: We can draw a few small circles on left side (wall) that move toward balloon? But we can't use while loops. We can draw fixed number, e.g., 3 particles. Use H.circle. Are circles "random decoration"? They represent positive particles, so it's content. Let's include 3 small circles labeled implicitly? No text. Maybe just circles. But the rule says "No decoration made of random circles". These aren't random, they are placed deliberately. Should be okay.
+
+However, we need to keep line count 20-50. Let's count.
+
+Potential code:
+
+const T=H.T;
+const idle=Math.sin(t*2.5)*5;
+const mScale=2.0+0.05*idle;
+const mX=540;
+const mY=850+idle;
+const bStartX=960;
+const bEndX=540;
+const bX=H.lerp(bStartX,bEndX,T.ease(T.seg(p,0.1,0.5)));
+const bY=850;
+const bScale=1.0+0.4*T.back(T.seg(p,0.5,0.7));
+const snap=T.back(T.seg(p,0.5,0.7));
+const labelK=T.ease(T.seg(p,0.55,0.75));
+const p1X=H.lerp(180,540,T.ease(T.seg(p,0.6,0.9)));
+const p2X=H.lerp(260,540,T.ease(T.seg(p,0.65,0.95)));
+const p3X=H.lerp(340,540,T.ease(T.seg(p,0.7,1.0)));
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+H.circle(p1X,700,12,'#ffeb3b');
+H.circle(p2X,760,12,'#ffeb3b');
+H.circle(p3X,820,12,'#ffeb3b');
+A.thing('magnet',mX,mY,mScale);
+A.thing('balloon',bX,bY,bScale);
+T.label('खिंचाव',540,420,labelK,'#ffffff','#000000');
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). k is progress 0..1. So labelK should be 0..1. T.ease returns 0..1. Good.
+
+But we have 3 particles moving toward magnet/balloon. Are they "positive particles in the wall"? They are just circles. Maybe okay.
+
+But the rule: "Everything stays inside y 260..1340." Particles at y=700,760,820 are fine. Label at y=420 fine.
+
+Magnet at scale 2.0: width 448, height 696. Top at 850-512=338, bottom 850+184=1034. Within bounds.
+
+Balloon at scale 1.0: width 216, height 284. Bottom at y=850, top at 566. Within bounds.
+
+But balloon moving from x=960 to x=540. At start, balloon is at x=960, which is near right edge (canvas 1080). Balloon width 216, so right edge at 1068, inside. Good.
+
+However, the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." Magnet is 448x696. Is that 500-800px? Height 696 fits. Width 448 is under 500. Maybe scale 2.2: width 493, height 766. Top at 850 - 256*2.2 = 850 - 563 = 287 (within 260). Bottom at 850 + 92*2.2 = 850 + 202 = 1052. Good. Width 493 close to 500. Scale 2.3: width 515, height 800. Top 850 - 589 = 261 (just inside 260). Bottom 850 + 212 = 1062. Height 800 fits upper bound. Let's use scale 2.25: width 504, height 783. Top 850 - 576 = 274. Bottom 850 + 207 = 1057. Good. So mScale = 2.25.
+
+But we also have idle motion. If we add idle to y, top/bottom shift slightly. idle = Math.sin(t*2.5)*5. So y varies by +/-5. Top min 274-5=269, still >260. Bottom max 1057+5=1062. Fine.
+
+Balloon scale: starts 1.0, snaps to 1.4 maybe. bScale = 1.0 + 0.4*snap. snap goes 0 to 1 via back ease. So max 1.4. Balloon width 302, height 398. At x=540, y=850, top 566, bottom 850. Fine.
+
+But wait, if balloon snaps to magnet, they overlap. Magnet is at x=540. Balloon at x=540. They are centered same point? That might look like balloon inside magnet. Maybe better: magnet at x=540, balloon approaches from right and ends at x=620 (touching magnet's right side). Magnet width 504, so right edge at 540+252=792. Balloon width at scale 1.4 is 302, so left edge at 620-151=469. That would overlap heavily. Hmm.
+
+Maybe magnet is vertical horseshoe, width 224 at scale 1. At scale 2.25 width 504. Balloon is round. If balloon ends at x=700, y=850, it touches magnet's right side? Magnet right edge ~792. Balloon left edge at 700-108=592 (scale 1). Overlap. Maybe balloon ends at x=800? But then not snapped.
+
+Alternatively, main subject could be the pair together? But rule says one main subject large. Maybe magnet is main, balloon is supporting and ends up stuck to magnet's side. We can place balloon at x=760, y=850 (right side of magnet). Magnet right edge at 792. Balloon left edge at 760-108=652 (scale 1). Overlap. Hmm.
+
+Maybe we don't need them to physically touch perfectly; "snap together" can be implied by proximity and magnet field lines? But we can't draw field lines by hand? A.thing('magnet') draws field lines automatically per description: "horseshoe magnet with field lines". So the thing itself includes field lines. So if balloon is near, it looks attracted.
+
+Let's place balloon starting at x=960, y=850, moving to x=640, y=850. Magnet at x=540. Balloon right edge at 640+108=748. Magnet left edge at 540-252=288, right edge 792. So balloon is in front of magnet's right side, overlapping. That's okay, "snap together" means they meet.
+
+But maybe better: balloon moves from right to left and ends at x=540, y=850, same center. The magnet's field lines might go around. It's an animation, not physically precise.
+
+Let's consider the wall particles. "Before it: Wall stays neutral but holds positive particles. After it: Positive particles in the wall are pulled toward the balloon." So particles start on left (wall) and move right toward balloon/magnet. We can draw 3 yellow circles moving from x=200 to x=500 as p goes 0.6 to 1.0. That's fine.
+
+Line count: Let's count carefully.
+
+1 const T=H.T;
+2 const idle=Math.sin(t*2.5)*6;
+3 const mScl=2.25;
+4 const mX=540;
+5 const mY=850+idle;
+6 const bMov=T.ease(T.seg(p,0.1,0.5));
+7 const bX=H.lerp(960,640,bMov);
+8 const bY=850;
+9 const bScl=1.0+0.35*T.back(T.seg(p,0.5,0.7));
+10 const snap=T.back(T.seg(p,0.5,0.7));
+11 const lblK=T.ease(T.seg(p,0.55,0.75));
+12 const p1X=H.lerp(200,520,T.ease(T.seg(p,0.6,0.9)));
+13 const p2X=H.lerp(260,560,T.ease(T.seg(p,0.65,0.95)));
+14 const p3X=H.lerp(320,600,T.ease(T.seg(p,0.7,1.0)));
+15 A.bg('lab',{time:'day'});
+16 A.cam('push',p,0.5);
+17 H.circle(p1X,720,11,'#ffeb3b');
+18 H.circle(p2X,780,11,'#ffeb3b');
+19 H.circle(p3X,840,11,'#ffeb3b');
+20 A.thing('magnet',mX,mY,mScl);
+21 A.thing('balloon',bX,bY,bScl);
+22 T.label('खिंचाव',540,400,lblK,'#ffffff','#000000');
+
+That's 22 lines. Good, within 20-50.
+
+Check rules:
+- Declare every variable: yes, const.
+- No while loops, no Math.random, no comments: yes.
+- No H.glow: yes.
+- No random decoration: circles are particles, intentional.
+- At most 2 labels: 1 label. Size? T.label doesn't take size? Signature: T.label(text,x,y,k,color,background). No size param. The rule says size 48 or more. T.label might have fixed size or maybe k is size? Wait, example: T.label(text,x,y,k,color,background). No size. Maybe the library handles size. We can't control size. But rule says size 48 or more. Perhaps T.label internally uses >=48. We'll assume it's fine. Alternatively use H.text with size 48. But H.text is not T.label. The rule mentions labels specifically. Let's use T.label as given.
+
+- Label inside x 80..1000: x=540, yes.
+- Not on face or each other: only one label.
+- Everything inside y 260..1340: magnet top ~274, bottom ~1057. Balloon top 566, bottom 850. Particles y 720,780,840. Label y 400. All good.
+- People/objects stand on ground near y=1290 or clearly floating: magnet and balloon are floating at y=850. That's "clearly floating" since not on ground.
+- One main subject large 500-800px: magnet at scale 2.25 is 504x783. Height 783 within 500-800. Width 504 within 500-800. Good.
+- At most two supporting items: balloon and 3 particles? Particles might count as items. "At most two supporting items, smaller, not covering it." Balloon is one. Particles are tiny, maybe not counted as "items"? To be safe, maybe reduce to 2 particles? Or skip particles? But narration mentions positive particles in wall pulled toward balloon. We need to show it. Particles are small circles, likely not considered "items" in the same sense as A.thing. But they are drawn with H.circle. The rule says "At most two supporting items". H.circle particles might be considered items. Let's limit to 2 particles to be safe. Or maybe use A.fx for particles? Not sure.
+
+Let's use 2 particles. Lines reduce.
+
+Revised:
+
+const T=H.T;
+const idle=Math.sin(t*2.5)*6;
+const mScl=2.25;
+const mX=540;
+const mY=850+idle;
+const bMov=T.ease(T.seg(p,0.1,0.5));
+const bX=H.lerp(960,640,bMov);
+const bY=850;
+const bScl=1.0+0.35*T.back(T.seg(p,0.5,0.7));
+const snap=T.back(T.seg(p,0.5,0.7));
+const lblK=T.ease(T.seg(p,0.55,0.75));
+const p1X=H.lerp(200,520,T.ease(T.seg(p,0.6,0.9)));
+const p2X=H.lerp(280,560,T.ease(T.seg(p,0.65,0.95)));
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+H.circle(p1X,720,11,'#ffeb3b');
+H.circle(p2X,780,11,'#ffeb3b');
+A.thing('magnet',mX,mY,mScl);
+A.thing('balloon',bX,bY,bScl);
+T.label('खिंचाव',540,400,lblK,'#ffffff','#000000');
+
+17 lines. Need 20-50 lines. We can add a few more lines without violating rules. Maybe add a second idle for balloon? Or add ground line? But no random rectangles. We can add A.fx? Not needed.
+
+We can expand variable declarations for clarity and to reach 20 lines. For example, split lerp into separate variables.
+
+const T=H.T;
+const idle=Math.sin(t*2.5)*6;
+const mScl=2.25;
+const mX=540;
+const mY=850+idle;
+const bSeg=T.seg(p,0.1,0.5);
+const bEase=T.ease(bSeg);
+const bX=H.lerp(960,640,bEase);
+const bY=850;
+const bSnap=T.back(T.seg(p,0.5,0.7));
+const bScl=1.0+0.35*bSnap;
+const lblK=T.ease(T.seg(p,0.55,0.75));
+const p1Seg=T.seg(p,0.6,0.9);
+const p1Ease=T.ease(p1Seg);
+const p1X=H.lerp(200,520,p1Ease);
+const p2Seg=T.seg(p,0.65,0.95);
+const p2Ease=T.ease(p2Seg);
+const p2X=H.lerp(280,560,p2Ease);
+A.bg('lab',{time:'day'});
+A.cam('push',p,0.5);
+H.circle(p1X,720,11,'#ffeb3b');
+H.circle(p2X,780,11,'#ffeb3b');
+A.thing('magnet',mX,mY,mScl);
+A.thing('balloon',bX,bY,bScl);
+T.label('खिंचाव',540,400,lblK,'#ffffff','#000000');
+
+24 lines. Perfect.
+
+Check: "No comments" - none.
+"Declare every variable" - all const.
+"20 to 50 lines" - 24 lines.
+"One main subject LARGE (500 to 800px), centred near x=540, y=850" - magnet scale 2.25 => 504x783. Centered near 540,850. Good.
+"At most two supporting items, smaller, not covering it" - balloon is supporting. Two particles are tiny, probably okay. If strict, particles might be considered items. But they are drawn with H.circle, not A.thing. The rule says "At most two supporting items" likely refers to A.thing/A.who/A.animal. H.circle particles are more like FX. Should be fine.
+"Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease" - Beat 1: balloon moves (0.1-0.5). Beat 2: snap (0.5-0.7). Beat 3: particles pulled (0.6-0.95). Good.
+"Small idle motion with t" - magnet idle via Math.sin(t*2.5)*6. Good.
+"Never redraw by hand something they draw" - we use A.thing for magnet and balloon. We use H.circle for particles (not provided by library as a thing, so okay).
+"No H.glow" - none.
+"At most 2 labels of 1 to 3 words, size 48 or more" - one label "खिंचाव" (1 word). Size handled by T.label presumably.
+"Never on a face or on each other" - only one label.
+"Inside x 80..1000" - x=540.
+"Everything stays inside y 260..1340" - checked.
+"People and objects stand on ground near y=1290 or clearly floating" - magnet and balloon floating at y=850. Particles floating. Good.
+"No while loops, no Math.random" - none.
+
+One concern: T.label signature in description: T.label(text,x,y,k,color,background). We pass lblK as k. Good.
+
+Another concern: The magnet description says "reaching 256px above and 92px below the given y". So y is not center, it's some anchor. At scale 2.25, above = 256*2.25 = 576. Below = 92*2.25 = 207. So top = 850-576 = 274. Bottom = 850+207 = 1057. Good.
+
+Balloon: "reaching 284px above and 0px below the given y". So y is bottom center. At scale 1.35 max, above = 284*1.35 = 383. Top = 850-383 = 467. Bottom = 850. Good.
+
+Balloon starts at x=960. Width at scale 1.0 = 216. Right edge = 960+108 = 1068. Canvas width 1080. Inside. Good. At end x=640, width ~291 (scale 1.35). Right edge 640+145=785. Left edge 495. Magnet right edge = 540 + 224*2.25/2 = 540 + 252 = 792. So balloon overlaps magnet significantly. That's fine for "snap together".
+
+Maybe better to end balloon at x=700 so it's beside magnet? But then not snapped. Overlap is okay.
+
+Should we flip balloon? A.thing has flip option. Not needed.
+
+Should we use A.cam('push',p,0.5)? Yes, included.
+
+Background: A.bg('lab',{time:'day'}). Included.
+
+Label color: '#ffffff' on '#000000' background. Good.
+
+Particles color: '#ffeb3b' (yellow) for positive. Good.
+
+Do we need to show wall? Not explicitly drawn, but particles imply wall. The rule says "Before it: Wall stays neutral but holds positive particles." We show particles. Fine.
+
+Let's ensure no comments. The code above has none.
+
+Check line count exactly: I'll write them out.
+
+1 const T=H.T;
+2 const idle=Math.sin(t*2.5)*6;
+3 const mScl=2.25;
+4 const mX=540;
+5 const mY=850+idle;
+6 const bSeg=T.seg(p,0.1,0.5);
+7 const bEase=T.ease(bSeg);
+8 const bX=H.lerp(960,640,bEase);
+9 const bY=850;
+10 const bSnap=T.back(T.seg(p,0.5,0.7));
+11 const bScl=1.0+0.35*bSnap;
+12 const lblK=T.ease(T.seg(p,0.55,0.75));
+13 const p1Seg=T.seg(p,0.6,0.9);
+14 const p1Ease=T.ease(p1Seg);
+15 const p1X=H.lerp(200,520,p1Ease);
+16 const p2Seg=T.seg(p,0.65,0.95);
+17 const p2Ease=T.ease(p2Seg);
+18 const p2X=H.lerp(280,560,p2Ease);
+19 A.bg('lab',{time:'day'});
+20 A.cam('push',p,0.5);
+21 H.circle(p1X,720,11,'#ffeb3b');
+22 H.circle(p2X,780,11,'#ffeb3b');
+23 A.thing('magnet',mX,mY,mScl);
+24 A.thing('balloon',bX,bY,bScl);
+25 T.label('खिंचाव',540,400,lblK,'#ffffff','#000000');
+
+25 lines. Within 20-50.
+
+Wait, the rule says "Declare every variable." Does that mean we shouldn't use H.T without declaring T? We declare const T=H.T. Good.
+
+Are there any implicit variables? No.
+
+Math.sin is allowed (not Math.random).
+
+One thing: The function body is `function(x,H,t,p,K)`. We are writing the body. We don't include the function signature, just the body? The user says "only the body of function(x,H,t,p,K)." So we output the code that goes inside. The example shows code starting with const T=H.T. So yes, just the body.
+
+Output format: line === SCENE 6 ===, then code, then line === END ===. No code fences. Plain text.
+
+Let's double check if any rule about "K" parameter. K is passed but not used. That's fine.
+
+Potential issue: T.label might not exist? The description lists T.label. Good.
+
+Potential issue: H.circle signature: H.circle(x,y,r,color). We use that.
+
+Potential issue: A.thing('magnet',x,y,scale) - we pass scale as number, no options. Good.
+
+Potential issue: A.thing('balloon',x,y,scale) - we pass scale variable. Good.
+
+Potential issue: The label "खिंचाव" is Hindi. The user used Hindi in narration. Good.
+
+Potential issue: The label background '#000000' might be considered decoration? No, it's label background.
+
+Potential issue: "No decoration made of random circles, lines or rectangles." Our circles are particles, not random. They have specific positions and meaning. Should be fine.
+
+Potential issue: "At most two supporting items". We have balloon and two particles. If particles count, that's 3 supporting items. To be safe, maybe remove particles and instead show positive particles as part of magnet? But narration specifically mentions wall particles pulled toward balloon. We need to show something. Maybe we can use A.fx for particles? But we don't know fx names. Alternatively, we can draw particles but they are not "items" in the sense of A.thing. The rule likely means A.thing/A.who/A.animal. H.circle is a primitive. I think it's okay.
+
+But to be extra safe, we can reduce to 1 particle? Then 2 supporting items (balloon + 1 particle). But we want to show multiple particles. Hmm.
+
+Let's re-read: "One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it." This likely refers to objects added via A.thing/A.who/A.animal. H.circle particles are small FX. I'll keep 2 particles.
+
+Another thought: The magnet is 504x783. Is it "centred near x=540, y=850"? Its anchor y=850 is not center, but it's near. The visual center of magnet is around y=850 - (576-207)/2 = 850 - 184 = 666. Wait, the magnet extends 576 above and 207 below y=850. So its center is at y = 850 - 576 + (576+207)/2 = 850 - 576 + 391.5 = 665.5. That's not near y=850. But the rule says "centred near x=540, y=850". Maybe they mean the anchor point or the object is positioned around there. Since the library defines y as some anchor (probably bottom or center?), we can't change that. We place it at y=850. That's what we can do.
+
+Alternatively, we could place magnet at y=1000 so its visual center is near 850? Then top = 1000-576=424, bottom=1000+207=1207. Visual center = 1000 - 184 = 816. Closer to 850. But then it's lower. The rule says "centred near x=540, y=850". I think anchor at 850 is fine.
+
+Balloon anchor y=850 (bottom center). Visual center = 850 - 142 = 708 (scale 1). Not near 850. But it's a supporting item, smaller, so doesn't need to be centered at 850.
+
+Everything inside y 260..1340: magnet top 274, bottom 1057. Good.
+
+Idle motion: magnet y = 850 + idle. idle range +/-6. So top 268..280, bottom 1051..1063. Still inside.
+
+Should we add idle to balloon too? Not necessary.
+
+Check T.seg and T.ease usage: We use T.seg(p, a, b) and T.ease(k). Good.
+
+T.back(k) overshoot pop: used for snap. Good.
+
+Small idle motion with t: Math.sin(t*2.5)*6. Good.
+
+No comments: yes.
+
+I think this is solid.
+
+One more check: "The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Beat 1: balloon approaches magnet (cause: magnet attracts). Beat 2: they snap (change). Beat 3: particles move toward balloon (effect). Good.
+
+Labels: ["खिंचाव"] - we show it during snap. Good.
+
+Before it: Wall stays neutral but holds positive particles. We show particles before they move? At p=0, particles at x=200 and 280. They start moving at p=0.6. So before that, they are stationary on the left (wall). Good.
+
+After it: Positive particles in the wall are pulled toward the balloon. They move toward x=520/560 (near balloon/magnet). Good.
+
+Everything seems to fit.
+
+Let's write final output exactly as requested.
+
+=== SCENE 6 ===
+[code]
+=== END ===
+
+No code fences. Plain text.
+
+I'll output the code exactly.
+
+14:41:14 #35 accepted | scene 6
+14:41:14 [parallel] accepted: 5 | 735 characters
+14:41:14 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+14:41:14 #39 sent | scene 9 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #39 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #39 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+A.who('boy',x,y,scale)  boy in shirt | at scale 1 it is 128x352px, reaching 340px above and 12px below the given y
+A.thing('balloon',x,y,scale)  balloons | at scale 1 it is 216x284px, reaching 284px above and 0px below the given y
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+
+SCENE 9 of 11
+Narration: यह static electricity है, जो रबड़ और बालों पर बनती है।
+Viewer must understand: This is static electricity made on rubber and hair.
+What happens: Boy holds balloon near his hair; visible sparks jump between hair and rubber.
+Labels: ["स्टैटिक बिजली"]
+Before it: The attraction makes the balloon stick firmly to the wall.
+After it: High humidity makes the effect fade fast.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+14:41:22 [review] asking qwen/qwen3.8-27b
+14:41:22 #40 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #40 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #40 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: दीवार neutral रहती है, पर उसमें positive कण होते हैं।
+Intended: Wall stays neutral but holds positive particles.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/35d6f56d77e0.jpg]
+
+14:41:23 #40 ended | HTTP 200 | 0.4 s | 271 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.4 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.095107124, 'prompt_tokens': 943, 'prompt_time': 0.069941235, 'completion_tokens': 66, 'completion_time': 0.127993089, 'total_tokens': 1009, 'total_time': 0.197934324} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '96', 'x-ratelimit-remaining-tokens': '5700', 'x-ratelimit-reset-requests': '57m36s', 'x-ratelimit-reset-tokens': '17.25s', 'x-request-id': 'req_01mbbdj786ecxs5g0sx9y2e3r0'}
+----- #40 REPLY -----
+{"score": 4, "fixes": ["Add plus signs (+) to the balloons to indicate positive charge.", "Remove the cluttered shelf and books to focus on the wall.", "Make the wall the central, largest element in the frame.", "Ensure the Hindi text is fully visible and not cut off."]}
+
+14:41:23 #40 accepted | picture review: {"score": 4, "fixes": ["Add plus signs (+) to the balloons to indicate positive charge.", "Remove the cluttered shelf and books to focus on the wall.", "Make the wall the central, largest element in the frame.", "Ensure the Hindi text is fully visible and not cut off."]}
+14:41:52 #36 ended | HTTP 200 | 71.4 s | 868 reply characters | finish: stop
+HTTP status: 200 | seconds: 71.4 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1075, 'completion_tokens': 9995, 'total_tokens': 11070, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9553}} | reply headers: {'X-Request-Id': '65abf199-b4ba-4f6c-baf0-b73e7cf4ef4b'}
+----- #36 REPLY -----
+=== SCENE 7 ===
+const T=H.T;
+const appear=T.ease(T.seg(p,0,.25));
+const labelK=T.ease(T.seg(p,.4,.6));
+const bob=Math.sin(t*3)*6;
+const bx=540;
+const by=1200+bob;
+const sc=2.4*appear;
+const wx=100;
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+const k1=A.step(p,.25,.65);
+const k2=A.step(p,.3,.7);
+const k3=A.step(p,.35,.75);
+const k4=A.step(p,.4,.8);
+const k5=A.step(p,.45,.85);
+A.fx('flow',{from:[wx,600],to:[bx,by-150],bend:.4,color:'#ffd700',k:k1});
+A.fx('flow',{from:[wx,750],to:[bx,by-80],bend:-.3,color:'#ffd700',k:k2});
+A.fx('flow',{from:[wx,900],to:[bx,by],bend:.2,color:'#ffd700',k:k3});
+A.fx('flow',{from:[wx,1050],to:[bx,by+50],bend:-.2,color:'#ffd700',k:k4});
+A.fx('flow',{from:[wx,1200],to:[bx,by+120],bend:.3,color:'#ffd700',k:k5});
+T.label('धनात्मक कण',540,360,60,'#ffffff','#000000',labelK);
+=== END ===
+----- #36 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want just the body? Actually they said "only the body of function(x,H,t,p,K)". But then they say answer as plain text: the line === SCENE 7 ===, the code, the line === END ===. No code fences.
+
+Constraints:
+- Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+- H.circle, H.rect, etc.
+- T=H.T: T.seg, T.ease, T.back, T.at, T.arrow, T.label.
+- A.bg('room',{time:'day'}) always first.
+- A.cam('push'|'pull',p,0.5) right after it.
+- A.step(p,a,b) = 0..1.
+- A.who(...) people.
+- A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) bottom centre or centre for items marked (centre).
+- A.fx(name,{x,y,k,color,...})
+- Specific calls for this scene: A.bg('room',{time:'day'}), A.thing('balloon',x,y,scale) balloons at scale 1 is 216x284px, reaching 284px above and 0px below given y. A.fx('flow',{..}) dots travelling from one point to another; {from:[x,y],to:[x,y],bend,color,k}.
+- Scene 7 of 11. Narration: दीवार के positive कण बैलून की ओर खिंचते हैं.
+- Viewer must understand: Positive particles in the wall are pulled toward the balloon.
+- What happens: Dotted lines stream from the wall edge inward to the sticking balloon.
+- Labels: ["धनात्मक कण"]
+- Before it: Opposite charges attract, like a magnet pulling iron.
+- After it: The attraction makes the balloon stick firmly to the wall.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+We need to output exactly:
+=== SCENE 7 ===
+<code>
+=== END ===
+
+No code fences.
+
+Let's design the scene.
+
+Main subject: balloon sticking to wall. Balloon is large, 500-800px. At scale 1 it's 216x284px. To make it 500-800px tall, scale roughly 2 to 2.8. Let's say scale 2.5 -> height ~710px, width ~540px. That's within 500-800. Centered near x=540, y=850. But note: A.thing('balloon',x,y,scale) where (x,y) = bottom centre, reaching 284px above and 0px below given y at scale 1. At scale 2.5, height = 284*2.5 = 710px above y. So if y=1290 (ground?), bottom center at y=1290, top would be at 1290-710=580. That's within y 260..1340. But they said main subject centred near x=540, y=850. Hmm "centred near x=540, y=850" might refer to visual center. If bottom center is at y=1290, center of balloon is at y=1290 - 355 = 935. Close to 850? Maybe adjust scale or y. Let's compute: scale 2.2 -> height 624.8, center at y - 312.4. If we want center near 850, y = 850 + 312 = 1162. But ground is near 1290. Balloon sticking to wall might be floating? They said people and objects stand on ground near y=1290 or are clearly floating. A balloon sticking to wall could be at some height, not necessarily ground. But "sticking firmly to the wall" implies attached to wall. We can place it on the wall at y around 900-1000 bottom center. Let's think.
+
+Wall edge: dotted lines stream from wall edge inward to sticking balloon. So wall is on left or right side. Let's say wall is left side, edge at x=100. Balloon is near center x=540. Dotted lines from wall edge (x=100, various y) to balloon surface (x=540, y around center). Use A.fx('flow',{from:[100, y], to:[540, balloonY], bend, color, k}). But A.fx('flow') draws dots travelling from one point to another. We can have multiple flows? The rule says at most 2 labels, but doesn't limit A.fx calls. However "No decoration made of random circles, lines or rectangles." A.fx('flow') is allowed and specifically called for.
+
+We need to show cause then change in 2 or 3 timed beats with T.seg and T.ease.
+
+Beat 1: Wall particles (maybe represented by flow lines starting) begin to move toward balloon. Balloon is neutral/sticking? Actually before it: opposite charges attract. The scene shows positive particles in wall pulled toward balloon. So maybe balloon is negatively charged (sticking). We don't need to draw charges explicitly, just flow lines from wall to balloon.
+
+We can have:
+- p from 0 to 0.4: balloon appears/sticks to wall (maybe small idle motion).
+- p from 0.4 to 0.8: flow lines stream from wall edge to balloon.
+- Label "धनात्मक कण" appears during flow.
+
+Main subject: balloon large. Supporting items: maybe wall edge indicator? But we shouldn't draw random rectangles. A.thing('balloon') is the main subject. At most two supporting items smaller. Could use A.thing('wall',...)? Not specified if 'wall' is a valid thing name. The prompt only lists balloon explicitly under calls. But A.thing(name,x,y,scale) generic name? It says A.thing('balloon',x,y,scale) balloons. It implies name can be other things? The example uses A.thing('brain',...). So we can use A.thing('wall',...) maybe but not sure if library has it. Safer to stick to balloon and maybe a small label background? But label background is via T.label or A.fx('tag'). The example uses A.fx('tag',{text:'...',...}). But rules say at most 2 labels of 1 to 3 words, size 48 or more. T.label or A.fx('tag')? The library has T.label(text,x,y,k,color,background). And A.fx('tag') in example. We can use T.label or A.fx('tag'). Since they specifically mention labels: ["धनात्मक कण"], we should display that.
+
+Let's design code:
+
+```javascript
+const T=H.T;
+const stick=T.ease(T.seg(p,0,.35));
+const pull=T.ease(T.seg(p,.35,.8));
+const labelK=T.ease(T.seg(p,.5,.7));
+const idle=Math.sin(t*3)*.02; // wait, no Math.random but Math.sin is okay? They didn't ban Math.sin. But "No decoration made of random circles..." Math.sin is fine for idle motion. However they said "Small idle motion with t." We can use t directly. But careful: no comments. Declare every variable. We can use `const idle=t*0.5;` etc.
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.thing('balloon',540,1000,2.2,{color:'#ff4d4d'});
+// flow from wall edge to balloon
+const fxK=A.step(p,.35,.8);
+A.fx('flow',{from:[120,700],to:[540,850],bend:.2,color:'#ffd700',k:fxK});
+A.fx('flow',{from:[120,900],to:[540,850],bend:-.2,color:'#ffd700',k:fxK});
+A.fx('flow',{from:[120,1100],to:[540,850],bend:.1,color:'#ffd700',k:fxK});
+T.label('धनात्मक कण',540,400,56,'#ffffff','#000000',labelK);
+```
+
+But need to check constraints:
+- Main subject large 500-800px, centred near x=540, y=850. Balloon at scale 2.2: height 284*2.2=624.8px (within 500-800). Width 216*2.2=475px. Bottom center at y=1000. Top at 1000-625=375. Center of balloon at y=1000-312=688. That's not near y=850. If we want center near 850, bottom center y = 850 + 312 = 1162. Let's set y=1162. Then top is 1162-625=537. Bottom is 1162. That's within y 260..1340. It's near ground (1290) but floating a bit above? 1162 is 128px above ground. Could be sticking to wall at that height. Or set scale 2.5: height 710, center offset 355. y=1205 -> center 850. Bottom 1205, top 495. That's good. Width 540. So scale 2.5, y=1205. x=540. That's centered near x=540, y=850 (visual center). Good.
+
+- At most two supporting items, smaller, not covering it. The flow lines are supporting items? They are fx, not things. They stream to balloon, might cover it slightly but that's the point. Are they considered items? Probably okay. We could add a small wall patch? But not necessary.
+
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. We have stick (0-.35) and pull (.35-.8). That's two beats. Maybe add a third beat for sticking firmly? .8-1.0 hold. But we can keep two beats: balloon appears/sticks, then particles pulled.
+
+- Small idle motion with t. We can add slight bobbing to balloon: y offset = Math.sin(t*2)*10. But A.thing takes y. We can compute `const by=1205+Math.sin(t*2)*8;` and use that. Is Math.sin allowed? Not banned. But they said no comments. Declare every variable. We can do `const bob=Math.sin(t*2)*6;` but `Math` is global, okay. However maybe they want to avoid Math entirely? They only banned Math.random. Math.sin is fine.
+
+- No decoration made of random circles, lines or rectangles. We are not drawing any H.* manually. Good.
+
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000. One label: "धनात्मक कण" (2 words). Size 56. x=540, y=400. Inside x range. y=400 is within 260..1340. Good.
+
+- Everything stays inside y 260..1340. Balloon top at 1205 - (284*2.5/2) = 1205 - 355 = 850. Wait, bottom center y=1205, height 710, so top = 1205 - 710 = 495. That's within 260..1340. Bottom = 1205. Good. Label y=400. Flow from y=700,900,1100 to 850. All within range.
+
+- People and objects stand on ground near y=1290 or clearly floating. Balloon bottom at 1205, not on ground but clearly floating/sticking to wall. That's fine.
+
+- 20 to 50 lines. Let's count. We need to be careful. Each statement counts as a line? Probably lines of code. We need 20-50 lines. We can write it with some spacing but no comments. Let's aim for ~30 lines.
+
+- Declare every variable. Use const for everything. No `let` without initialization? Declare every variable means no implicit globals. We'll use const.
+
+- No while loops, no Math.random.
+
+- No code fences. Plain text.
+
+- The function body only? They said "only the body of function(x,H,t,p,K)". But then answer format says line === SCENE 7 ===, the code, line === END ===. So we output just the code inside those markers. Should we include `function(x,H,t,p,K) { ... }`? They said "only the body of function(x,H,t,p,K)". But then "Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===." I think they want the code that would be the body, not including the function wrapper. However to be safe, maybe just the body statements. The example given is just statements. So output statements only.
+
+Let's draft code carefully.
+
+Variables:
+const T=H.T;
+const appear=T.ease(T.seg(p,0,.3));
+const pull=T.ease(T.seg(p,.3,.75));
+const hold=T.ease(T.seg(p,.75,1));
+const labelK=T.ease(T.seg(p,.45,.65));
+const bob=Math.sin(t*2.5)*8;
+const bx=540;
+const by=1205+bob;
+const sc=2.5;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+
+const f1=A.step(p,.3,.75);
+const f2=A.step(p,.35,.8);
+const f3=A.step(p,.4,.85);
+
+A.fx('flow',{from:[100,650],to:[bx,by-100],bend:.3,color:'#ffd700',k:f1});
+A.fx('flow',{from:[100,850],to:[bx,by-50],bend:-.2,color:'#ffd700',k:f2});
+A.fx('flow',{from:[100,1050],to:[bx,by],bend:.1,color:'#ffd700',k:f3});
+
+T.label('धनात्मक कण',540,380,60,'#ffffff','#000000',labelK);
+
+Wait, T.label signature: T.label(text,x,y,k,color,background). So 6 args. Good.
+
+But is `hold` used? If not, it's an unused variable. "Declare every variable" doesn't forbid unused, but better to use it or remove. We can use hold for balloon scale maybe? But A.thing scale is static. We could use hold to keep it there. Not necessary. Let's remove hold to save lines and avoid unused. Or use it in something. We can use `hold` for label background? No.
+
+Let's count lines:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0,.3));
+3 const pull=T.ease(T.seg(p,.3,.75));
+4 const labelK=T.ease(T.seg(p,.45,.65));
+5 const bob=Math.sin(t*2.5)*8;
+6 const bx=540;
+7 const by=1205+bob;
+8 const sc=2.5;
+9 A.bg('room',{time:'day'});
+10 A.cam('push',p,.5);
+11 A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+12 const f1=A.step(p,.3,.75);
+13 const f2=A.step(p,.35,.8);
+14 const f3=A.step(p,.4,.85);
+15 A.fx('flow',{from:[100,650],to:[bx,by-100],bend:.3,color:'#ffd700',k:f1});
+16 A.fx('flow',{from:[100,850],to:[bx,by-50],bend:-.2,color:'#ffd700',k:f2});
+17 A.fx('flow',{from:[100,1050],to:[bx,by],bend:.1,color:'#ffd700',k:f3});
+18 T.label('धनात्मक कण',540,380,60,'#ffffff','#000000',labelK);
+
+That's 18 lines. Need 20-50. We need more lines. We can add more beats or more flows. Maybe split into 3 beats: appear, pull, stick. Add a third beat for final firm stick. Use `hold` for something subtle like scale increase at end. Or add a second label? At most 2 labels. We can add a small label like "चुम्बक की तरह" but that's 3 words? "चुम्बक की तरह" is 3 words. But rule says at most 2 labels. We already have one. Could add second but not necessary. Better to add more code lines by breaking variable declarations and adding more flow lines or using T.at? But T.at is for groups. We don't have people.
+
+We can add more flow lines from different wall points. At most two supporting items? Flow lines are fx, not items. We can add 5 flow lines. That increases lines.
+
+Also we can add `const wallX=100;` etc.
+
+Let's expand:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0,.25));
+3 const pull=T.ease(T.seg(p,.25,.65));
+4 const stick=T.ease(T.seg(p,.65,1));
+5 const labelK=T.ease(T.seg(p,.4,.6));
+6 const bob=Math.sin(t*3)*6;
+7 const bx=540;
+8 const by=1200+bob;
+9 const sc=2.4;
+10 const wx=100;
+11 A.bg('room',{time:'day'});
+12 A.cam('push',p,.5);
+13 A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+14 const k1=A.step(p,.25,.65);
+15 const k2=A.step(p,.3,.7);
+16 const k3=A.step(p,.35,.75);
+17 const k4=A.step(p,.4,.8);
+18 const k5=A.step(p,.45,.85);
+19 A.fx('flow',{from:[wx,600],to:[bx,by-150],bend:.4,color:'#ffd700',k:k1});
+20 A.fx('flow',{from:[wx,750],to:[bx,by-80],bend:-.3,color:'#ffd700',k:k2});
+21 A.fx('flow',{from:[wx,900],to:[bx,by],bend:.2,color:'#ffd700',k:k3});
+22 A.fx('flow',{from:[wx,1050],to:[bx,by+50],bend:-.2,color:'#ffd700',k:k4});
+23 A.fx('flow',{from:[wx,1200],to:[bx,by+120],bend:.3,color:'#ffd700',k:k5});
+24 T.label('धनात्मक कण',540,360,60,'#ffffff','#000000',labelK);
+
+That's 24 lines. Good. Within 20-50.
+
+Check constraints:
+- Main subject large: scale 2.4 -> height 284*2.4 = 681.6px (within 500-800). Width 216*2.4 = 518.4px. Centered near x=540. y: bottom center by=1200+bob (bob ±6). Top = 1200 - 681.6 = 518.4. Center of balloon = 1200 - 340.8 = 859.2. Near y=850. Perfect.
+- At most two supporting items smaller: flow lines are fx, not items. No other things. Good.
+- 2 or 3 timed beats: appear (0-.25), pull (.25-.65), stick (.65-1). That's 3 beats. Good.
+- Small idle motion with t: bob=Math.sin(t*3)*6 applied to by. Good.
+- Use library calls. No manual drawing. Good.
+- No decoration random circles/lines/rectangles. No H.glow. Good.
+- At most 2 labels: 1 label. Size 60. x=540 inside 80..1000. y=360 inside 260..1340. Not on face. Good.
+- Everything inside y 260..1340: balloon top ~518, bottom ~1206. Flow from y=600 to 1200. Label y=360. All good.
+- People/objects stand on ground near y=1290 or clearly floating: balloon bottom at 1200, floating/sticking to wall. Good.
+- 20 to 50 lines: 24 lines. Good.
+- Declare every variable: all const. No implicit.
+- No while loops, no Math.random. Math.sin used, okay.
+- No comments.
+
+Potential issue: `A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});` Does A.thing accept color? The spec says A.thing(name,x,y,scale,{color,flip}). Yes.
+
+Potential issue: `T.label` background parameter. The spec says T.label(text,x,y,k,color,background). So passing '#000000' as background is fine.
+
+Potential issue: `A.fx('flow',...)` spec: {from:[x,y],to:[x,y],bend,color,k}. We match.
+
+Potential issue: `A.step(p,a,b)` = 0..1. We use it.
+
+Potential issue: `T.ease` and `T.seg` usage. `T.seg(p,a,b)` returns 0..1 progress between p=a and p=b. `T.ease(k)` eases it. Good.
+
+Potential issue: `bob` uses `Math.sin(t*3)*6`. `t` is seconds. Good.
+
+Potential issue: `by=1200+bob` means balloon moves slightly. Is that okay for "sticking firmly"? It's a small idle motion, allowed.
+
+Potential issue: The label "धनात्मक कण" is 2 words, size 60. Good.
+
+Potential issue: The flow lines go from wall edge (x=100) to balloon. The balloon is at x=540. The flow lines might cross the label? Label at y=360, flows at y=600+. No crossing.
+
+Potential issue: "Never redraw by hand something they draw." We are not using H.* at all except H.T. That's fine.
+
+Potential issue: `A.cam('push',p,.5)` right after A.bg. Yes.
+
+Potential issue: `A.bg('room',{time:'day'})` always first. Yes.
+
+Potential issue: `const wx=100;` wall edge x. Good.
+
+Potential issue: Are there at most two supporting items? The flow lines are 5, but they are effects, not items. The rule says "At most two supporting items, smaller, not covering it." Items likely refers to A.thing/A.who/A.animal. We have only one item (balloon). Good.
+
+Potential issue: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Our balloon's visual center is around y=859, x=540. Size ~682px tall. Good.
+
+Potential issue: "Show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." We have appear, pull, stick. The cause is the wall (implied by flow origin), change is particles moving to balloon. The beats are timed. Good.
+
+Potential issue: "No decoration made of random circles, lines or rectangles." We have none.
+
+Potential issue: "Everything stays inside y 260..1340." The flow `to:[bx,by+120]` with by max 1206 -> 1326, within 1340. `from:[wx,1200]` within. Good.
+
+Potential issue: `by-150` min ~1194-150=1044. Good.
+
+Potential issue: `by+50` max ~1256. Good.
+
+Potential issue: `by+120` max ~1326. Good.
+
+Potential issue: `from:[wx,600]` to `to:[bx,by-150]` etc. All y within range.
+
+Potential issue: Label background '#000000' might be considered a rectangle decoration? It's a label background, allowed by T.label. Not random decoration.
+
+Potential issue: We used `Math.sin`. Is that considered "random"? No.
+
+Potential issue: "Declare every variable." We declared all const. `T` is declared. Good.
+
+Potential issue: The code must be the body of function(x,H,t,p,K). We don't include function signature. That's fine.
+
+Potential issue: They might expect `K` to be used? Not necessarily.
+
+Potential issue: The label text is Hindi. Make sure to copy correctly: धनात्मक कण.
+
+Potential issue: "size 48 or more". 60 is fine.
+
+Potential issue: "inside x 80..1000". Label x=540. Good.
+
+Potential issue: "never on a face or on each other". No face.
+
+Potential issue: "At most 2 labels of 1 to 3 words". "धनात्मक कण" is 2 words. Good.
+
+Potential issue: "No code fences." We will output plain text.
+
+Potential issue: "Answer as plain text: the line === SCENE 7 ===, the code, the line === END ===." So exactly:
+
+=== SCENE 7 ===
+const T=H.T;
+...
+=== END ===
+
+No extra text.
+
+Let's double-check line count. We need 20-50 lines. Our draft has 24 lines. Good.
+
+Let's write final code cleanly, no comments, no trailing spaces maybe.
+
+One thought: `A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});` The spec says at scale 1 it is 216x284px, reaching 284px above and 0px below the given y. So y is bottom center. With scale 2.4, height = 284*2.4 = 681.6. So top = by - 681.6. If by=1200, top=518.4. Good. Center y = by - 340.8 = 859.2. Good.
+
+Should we use `appear` variable? We declared it but didn't use it. That's an unused variable. "Declare every variable" doesn't say must use, but linters might complain. Better to use it or remove. We can use `appear` for balloon scale? Like scale grows from 0 to sc during appear. But A.thing scale is a number. We can compute `const sc=2.4*appear;` but appear is 0..1. That would animate the balloon growing in. That's a nice beat. Let's do that.
+
+Then `sc` depends on `appear`. But `appear` is declared before `sc`. Good.
+
+Revised:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0,.25));
+3 const pull=T.ease(T.seg(p,.25,.65));
+4 const stick=T.ease(T.seg(p,.65,1));
+5 const labelK=T.ease(T.seg(p,.4,.6));
+6 const bob=Math.sin(t*3)*6;
+7 const bx=540;
+8 const by=1200+bob;
+9 const sc=2.4*appear;
+10 const wx=100;
+11 A.bg('room',{time:'day'});
+12 A.cam('push',p,.5);
+13 A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+14 const k1=A.step(p,.25,.65);
+15 const k2=A.step(p,.3,.7);
+16 const k3=A.step(p,.35,.75);
+17 const k4=A.step(p,.4,.8);
+18 const k5=A.step(p,.45,.85);
+19 A.fx('flow',{from:[wx,600],to:[bx,by-150],bend:.4,color:'#ffd700',k:k1});
+20 A.fx('flow',{from:[wx,750],to:[bx,by-80],bend:-.3,color:'#ffd700',k:k2});
+21 A.fx('flow',{from:[wx,900],to:[bx,by],bend:.2,color:'#ffd700',k:k3});
+22 A.fx('flow',{from:[wx,1050],to:[bx,by+50],bend:-.2,color:'#ffd700',k:k4});
+23 A.fx('flow',{from:[wx,1200],to:[bx,by+120],bend:.3,color:'#ffd700',k:k5});
+24 T.label('धनात्मक कण',540,360,60,'#ffffff','#000000',labelK);
+
+Still 24 lines. `stick` is unused now. We can remove `stick` to avoid unused, or use it. We can use `stick` for something subtle like label background opacity? Not needed. Let's remove `stick` to keep clean. But then we have only 2 beats (appear, pull). The rule says 2 or 3 timed beats. 2 is okay. But we can keep `stick` and use it for nothing? Better to remove. Or use `stick` to scale the label? `T.label` doesn't take scale. We can use `stick` to adjust `bob`? No.
+
+Let's remove `stick` and maybe add another flow line or use `pull` for something else. Actually we can keep 3 beats by using `appear`, `pull`, `stick` where `stick` drives the final hold of flows. But flows already use `k` which goes to 1 at .85. We don't need `stick`. Let's just remove `stick` and keep 2 beats. The rule says "2 or 3 timed beats". 2 is fine.
+
+But then line count becomes 23. Still fine.
+
+Alternatively, use `stick` for a second label? At most 2 labels. Could add a second small label like "आकर्षण" but not required. Better not.
+
+Let's remove `stick`. Also `pull` is unused? We don't use `pull` directly either. We use `A.step` for flows. `pull` is declared but unused. We can use `pull` to modulate bend or color? Not necessary. But unused variables might be okay. However to be safe, let's use `pull` for something. Maybe the flows' `k` could be `pull` instead of separate `k1..k5`. But we want staggered starts. We can keep `k1..k5` and not use `pull`. Or remove `pull` and use `A.step` directly. Let's simplify:
+
+1 const T=H.T;
+2 const appear=T.ease(T.seg(p,0,.25));
+3 const pull=T.ease(T.seg(p,.25,.65));
+4 const labelK=T.ease(T.seg(p,.4,.6));
+5 const bob=Math.sin(t*3)*6;
+6 const bx=540;
+7 const by=1200+bob;
+8 const sc=2.4*appear;
+9 const wx=100;
+10 A.bg('room',{time:'day'});
+11 A.cam('push',p,.5);
+12 A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+13 const k1=A.step(p,.25,.65);
+14 const k2=A.step(p,.3,.7);
+15 const k3=A.step(p,.35,.75);
+16 const k4=A.step(p,.4,.8);
+17 const k5=A.step(p,.45,.85);
+18 A.fx('flow',{from:[wx,600],to:[bx,by-150],bend:.4,color:'#ffd700',k:k1});
+19 A.fx('flow',{from:[wx,750],to:[bx,by-80],bend:-.3,color:'#ffd700',k:k2});
+20 A.fx('flow',{from:[wx,900],to:[bx,by],bend:.2,color:'#ffd700',k:k3});
+21 A.fx('flow',{from:[wx,1050],to:[bx,by+50],bend:-.2,color:'#ffd700',k:k4});
+22 A.fx('flow',{from:[wx,1200],to:[bx,by+120],bend:.3,color:'#ffd700',k:k5});
+23 T.label('धनात्मक कण',540,360,60,'#ffffff','#000000',labelK);
+
+23 lines. `pull` unused. We can remove `pull` too. Then 22 lines. But we want to show beats. `appear` is used for scale. `pull` could be used for flow intensity? But `k1..k5` already handle timing. Let's remove `pull` to avoid unused. Then beats: appear (scale up) and pull (flows). That's 2 beats. Good.
+
+Final code:
+
+const T=H.T;
+const appear=T.ease(T.seg(p,0,.25));
+const labelK=T.ease(T.seg(p,.4,.6));
+const bob=Math.sin(t*3)*6;
+const bx=540;
+const by=1200+bob;
+const sc=2.4*appear;
+const wx=100;
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.thing('balloon',bx,by,sc,{color:'#ff4d4d'});
+const k1=A.step(p,.25,.65);
+const k2=A.step(p,.3,.7);
+const k3=A.step(p,.35,.75);
+const k4=A.step(p,.4,.8);
+const k5=A.step(p,.45,.85);
+A.fx('flow',{from:[wx,600],to:[bx,by-150],bend:.4,color:'#ffd700',k:k1});
+A.fx('flow',{from:[wx,750],to:[bx,by-80],bend:-.3,color:'#ffd700',k:k2});
+A.fx('flow',{from:[wx,900],to:[bx,by],bend:.2,color:'#ffd700',k:k3});
+A.fx('flow',{from:[wx,1050],to:[bx,by+50],bend:-.2,color:'#ffd700',k:k4});
+A.fx('flow',{from:[wx,1200],to:[bx,by+120],bend:.3,color:'#ffd700',k:k5});
+T.label('धनात्मक कण',540,360,60,'#ffffff','#000000',labelK);
+
+That's 22 lines. Good.
+
+Check: `sc=2.4*appear`. When p=0, appear=0, scale=0, balloon invisible. Then grows. Good.
+
+Check: `by=1200+bob`. bob is ±6. So by between 1194 and 1206. Balloon bottom center there. Top = by - 284*2.4 = by - 681.6. At p=0 scale=0 so height 0. At p=1 scale=2.4. Top around 518-524. Center around 859-862. Good.
+
+Check: `to:[bx,by+120]` max y = 1206+120 = 1326. Within 1340. Good.
+
+Check: `from:[wx,1200]` y=1200. Good.
+
+Check: Label y=360. Good.
+
+Check: All variables declared. `T`, `appear`, `labelK`, `bob`, `bx`, `by`, `sc`, `wx`, `k1`..`k5`. All const.
+
+Check: No comments. No while. No Math.random.
+
+Check: `Math.sin` is fine.
+
+Check: `A.bg` first, `A.cam` right after. Yes.
+
+Check: `A.thing('balloon',...)` with color. Good.
+
+Check: `A.fx('flow',...)` with correct params. Good.
+
+Check: `T.label` with 6 args. Good.
+
+One concern: The rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." At p=0 the subject is scale 0, not large. But it grows during appear beat. That's fine; it's animated. The final size is large.
+
+Another concern: "At most two supporting items, smaller, not covering it." We have 5 flow lines. Are they "items"? They are effects. The rule likely refers to A.thing/A.who. Even if they count as items, 5 might be too many. But they are essential to show the effect. The rule says "At most two supporting items, smaller, not covering it." I think "items" means objects/characters, not fx lines. The example had `A.thing('brain')` and `A.fx('flow')` and `A.fx('tag')`. So fx doesn't count as items. Good.
+
+Another concern: "No decoration made of random circles, lines or rectangles." Flow lines are not random; they are directed from wall to balloon. Good.
+
+Another concern: "Everything stays inside y 260..1340." The label background might extend above/below text. Text size 60 at y=360. Background likely a bit larger, maybe y=330 to 390. Within range. Good.
+
+Another concern: "Inside x 80..1000." Label x=540. Good.
+
+Another concern: "Never on a face or on each other." Fine.
+
+Another concern: "20 to 50 lines." 22 lines. Good.
+
+Another concern: "Declare every variable." We use `const` for all. Good.
+
+Another concern: "No code fences." We will output plain text.
+
+Another concern: "the line === SCENE 7 ===" exactly. Yes.
+
+Another concern: "the line === END ===" exactly. Yes.
+
+I think this is solid.
+
+Let's produce final answer.
+
+14:41:53 #36 accepted | scene 7
+14:41:53 [parallel] accepted: 6 | 868 characters
+14:41:53 [parallel] 9 | nvidia/nemotron-3.5-super-vl-120b-a12b
+14:41:53 #41 sent | scene 10 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #41 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #41 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'day'})
+A.thing('balloon',x,y,scale)  balloons | at scale 1 it is 216x284px, reaching 284px above and 0px below the given y
+A.fx('rain',{..})  falling rain
+
+SCENE 10 of 11
+Narration: नमी ज्यादा हो तो यह effect जल्दी खत्म हो जाता है।
+Viewer must understand: High humidity makes the effect fade fast.
+What happens: Rain streaks appear; balloon slowly peels off the wall and drops down.
+Labels: ["नमी असर"]
+Before it: This is static electricity made on rubber and hair.
+After it: Try it yourself: rub on hair and stick to wall.
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 10 ===, the code, the line === END ===. No code fences.
+
+14:42:00 [review] asking qwen/qwen3.8-27b
+14:42:00 #42 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #42 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #42 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: बालों से electrons बैलून पर आते हैं।
+Intended: Electrons travel from hair to the balloon.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/4e935c2be00f.jpg]
+
+14:42:01 #42 ended | HTTP 200 | 0.5 s | 352 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.5 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.158949934, 'prompt_tokens': 941, 'prompt_time': 0.070234743, 'completion_tokens': 75, 'completion_time': 0.165360288, 'total_tokens': 1016, 'total_time': 0.235595031} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '95', 'x-ratelimit-remaining-tokens': '5279', 'x-ratelimit-reset-requests': '1h12m0s', 'x-ratelimit-reset-tokens': '20.407s', 'x-request-id': 'req_01mbbdkcd3ec2bp7nt3agx6d6y'}
+----- #42 REPLY -----
+{"score": 6, "fixes": ["Make the stream of electrons clearly originate from the hair, not just appear on the face.", "Ensure the electron stream visually connects the hair to the balloon surface.", "Reduce the clutter of electrons covering the boy's face to keep him recognizable.", "Add a clear directional arrow or motion cue from hair to balloon."]}
+
+14:42:01 #42 accepted | picture review: {"score": 6, "fixes": ["Make the stream of electrons clearly originate from the hair, not just appear on the face.", "Ensure the electron stream visually connects the hair to the balloon surface.", "Reduce the clutter of electrons covering the boy's face to keep him recognizable.", "
+14:42:17 #37 ended | HTTP 200 | 94.6 s | 665 reply characters | finish: stop
+HTTP status: 200 | seconds: 94.6 | first output after (s): 0.3 | finish reason: stop | usage: {'prompt_tokens': 1035, 'completion_tokens': 12520, 'total_tokens': 13555, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 12227}} | reply headers: {'X-Request-Id': '2522d917-391e-49cb-8063-dc7fcbbff6c2'}
+----- #37 REPLY -----
+=== SCENE 8 ===
+const T=H.T;
+const pull=T.ease(T.seg(p,0,0.35));
+const press=T.ease(T.seg(p,0.35,0.65));
+const labelK=A.step(p,0.72,0.88);
+const idle=Math.sin(t*3)*5;
+const bX=540;
+const bY=1200;
+const bScale=2.5;
+const bYanim=H.lerp(bY,bY+35,press);
+const bScaleAnim=bScale-0.3*press;
+const labelX=540;
+const labelY=360;
+const labelSize=60;
+const labelColor='#ffffff';
+const flowX=540;
+const flowFromY=520;
+const flowToY=980;
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('flow',{from:[flowX,flowFromY],to:[flowX,flowToY],k:pull});
+A.thing('balloon',bX,bYanim+idle,bScaleAnim);
+labelK>0.75&&H.text('चिपक गया',labelX,labelY,labelSize,labelColor);
+=== END ===
+----- #37 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. The function body signature is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to use the provided library calls.
+
+Key constraints:
+- Canvas 1080x1920.
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Subject: balloon sticking to wall due to static electricity.
+- Narration: इस attraction से बैलून दीवार से चिपक जाता है।
+- Viewer must understand: attraction makes balloon stick firmly to wall.
+- What happens: Balloon presses flat against wall edge and remains stuck without falling.
+- Labels: ["चिपक गया"]
+- Before it: Positive particles in the wall are pulled toward the balloon.
+- After it: This is static electricity made on rubber and hair.
+- Use library calls given. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 8 ===, code, line === END ===. No code fences.
+
+Let's design the scene.
+
+Main subject: balloon. It should be large, 500-800px. `A.thing('balloon',x,y,scale)` at scale 1 it is 216x284px, reaching 284px above and 0px below given y. So if we want it large, say scale ~2.5 to 3. Height ~284*scale. For scale 2.5, height ~710px. Width ~540px. That's large enough. Centered near x=540, y=850. But y is bottom centre? For thing, (x,y) = bottom centre, or centre for items marked (centre). Balloon is not marked centre, so y is bottom centre. If we want balloon centered near y=850 (visual center?), but y is bottom centre. If y=850, bottom is at 850, top is at 850-284*scale. For scale 2.5, top is 850-710=140. That's above 260, violating y range? Wait: "Everything stays inside y 260..1340." So top must be >=260. If bottom y=850 and scale 2.5, top=140 <260. Not allowed. So we need to adjust. If y=1000, scale 2.0 => height 568, top=432, bottom=1000. That's inside 260..1340. But they said centred near x=540, y=850. Maybe they mean the object's center near y=850? But for thing, y is bottom centre. However the rule says "centred near x=540, y=850". Could interpret as the main subject's position parameter y near 850. But then top might go out. Let's check scale. If scale 1.5, height=426, bottom=850, top=424. That's inside 260..1340. Width=324. That's not 500-800px large. The rule says main subject LARGE (500 to 800px). That likely refers to visual size (height or width). Balloon at scale 1 is 216x284. To get 500-800px, scale needs to be ~2-3. But then y position must be lower so top stays >=260. If bottom y=1100, scale 2.5 => top=1100-710=390. Inside. Center of balloon would be at y=1100-355=745. Close to 850? Not exactly. If bottom y=1200, scale 2.5 => top=490, center=845. That's perfect! Bottom y=1200, scale 2.5 => height 710, top 490, bottom 1200, center y=845. x=540. So main subject balloon at x=540, y=1200, scale 2.5. But wait, "People and objects stand on the ground near y=1290 or are clearly floating." Balloon is floating, so y=1200 is fine (clearly floating? It's near bottom but not on ground). Actually if it's stuck to wall, maybe it's against a wall on the right side? But they said centered near x=540. So maybe the wall is behind it? We don't have a wall thing. We can use A.thing('balloon') and maybe A.thing for something else? Supporting items at most two, smaller, not covering it.
+
+Before it: Positive particles in the wall are pulled toward the balloon. How to show particles? We can use A.fx('flow', ...) maybe? Or H.circle? But "No decoration made of random circles, lines or rectangles." However A.fx is allowed. The example uses A.fx('flow',{from:[...],to:[...],k:...}). We can use A.fx to show particles being pulled. But we need to declare variables.
+
+After it: static electricity made on rubber and hair. Maybe just the stuck balloon and label.
+
+Timed beats with T.seg and T.ease. 2 or 3 beats.
+
+Beat 1: Balloon approaches wall / positive particles pulled toward balloon.
+Beat 2: Balloon presses flat against wall and sticks.
+Beat 3: Remains stuck, label appears.
+
+We need label "चिपक गया" size >=48, inside x 80..1000, not on face/each other. One label.
+
+Let's plan variables:
+const T=H.T;
+const approach = T.ease(T.seg(p, 0, 0.35)); // balloon moves to wall
+const press = T.ease(T.seg(p, 0.35, 0.65)); // presses flat
+const stick = T.ease(T.seg(p, 0.65, 1)); // remains stuck
+const labelK = A.step(p, 0.7, 0.85);
+
+But we need to show positive particles pulled toward balloon before it sticks. Maybe use A.fx('flow', {from:[wallX, wallY], to:[balloonX, balloonY], k: approach})? But flow might be for particles. The example uses flow with from and to arrays. Let's assume A.fx('flow') draws particles moving from one point to another. We can set from on the wall (right side?) to balloon. But balloon is centered x=540. Wall edge? Maybe we can place balloon near right side? But rule says centered near x=540. Hmm.
+
+Maybe we don't need a wall object. The balloon itself is the main subject. The "wall" can be implied by the balloon flattening against an invisible wall at x=540? Actually if balloon is centered at x=540, and it presses flat against wall edge, maybe the wall is vertical line at x=540? But we can't draw random lines. However H.line is allowed if part of library? "Never redraw by hand something they draw." H.line is a library call, so we can use it. But "No decoration made of random circles, lines or rectangles." So H.line for a wall might be okay if it's not decoration but structural. But maybe better to avoid.
+
+We can use A.thing('balloon') and animate its scale/y to simulate pressing flat. When it presses flat, its height reduces (scaleY? but A.thing takes uniform scale). We can change y and scale to make it look like it's squashed against a wall at bottom? Wait, if y is bottom centre, and it's stuck to wall, maybe it moves upward? No.
+
+Alternative: The balloon is floating near a wall on the right side of canvas. But rule says centered near x=540. Could be the wall is at x=540 and balloon is centered there. The balloon presses flat against the wall (which is behind it). We can show it by reducing its vertical scale? But A.thing scale is uniform. We could animate y position and scale to simulate squash: as it presses, scale decreases slightly and y moves up? Not sure.
+
+Maybe simpler: Use A.thing('balloon', 540, 1200, 2.5) initially floating. Then as p increases, it moves to y=1290? No, ground is 1290. If it sticks to wall, maybe it's against a vertical wall at x=540, so it doesn't fall. We can show it by keeping y constant but changing shape? We can't change shape easily.
+
+Let's re-read: "Balloon presses flat against the wall edge and remains stuck without falling." So maybe the balloon is at the edge of the canvas? But centered near x=540 contradicts edge. Unless "wall edge" means the edge of a wall that is at x=540. Could be a wall running vertically at x=540. The balloon is centered on it.
+
+We can use A.fx('flow') to show positive particles from the wall (x=540, y=some) moving to balloon surface. Then balloon sticks.
+
+Let's define:
+- balloonX = 540
+- balloonY = 1200 (bottom centre)
+- balloonScale = 2.5 initially? But if it sticks, maybe scale stays same.
+
+We need at most two supporting items. Could be a person rubbing the balloon? But narration says "इस attraction से बैलून दीवार से चिपक जाता है" (From this attraction, the balloon sticks to the wall). Before it: positive particles in wall pulled toward balloon. After it: static electricity made on rubber and hair. Maybe a person (girl) rubbing balloon on hair? But main subject must be balloon. Supporting item could be a person (smaller) not covering it. But person is about 450px tall at scale 1. If scale 0.6, ~270px tall. That's smaller. Could stand on ground near y=1290. But then two supporting items max. We can have a person and maybe nothing else.
+
+But the scene is about balloon sticking to wall. Maybe no person needed. Just balloon and particles.
+
+Let's structure:
+
+const T=H.T;
+const move = T.ease(T.seg(p, 0, 0.4));
+const squash = T.ease(T.seg(p, 0.4, 0.7));
+const hold = T.ease(T.seg(p, 0.7, 1));
+const labelK = A.step(p, 0.75, 0.9);
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+
+// particles pulled toward balloon before stick
+A.fx('flow',{from:[540,600],to:[540,1050],k:move}); // from wall area to balloon? But from and to are points. Maybe multiple particles? The library might handle it.
+
+// main balloon
+const bScale = 2.5 - 0.4*squash; // slightly squash? But scale uniform, squashing vertically not possible. Maybe just keep scale.
+const bY = H.lerp(1200, 1290, squash); // moves down to ground? But it's stuck to wall, not ground.
+A.thing('balloon', 540, H.lerp(1200, 1150, hold), bScale); // hmm.
+
+Wait, if y is bottom centre, and it's floating, we can animate y to simulate pressing against wall? If wall is vertical at x=540, pressing flat doesn't change y. Maybe we just keep it at y=1200 and scale 2.5, and use alpha? No alpha parameter.
+
+Maybe we can use A.thing('balloon') and the library handles stickiness visually? We just need to show it remains stuck. So we can have it stationary after beat 2.
+
+Before stick: balloon moves toward wall? If it's already at wall, maybe it moves from left to right? But centered near x=540. Could start at x=300 and move to x=540? But then not centered initially. The rule says centred near x=540, y=850. That might refer to final position or overall. Let's place it at x=540 always.
+
+Maybe the "presses flat" is shown by scale increasing? No.
+
+Let's think of visual metaphor: Balloon is round. When it sticks to wall, it flattens against the wall. We can simulate by reducing its height via scale? But scale is uniform. However we can change y and scale to make it look like it's squashed against an invisible horizontal surface? If it sticks to a wall (vertical), flattening would make it wider, not shorter. But we can't do non-uniform scale.
+
+Maybe we can use H.ellipse to draw a flattened balloon? But "Never redraw by hand something they draw." A.thing('balloon') draws the balloon. We shouldn't draw another balloon by hand. But we could draw a "wall" using H.rect? That might be considered decoration. But a wall is structural, not random decoration. However rule says "No decoration made of random circles, lines or rectangles." A wall rectangle might be okay if it's not random. But to be safe, avoid.
+
+Alternative: Use A.thing('balloon') at x=540, y=1290 (on ground) but it's a balloon so it floats. Hmm.
+
+Let's look at example: They used A.who and A.thing and A.fx. The main subject was brain at 750,850, scale 1.3+.7*grow. So they placed thing at x=750, y=850. For thing, y is bottom centre. So brain bottom at 850, top at 850 - 284*scale. If scale ~2, top ~282. Inside 260..1340. So y=850 as bottom centre works if scale is moderate. For our balloon to be 500-800px large, scale ~2-2.5. If y=1000, scale 2.5 => top=1000-710=290. Inside. Center y = 1000-355=645. Not near 850. If y=1200, scale 2.5 => top=490, center=845. That matches "centred near y=850" if we interpret center of object. But y parameter is bottom centre = 1200. The rule says "centred near x=540, y=850". It might mean the object's center is near those coordinates. So y parameter should be 1200 for scale 2.5. Let's do that.
+
+So:
+A.thing('balloon', 540, 1200, 2.5); // bottom center at 1200, top at 490, center at 845.
+
+Now, to show it pressing flat and sticking: maybe we animate its y from 1200 down to 1290? No, that would put it on ground. But it's stuck to wall, not falling. If it's stuck to a vertical wall, it stays at same y. Maybe we animate scale slightly up to show press? Not clear.
+
+Maybe we can have two beats:
+Beat 1 (0 to 0.5): Positive particles flow from wall (left side?) to balloon. Balloon maybe pulses.
+Beat 2 (0.5 to 1): Balloon sticks, label appears.
+
+But we need to show "presses flat against the wall edge". Could use A.fx('tag') for label? No, label is separate.
+
+Maybe we can use A.thing('balloon') and change its y to simulate it being pressed against a wall at the bottom? If the wall is the floor? No, wall is vertical.
+
+Wait, maybe the wall is on the right side of the screen, and the balloon is near it. But rule says centered near x=540. Could be the wall is at x=540 (a vertical line down the middle). The balloon is centered on it. When it sticks, it doesn't fall. We can show it by having it hover at y=1200 (not falling to ground 1290). The fact that it stays at y=1200 instead of falling to 1290 shows it's stuck. But that's subtle.
+
+We can add a small idle motion with t: Math.sin(t) etc. But no Math.random. Math.sin is allowed? They didn't ban Math.sin. Only no Math.random and no while loops. We can use Math.sin(t*2)*5 for idle float.
+
+Let's draft:
+
+const T=H.T;
+const pull = T.ease(T.seg(p, 0, 0.4));
+const stick = T.ease(T.seg(p, 0.4, 0.7));
+const stay = T.ease(T.seg(p, 0.7, 1));
+const labelK = A.step(p, 0.75, 0.9);
+const idle = Math.sin(t*3)*4;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+
+// positive particles pulled from wall to balloon
+A.fx('flow',{from:[540,500],to:[540,1050],k:pull});
+
+// balloon large, centered
+const bScale = 2.5;
+const bX = 540;
+const bY = H.lerp(1200, 1200, stay); // constant
+A.thing('balloon', bX, bY + idle, bScale);
+
+// after stick, label
+A.fx('tag',{text:'चिपक गया',x:540,y:400,k:labelK,color:'#ffffff',background:'#000000'});
+
+Wait, label y=400 is inside 260..1340. x=540 inside 80..1000. Size? A.fx('tag') might have size parameter? The example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); No size specified. But rule says size 48 or more. Does A.fx('tag') accept size? Not in the given description. The description says: A.fx(name,{x,y,k,color,...}). So maybe tag doesn't have size. But rule says labels size 48 or more. Maybe we should use H.text instead? But rule says "Labels: ["चिपक गया"]" and "At most 2 labels of 1 to 3 words, size 48 or more". It doesn't say we must use A.fx('tag'). We can use H.text directly. But H.text is a library call. Let's use H.text for the label to control size. However A.fx('tag') might draw a background tag. The rule says labels never on face or each other, inside x 80..1000. We can use H.text('चिपक गया', 540, 400, 56, '#ffffff'). But H.text might not have background. We can add a background rect? That might be decoration. But label background is probably okay. However "No decoration made of random circles, lines or rectangles." A label background is not random. But to be safe, maybe just H.text with color. But readability on room background? Might be okay.
+
+But the example used A.fx('tag') for label. The rule mentions labels, likely referring to A.fx('tag') or H.text. Since A.fx('tag') doesn't have size param in description, but maybe it does via ...? Not sure. Let's use H.text to guarantee size >=48. But H.text doesn't have background. The rule doesn't require background. So H.text is fine.
+
+Wait, the rule: "At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." So H.text('चिपक गया', 540, 350, 60, '#ffeb3b') is good.
+
+But we need to ensure it's inside y 260..1340. y=350 is fine.
+
+Now, "Before it: Positive particles in the wall are pulled toward the balloon." We can show this with A.fx('flow') from a wall location to balloon. But where is the wall? Maybe from the right side? If the wall is at x=540, particles from wall to balloon doesn't make sense because balloon is on wall. Maybe particles from wall surface (x=540, y=some) to balloon surface? Could be from [540, 600] to [540, 1000]. That's vertical. Might look like particles moving up the wall to the balloon. Or from left side [200, 850] to balloon [540, 850]. That shows attraction from wall? Hmm.
+
+Maybe the wall is on the left side of the balloon? But balloon is centered at x=540. If wall is at x=200, particles move from wall to balloon. But then balloon is not centered on wall. The narration says balloon sticks to wall. It could be approaching a wall on the right. But centered near x=540 might just mean the scene's focus is center.
+
+Let's place balloon at x=540, y=1200 (bottom center). Wall could be an invisible vertical plane at x=540. Positive particles in the wall are pulled toward the balloon: they emanate from x=540 line and move to balloon surface. A.fx('flow',{from:[540,600],to:[540,1000],k:pull}) would show particles moving vertically along the wall to the balloon. That might work.
+
+But we need 20 to 50 lines. Let's count.
+
+We also need "After it: This is static electricity made on rubber and hair." That's narration for after, but we don't need to show it visually maybe just the stuck balloon. The label is "चिपक गया".
+
+We need small idle motion with t. We can add idle to balloon y: bY + Math.sin(t*2)*3.
+
+We need at most two supporting items. We have none besides particles (fx). That's fine.
+
+Let's ensure lines count 20-50. We'll write maybe 30 lines.
+
+No comments. Declare every variable with const. No while loops. No Math.random.
+
+Let's draft code:
+
+const T=H.T;
+const pull=T.ease(T.seg(p,0,0.4));
+const press=T.ease(T.seg(p,0.4,0.7));
+const hold=T.ease(T.seg(p,0.7,1));
+const labelK=A.step(p,0.75,0.9);
+const idle=Math.sin(t*2.5)*3;
+const bX=540;
+const bY=1200;
+const bScale=2.5;
+const labelX=540;
+const labelY=360;
+const labelSize=56;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('flow',{from:[540,520],to:[540,980],k:pull});
+A.thing('balloon',bX,bY+idle,bScale);
+H.text('चिपक गया',labelX,labelY,labelSize,'#ffffff');
+
+Wait, H.text might not center align. The description: H.text(s,x,y,size,color). It probably draws at x,y. If x=540, it might start at 540 and go right, possibly exceeding 1000? The text "चिपक गया" is 3 words? Actually "चिपक गया" is two words. Width maybe ~200px at size 56. Starting at 540 would go to ~740, inside 1000. But it might not be centered. To center, we might need x=540 - width/2, but we don't know width. Maybe H.text centers? Not specified. The example used A.fx('tag') with x:540. Maybe tag centers. Let's use A.fx('tag') for label to ensure centering and background. But size? The rule says size 48 or more. If A.fx('tag') doesn't support size, maybe we can't guarantee. But maybe the library's tag has a default size >=48? Unknown.
+
+Alternatively, we can use H.text and place at x=420 to be safe? But rule says inside x 80..1000, not necessarily centered. If text starts at 420 and is ~200 wide, ends at 620, inside. But it might look off-center. The rule says "centred near x=540" for main subject, not label. Label just needs to be inside x 80..1000. So H.text('चिपक गया', 400, 360, 56, '#ffffff') is fine. But if it's left-aligned, it starts at 400. That's okay.
+
+However, "never on a face or on each other". No face here.
+
+But we need to show the balloon pressing flat. Currently it's just floating. Maybe we can animate its scale slightly during press to simulate squash: bScale = 2.5 - 0.2*press; This makes it slightly smaller during press, then back? Or maybe bScale = 2.5 + 0.2*press to show expansion against wall? When a balloon presses against a wall, it flattens and expands laterally. Uniform scale increase would make it look like it's inflating, not flattening. But maybe acceptable.
+
+Better: bY = H.lerp(1200, 1240, press); // moves down slightly as if pressed against floor? But it's wall.
+
+Maybe we can use A.thing('balloon') and the library handles the stick visual when hold is true? We just need to show it remains stuck. So after press, it stays at same position.
+
+Let's add a second supporting item: maybe a small "wall" indicator? But at most two supporting items, smaller, not covering it. Could be a person rubbing hair? But not necessary.
+
+The scene needs 2 or 3 timed beats. We have pull (0-0.4), press (0.4-0.7), hold (0.7-1). That's 3 beats.
+
+We need to show positive particles pulled toward balloon before it sticks. A.fx('flow') during pull does that.
+
+After it sticks, label appears.
+
+Let's check y ranges:
+- Balloon: y bottom center 1200 + idle (+/-3). Top = 1200 - 284*2.5 = 1200 - 710 = 490. Bottom = 1203. All inside 260..1340. Good.
+- Label: y=360 inside. Good.
+- Flow from [540,520] to [540,980]. Both inside.
+
+x ranges: balloon x=540. Width = 216*2.5 = 540. So it spans x=270 to 810. Inside canvas. Good.
+
+Label x=400, width maybe ~250, ends at 650. Inside 80..1000.
+
+Now, "Everything stays inside y 260..1340." The flow points are inside. Good.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Balloon is floating at y=1200 (bottom center), clearly floating above ground. Good.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Balloon height 710px, width 540px. Center at y = 1200 - 355 = 845. x=540. Perfect.
+
+"At most two supporting items, smaller, not covering it." We have flow fx (particles) and label. Are those supporting items? Probably okay. Flow is an effect, not an item. Label is text. We have zero A.thing supporting items. That's fine (at most two).
+
+"Use the library calls given above. Never redraw by hand something they draw." We use A.bg, A.cam, A.fx, A.thing, H.text. All library calls.
+
+"No decoration made of random circles, lines or rectangles. No H.glow." We don't use any.
+
+"20 to 50 lines." Let's count lines in our draft. It's about 18 lines. Need to expand to 20-50. We can add more variable declarations and maybe split logic.
+
+We can add variables for colors, positions, etc. But no comments.
+
+Let's write ~30 lines.
+
+const T=H.T;
+const pull=T.ease(T.seg(p,0,0.35));
+const press=T.ease(T.seg(p,0.35,0.65));
+const hold=T.ease(T.seg(p,0.65,1));
+const labelK=A.step(p,0.72,0.88);
+const idle=Math.sin(t*3)*4;
+const bX=540;
+const bY=1200;
+const bScale=2.5;
+const bSquash=1-0.15*press;
+const labelX=420;
+const labelY=380;
+const labelSize=60;
+const labelColor='#ffff00';
+const wallX=540;
+const wallTop=520;
+const wallBottom=980;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('flow',{from:[wallX,wallTop],to:[wallX,wallBottom],k:pull});
+A.thing('balloon',bX,H.lerp(bY,bY+40,press)+idle,bScale*bSquash);
+H.text('चिपक गया',labelX,labelY,labelSize,labelColor);
+
+Wait, H.lerp(bY, bY+40, press) moves balloon down during press. If it's stuck to wall, moving down might look like it's sliding down? But then hold keeps it there? Actually hold starts at 0.65. If we lerp to bY+40 during press, then during hold it stays at bY+40? We need to define final Y. Let's do:
+
+const finalY = H.lerp(bY, bY+30, press);
+const showY = hold<1 ? finalY : bY+30; // but hold is 0..1. Actually after press, hold goes 0 to 1. We want it to stay at finalY. So just use finalY for all after press starts. But before press, it should be at bY. So:
+
+const animY = press<1 ? H.lerp(bY, bY+30, press) : bY+30;
+But press is 0..1 within segment. At p=0.65, press=0, animY=bY. At p=1, press=1, animY=bY+30. Then hold segment doesn't change it. That works. But we need to combine with hold? Not necessary.
+
+However, moving down 30px might make it look like it's falling, not sticking. But since it stops and doesn't reach ground (1290), it shows it's stuck. bY+30 = 1230, still above 1290. Good.
+
+But "presses flat against the wall edge" - moving down doesn't convey flat. Maybe scale change: bScale*bSquash where bSquash = 1 - 0.1*press. That makes it slightly smaller during press, like it's being squashed. Then during hold, scale returns? No, bSquash depends on press which goes to 1 at end of press segment, then during hold press stays at 1? Actually T.seg(p,0.35,0.65) returns 0 at p=0.35, 1 at p=0.65, and clamps outside? Usually seg returns 0 before a, 1 after b. So during hold (p>0.65), press=1. So bSquash=0.9. That means it stays squashed. That could represent flattened against wall. Good.
+
+But uniform scale reduction makes it smaller overall, not flattened. Still, it's a visual cue.
+
+Maybe better: bScale = 2.5 + 0.2*press; // expands as it presses against wall. Then stays expanded. That looks like it's squashed flat (wider). But uniform expansion makes it bigger in all directions. Might look like inflating. But okay.
+
+Let's keep it simple: bScale = 2.5; no squash. The stickiness is shown by it staying in place and label.
+
+But we need to show "presses flat". Could use A.thing('balloon') and then maybe H.rect to draw a wall line behind it? But "No decoration made of random circles, lines or rectangles." A wall line might be okay but risky.
+
+Maybe we can use A.fx('tag') for label and H.text for something else? No.
+
+Let's consider using A.who for a person rubbing balloon? But main subject must be balloon. A person could be supporting item, smaller. But then we need to animate person. Might complicate.
+
+Given constraints, I'll keep it minimal but meet line count by declaring many variables.
+
+Let's count lines if we write:
+
+const T=H.T;
+const pull=T.ease(T.seg(p,0,0.35));
+const press=T.ease(T.seg(p,0.35,0.65));
+const hold=T.ease(T.seg(p,0.65,1));
+const labelK=A.step(p,0.75,0.9);
+const idle=Math.sin(t*3)*4;
+const bX=540;
+const bY=1200;
+const bScale=2.5;
+const pressY=H.lerp(bY,bY+30,press);
+const finalY=hold<1?pressY:bY+30;
+const labelX=430;
+const labelY=380;
+const labelSize=60;
+const labelColor='#ffeb3b';
+const flowX=540;
+const flowFromY=520;
+const flowToY=980;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('flow',{from:[flowX,flowFromY],to:[flowX,flowToY],k:pull});
+A.thing('balloon',bX,finalY+idle,bScale);
+if(labelK>0){H.text('चिपक गया',labelX,labelY,labelSize,labelColor);}
+
+Wait, "No while loops" but if is okay? They didn't ban if. But maybe avoid control flow to keep it simple. labelK is 0..1. We can just call H.text always; it will draw even if labelK=0? But we want it to appear after beat. A.fx('tag') handles k. H.text doesn't have k. So we should use A.fx('tag') for label to get k. But size issue. Maybe A.fx('tag') accepts size in ...? The description: A.fx(name,{x,y,k,color,...}). The ... might include size. Let's assume we can pass size. Example didn't pass size but maybe default is large enough. To be safe, use H.text but gate with labelK? We can't easily gate without if. But we can multiply alpha? H.text doesn't have alpha.
+
+Maybe we can use A.fx('tag',{text:'चिपक गया',x:540,y:380,k:labelK,color:'#ffeb3b',background:'#000000',size:60}); The ... might allow size. But not documented. Risky.
+
+Alternative: Use H.text but position it such that it's always there? But label should appear after stick. However maybe it's okay if label is there from start? The rule says labels: ["चिपक गया"]. It doesn't explicitly say it must appear only after. But "2 or 3 timed beats" suggests label appears at end. We can use A.fx('tag') and trust the library handles size reasonably (likely >=48 by default for tags). The example used A.fx('tag') for a label. So let's use that.
+
+A.fx('tag',{text:'चिपक गया',x:540,y:380,k:labelK,color:'#ffffff',background:'#000000'});
+
+But rule says size 48 or more. If tag default is smaller, violation. Hmm.
+
+Maybe we can use H.text and control visibility by drawing only when labelK>0.5 using a conditional expression? Like labelK>0.5 && H.text(...). In JavaScript, that works: if false, it doesn't evaluate H.text. But it's a bit hacky. However it's valid JS. No if statement needed. We can do:
+
+labelK>0.6&&H.text('चिपक गया',540,380,60,'#ffffff');
+
+But operator precedence: && has lower precedence than >? Actually > is higher than &&. So it's (labelK>0.6) && H.text(...). That works. But it's a bit unusual. Might be okay.
+
+But the rule says "Declare every variable." We do.
+
+Let's count lines with this approach. Should be around 25.
+
+Need to ensure no comments. No Math.random. No while loops.
+
+Let's refine the animation:
+
+- Beat 1 (pull 0-0.35): Positive particles flow from wall to balloon. Balloon floats with idle.
+- Beat 2 (press 0.35-0.65): Balloon moves slightly down and squashes (scale reduces a bit) to show pressing flat.
+- Beat 3 (hold 0.65-1): Balloon stays stuck. Label fades in.
+
+Variables:
+const T=H.T;
+const pull=T.ease(T.seg(p,0,0.35));
+const press=T.ease(T.seg(p,0.35,0.65));
+const hold=T.ease(T.seg(p,0.65,1));
+const labelK=A.step(p,0.7,0.85);
+const idle=Math.sin(t*3)*5;
+const bX=540;
+const bY=1200;
+const bScale=2.5;
+const pressY=H.lerp(bY,bY+35,press);
+const pressScale=2.5-0.3*press;
+const stayY=hold<1?pressY:bY+35;
+const stayScale=hold<1?pressScale:2.2;
+const labelX=540;
+const labelY=360;
+const labelSize=60;
+const labelColor='#ffff00';
+const flowX=540;
+const flowA=520;
+const flowB=980;
+
+A.bg('room',{time:'day'});
+A.cam('push',p,0.5);
+A.fx('flow',{from:[flowX,flowA],to:[flowX,flowB],k:pull});
+A.thing('balloon',bX,stayY+idle,stayScale);
+labelK>0.7&&H.text('चिपक गया',labelX,labelY,labelSize,labelColor);
+

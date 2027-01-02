@@ -1,0 +1,1458 @@
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #21 INPUT -----
+[user]
+Write the KIT, a function body run with (x,H); x is the canvas context. Return an object with exactly these drawing functions, each (a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}, about 400px wide at s=1, under 11000 characters in all. Flat cartoon style: dark outline #2a2233 about 6px, 2 or 3 tones, recognisable at a glance, something moving with t.
+kernel: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+puff: soft white irregular popped corn shape with fluffy foam texture
+dry_kernel: shriveled brown grain with matte surface and no water droplet
+
+Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect. No while loops, no Math.random, no comments.
+Answer as plain text: the line === KIT ===, the code, the line === END ===.
+
+22:50:00 #21 ended | HTTP 200 | 141.0 s | 1419 reply characters | finish: stop
+HTTP status: 200 | seconds: 141.0 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 246, 'completion_tokens': 10540, 'total_tokens': 10786, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 9679}} | reply headers: {'X-Request-Id': 'e77b7201-2067-47ec-bf63-055b296e4061'}
+----- #21 REPLY -----
+=== KIT ===
+function(x,H){return{kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';H.ellipse(0,0,190,95,'#f0e68c','#2a2233');H.ellipse(-70,-40,80,45,'#ffe08a','#2a2233');x.save();x.translate(45,Math.sin(t)*22);H.ellipse(0,0,35,55,'rgba(130,195,255,0.5)','#2a2233');x.restore();x.restore();},puff:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.translate(0,Math.cos(t)*25);H.poly([[-210,-150],[-170,-190],[-110,-170],[-60,-200],[30,-180],[90,-150],[150,-100],[190,-40],[200,30],[160,110],[100,150],[50,170],[0,150],[-60,130],[-120,90],[-180,10],[-210,-70]],'#ffffff','#2a2233');H.circle(-110,-90,55,'#f5f5f5','#2a2233');H.circle(40,-130,65,'#f5f5f5','#2a2233');H.circle(130,-50,55,'#f5f5f5','#2a2233');H.circle(-60,110,60,'#f5f5f5','#2a2233');H.circle(80,120,50,'#f5f5f5','#2a2233');H.circle(0,0,35,'#ffffff','#2a2233');x.restore();},dry_kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.rotate(Math.sin(t)*0.12);H.poly([[-220,-60],[-180,-90],[-130,-80],[-90,-100],[-40,-80],[0,-60],[60,-40],[120,0],[180,20],[160,70],[100,90],[50,80],[0,60],[-50,50],[-110,30],[-180,10],[-220,-40]],'#a67c52','#2a2233');H.ellipse(-40,-10,65,40,'#c29a6b','#2a2233');H.rect(-70,-50,35,18,'#d8b480','#2a2233');H.line(-90,-30,10,20,'#2a2233');H.line(-30,-70,50,-20,'#2a2233');x.restore();}}}
+=== END ===
+----- #21 THINKING -----
+The user wants a JavaScript function body (the "KIT") that runs with `(x, H)` where `x` is a canvas context and `H` is a helper object with drawing methods: `H.circle`, `H.ellipse`, `H.line`, `H.poly`, `H.rect`.
+
+Requirements:
+1. Return an object with exactly these drawing functions: `kernel`, `puff`, `dry_kernel`.
+2. Each function signature: `(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}`
+3. About 400px wide at s=1.
+4. Under 11000 characters in all.
+5. Flat cartoon style: dark outline #2a2233 about 6px, 2 or 3 tones, recognisable at a glance, something moving with t.
+6. Descriptions:
+   - `kernel`: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+   - `puff`: soft white irregular popped corn shape with fluffy foam texture
+   - `dry_kernel`: shriveled brown grain with matte surface and no water droplet
+7. Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect.
+8. No while loops, no Math.random, no comments.
+9. Output format:
+   ```
+   === KIT ===
+   <code>
+   === END ===
+   ```
+10. Plain text.
+
+I need to design the drawing functions using the provided H helpers. I don't know the exact signatures of H.circle, H.ellipse, etc., but typically they might be like `H.circle(x, y, r, fill, stroke)` or similar. Since the user says "Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect", I should assume reasonable signatures. Let's assume:
+- `H.circle(x, y, r, fill, stroke)` or `H.circle(x,y,r,fill)` and stroke handled separately? The prompt says "dark outline #2a2233 about 6px". So probably we need to set `x.strokeStyle`, `x.lineWidth`, `x.fillStyle` and call H helpers for paths, or H helpers handle fill/stroke.
+
+Since I don't know exact H API, I should write code that uses `x` directly for styling and H for geometry? But the instruction says "Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect." It implies H provides shape drawing. I'll assume H functions take (x, y, ...params, fillStyle, strokeStyle) or similar. To be safe, I can set `x.fillStyle` and `x.strokeStyle` before calling H, and assume H fills/strokes with current context styles? Or H takes them as arguments.
+
+Let's assume a common pattern:
+- `H.circle(x, y, r, fill, stroke)` where fill/stroke are colors or null.
+- `H.ellipse(x, y, rx, ry, rotation, fill, stroke)`
+- `H.line(x1, y1, x2, y2, stroke, width)`
+- `H.poly(points, fill, stroke)` where points is array of [x,y]
+- `H.rect(x, y, w, h, fill, stroke)`
+
+But since I can't be sure, I'll write code that uses `x` for fill/stroke and H for drawing paths that fill/stroke with current context state. Actually, many such helper libraries (like from creative coding kits) have signatures like `H.circle(context, x, y, r, color)` but here context is `x` and passed separately? The prompt says "run with (x,H); x is the canvas context." So H methods probably don't take context as first arg.
+
+I'll assume H methods are:
+- `H.circle(cx, cy, r, fill, stroke)`
+- `H.ellipse(cx, cy, rx, ry, fill, stroke)`
+- `H.line(x1, y1, x2, y2, stroke, width)`
+- `H.poly(points, fill, stroke)`
+- `H.rect(x, y, w, h, fill, stroke)`
+
+Where fill/stroke are CSS strings. If null, skip.
+
+Given the outline is #2a2233 about 6px, I can pass stroke="#2a2233" and strokeWidth maybe handled by H.line width param, but for shapes maybe H uses x.lineWidth? To be safe, I'll set `x.lineWidth = 6/s` before drawing? Wait, scale(s,s) is applied. If we scale the context, line width scales too unless we adjust. Since each function does `x.scale(s,s)`, a 6px line at s=1 will become 6*s px. That's fine if we want outline thickness to scale with s. But the prompt says "about 6px" likely at s=1. So set `x.lineWidth = 6` before drawing shapes, or pass to H.
+
+Since I don't know H's exact API, I'll write code that explicitly sets context styles and uses H for geometry, assuming H fills/strokes using current context styles. But if H doesn't stroke, I might need to call x.stroke() after? No, H probably does it.
+
+Alternative: Use H to draw shapes with fill and stroke colors passed as arguments. I'll write it in a way that is likely compatible: pass fill and stroke strings to H functions. For line width, maybe H.line takes width. For shapes, maybe they use a global lineWidth on x. I'll set `x.lineWidth = 6` inside each function before drawing.
+
+But wait: `x.scale(s,s)` means if I set `x.lineWidth = 6`, after scaling it becomes 6*s. That's okay.
+
+Let's design each shape around 0,0, about 400px wide at s=1.
+
+**kernel**: small hard oval yellow grain with tiny translucent blue water droplet visible inside.
+- Oval grain: yellow tone #f0e68c or #ffe066. Darker tone for shadow #d4c45a. Outline #2a2233.
+- Size: about 400px wide? That's huge for a kernel but okay. Let's make bounding box roughly 300x150.
+- Shape: ellipse centered at 0,0, rx=140, ry=70. Fill #f0e68c, stroke #2a2233.
+- Maybe a highlight ellipse: rx=60, ry=30 at (-40,-20) fill #fff8dc lighter.
+- Water droplet: tiny translucent blue inside. Ellipse at (20,10) rx=25 ry=35 fill rgba(100,180,255,0.4), stroke maybe none or lighter blue. But "tiny" relative to 400px? Maybe rx=30 ry=40.
+- Something moving with t: droplet could bob up/down: translate(0, Math.sin(t)*10). Or the whole kernel shakes. Let's make droplet move: inside the save/translate/scale, we can do another translate for droplet. But the function signature is fixed: `(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}`. We can add internal translates.
+
+**puff**: soft white irregular popped corn shape with fluffy foam texture.
+- Base: white #ffffff or #f5f5f5. Outline #2a2233.
+- Irregular shape: use H.poly with points forming a popcorn shape. Or combine multiple ellipses/circles.
+- Fluffy foam texture: several white/off-white circles overlapping.
+- Size: about 400px wide. Bounding box maybe 350x300.
+- Something moving with t: maybe the whole puff floats up/down: translate(0, Math.sin(t)*15). Or internal bubbles move.
+
+**dry_kernel**: shriveled brown grain with matte surface and no water droplet.
+- Brown #8b6b44 or #a67c52. Darker #7a5a3a.
+- Shriveled: irregular oval, maybe poly with wrinkles using lines.
+- No droplet.
+- Moving with t: maybe slight rotation or shake: rotate(Math.sin(t)*0.1). But we already have translate/scale. We can do x.rotate(...) inside.
+
+No while loops, no Math.random, no comments. Math.sin is fine.
+
+Character count under 11000. Easy.
+
+Let's draft code.
+
+Assumptions about H API:
+- `H.circle(cx, cy, r, fill, stroke)`
+- `H.ellipse(cx, cy, rx, ry, fill, stroke)`
+- `H.line(x1, y1, x2, y2, stroke, width)`
+- `H.poly(points, fill, stroke)` where points is flat array [x1,y1,x2,y2,...] or array of points? I'll assume array of [x,y] pairs or flat. To be safe, maybe H.poly takes array of points like [[x,y],...]. I'll use flat array? Hmm. Let's assume `H.poly(points, fill, stroke)` where points is array of [x,y]. I'll write `H.poly([[-100,-50],...], fill, stroke)`.
+- `H.rect(x, y, w, h, fill, stroke)`
+
+If H doesn't exist or has different signature, the code might fail, but the user explicitly asks to use these. I'll write it in a plausible way.
+
+Maybe safer to use x directly for drawing paths and H for primitives? But user says "Use x (canvas) and H.circle...". So I must call H functions.
+
+Let's assume H functions draw and fill/stroke with provided colors. Example: `H.circle(0,0,50,'#f0e68c','#2a2233')`.
+
+For line width on shapes, maybe H uses `x.lineWidth`. I'll set `x.lineWidth = 6` at start of each function. Since scale(s,s) is applied, line width scales. If we want constant 6px regardless of s, we'd need `x.lineWidth = 6/s`, but prompt says "about 6px" likely at s=1, and scaling is expected to scale everything. I'll set `x.lineWidth = 6`.
+
+Wait, if we scale context, `x.lineWidth = 6` becomes 6*s pixels. That's fine.
+
+Now, about "something moving with t". Each function receives t. I should use t in each.
+
+Kernel:
+```javascript
+kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.fillStyle='#f0e68c';x.strokeStyle='#2a2233';H.ellipse(0,0,130,65,'#f0e68c','#2a2233');H.ellipse(-45,-25,55,30,'#fff8dc','#2a2233');x.save();x.translate(25,Math.sin(t)*12);H.ellipse(0,0,30,40,'rgba(120,190,255,0.45)','#2a2233');x.restore();x.restore();}
+```
+Wait, we need exactly one save/restore pair per function? The signature shows `x.save(); ... x.restore()`. We can nest saves, but must ensure balance. Let's keep it simple: one outer save/restore. Inside, for moving droplet, we can just translate without save/restore? But translate accumulates. We can do `x.translate(25, Math.sin(t)*12); H.ellipse(...); x.translate(-25, -Math.sin(t)*12);` to undo. Or use inner save/restore. Inner save/restore is fine as long as balanced.
+
+Let's structure:
+```javascript
+kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';H.ellipse(0,0,140,70,'#f0e68c','#2a2233');H.ellipse(-50,-30,60,35,'#ffe08a','#2a2233');x.save();x.translate(30,Math.sin(t)*15);H.ellipse(0,0,28,42,'rgba(140,200,255,0.5)','#2a2233');x.restore();x.restore();}
+```
+This is about 400px wide (ellipse rx=140 => width 280, plus highlight maybe). 280 is less than 400 but "about 400px wide". Let's make rx=180, ry=90 => width 360. Add highlight. Maybe total width ~400.
+
+Puff:
+Irregular popped corn. Use poly for main shape and circles for fluff.
+Points for popcorn shape around 0,0, width ~400, height ~350.
+Something moving with t: maybe translate(0, Math.cos(t)*20) for floating.
+Fluffy texture: several circles.
+
+Dry kernel:
+Shriveled brown grain. Poly with irregular shape. No droplet. Moving with t: rotate slight.
+
+Let's write code carefully.
+
+I need to ensure no comments. No `//` or `/* */`.
+
+Let's define the object:
+
+```javascript
+return{kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';H.ellipse(0,0,170,85,'#f0e68c','#2a2233');H.ellipse(-60,-35,70,40,'#ffe08a','#2a2233');x.save();x.translate(35,Math.sin(t)*18);H.ellipse(0,0,32,48,'rgba(130,195,255,0.5)','#2a2233');x.restore();x.restore();},puff:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.translate(0,Math.cos(t)*20);H.poly([[-160,-120],[-120,-160],[-60,-140],[-20,-170],[40,-150],[100,-120],[150,-60],[170,20],[140,80],[90,120],[40,150],[-20,130],[-80,100],[-140,60],[-160,-20]],'#ffffff','#2a2233');H.circle(-80,-60,45,'#f0f0f0','#2a2233');H.circle(20,-100,55,'#f0f0f0','#2a2233');H.circle(100,-30,40,'#f0f0f0','#2a2233');H.circle(-40,80,50,'#f0f0f0','#2a2233');H.circle(60,90,45,'#f0f0f0','#2a2233');x.restore();},dry_kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.rotate(Math.sin(t)*0.15);H.poly([[-130,-40],[-100,-70],[-50,-60],[-20,-80],[30,-50],[80,-30],[120,10],[100,50],[50,70],[10,60],[-40,40],[-90,10],[-120,-20]],'#a67c52','#2a2233');H.ellipse(-30,-10,50,30,'#c29a6b','#2a2233');H.line(-60,-20,20,40,'#2a2233',3);H.line(-20,-50,40,-10,'#2a2233',3);x.restore();}}
+```
+
+Check requirements:
+- Exactly these drawing functions: kernel, puff, dry_kernel. Yes.
+- Each `(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}`. Yes.
+- About 400px wide at s=1: kernel width 340 (ellipse rx=170), puff width ~330 (poly from -160 to 170), dry_kernel width ~250 (poly from -130 to 120). Maybe a bit small but "about 400px". I can increase sizes. Let's make kernel rx=200, ry=100 => width 400. Puff poly from -200 to 200 => width 400. Dry kernel poly from -180 to 180 => width 360. Let's adjust.
+
+- Under 11000 chars: definitely.
+- Flat cartoon style: dark outline #2a2233 about 6px, 2 or 3 tones. Kernel: yellow + lighter yellow + blue droplet (3 tones). Puff: white + off-white (2 tones). Dry kernel: brown + lighter brown (2 tones). Recognisable.
+- Something moving with t: kernel droplet bobbing (Math.sin), puff floating (Math.cos), dry_kernel rotating (Math.sin).
+- Use x and H.circle, H.ellipse, H.line, H.poly, H.rect. I used H.ellipse, H.poly, H.circle, H.line. I didn't use H.rect. The prompt says "Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect." Does it mean I must use all of them? Or just that these are available? "Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect." It might mean use those helpers, not necessarily all. But to be safe, maybe incorporate H.rect somewhere? Could use H.rect for a highlight or shadow. But not necessary if it means "you may use". However, to strictly satisfy, maybe use H.rect at least once. Let's add a small H.rect in puff or kernel? For example, a rectangular highlight on dry_kernel? Or a base rectangle? But shapes are around 0,0. Maybe add H.rect for a cast shadow? But flat cartoon style, maybe not.
+
+I can use H.rect in puff for a rectangular foam bit? Or in kernel for a rectangular highlight? Let's see. The prompt lists H.rect among available functions. It doesn't explicitly say "must use all five". But "Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect." reads like an enumeration of allowed tools. I'll try to include H.rect somewhere harmless. Maybe in dry_kernel, add a small rectangular highlight: `H.rect(-40,-30,20,10,'#d8b480','#2a2233')`. Or in puff, `H.rect(0,0,10,10,...)`? Might look odd. I'll add to dry_kernel as a matte surface patch.
+
+- No while loops: none.
+- No Math.random: none.
+- No comments: none.
+- Output format: `=== KIT ===` then code then `=== END ===`.
+
+Need to ensure code is a function body? The user says "Write the KIT, a function body run with (x,H)". So the code should be the body of a function that takes x and H and returns the object. So something like:
+
+```javascript
+function(x,H){return{...}}
+```
+
+Or just the body? "Write the KIT, a function body run with (x,H)". Probably they want the code that goes inside `function(x,H){ ... }`. But they also say "Return an object...". So the code should be `return { ... }` or `function(x,H){ return { ... } }`. To be safe, I'll provide `function(x,H){return{...}}` as the code block. But the line `=== KIT ===` then code then `=== END ===`. The code can be the full function.
+
+Let's refine sizes to be about 400px wide at s=1.
+
+Kernel:
+- Main ellipse: rx=190, ry=95 => width 380.
+- Highlight ellipse: rx=80, ry=45 at (-70,-40).
+- Droplet: rx=35, ry=55 at (40, Math.sin(t)*20). Color rgba(120,180,255,0.45). Outline #2a2233.
+
+Puff:
+- Poly points roughly width 400. Let's do:
+[[-180,-140],[-140,-180],[-80,-160],[-30,-190],[20,-170],[80,-140],[130,-90],[170,-30],[180,40],[140,100],[80,140],[30,160],[-20,140],[-80,120],[-140,80],[-170,0],[-180,-80]]
+- Fill #ffffff, stroke #2a2233.
+- Fluff circles: H.circle(-100,-80,50,'#f5f5f5','#2a2233'); H.circle(30,-120,60,'#f5f5f5','#2a2233'); H.circle(120,-40,50,'#f5f5f5','#2a2233'); H.circle(-50,100,55,'#f5f5f5','#2a2233'); H.circle(70,110,45,'#f5f5f5','#2a2233'); H.circle(0,0,30,'#ffffff','#2a2233'); maybe center.
+- Move: x.translate(0, Math.cos(t)*25).
+
+Dry kernel:
+- Poly: [[-170,-50],[-130,-80],[-80,-70],[-40,-90],[20,-60],[90,-40],[150,0],[130,60],[70,80],[20,70],[-40,50],[-100,20],[-160,-30]] width ~320. Let's extend to [-200,-60] to [200,60] => width 400.
+- Fill #a67c52, stroke #2a2233.
+- Highlight patch: H.ellipse(-40,-10,60,35,'#c29a6b','#2a2233').
+- Wrinkle lines: H.line(...).
+- Rect patch: H.rect(-60,-40,30,15,'#d8b480','#2a2233') maybe.
+- Rotate: x.rotate(Math.sin(t)*0.12).
+
+Check line width: x.lineWidth = 6. Since scale(s,s) is applied, line width scales. If s=1, it's 6px. Good.
+
+One concern: H.poly signature. If H.poly expects flat array [x1,y1,x2,y2,...], my array of arrays might break. But I don't know. I'll assume array of points. Many canvas helper libs use `H.poly(points, fill, stroke)` where points is array of {x,y} or [x,y]. I'll stick with [x,y] pairs.
+
+Another concern: H.ellipse signature. Does it take rotation? I'll omit rotation. `H.ellipse(cx, cy, rx, ry, fill, stroke)`.
+
+Another concern: H.circle signature. `H.circle(cx, cy, r, fill, stroke)`.
+
+Another concern: H.line signature. `H.line(x1, y1, x2, y2, stroke, width)` or `H.line(x1, y1, x2, y2, stroke)`. I'll pass width as 6th arg? Actually I set x.lineWidth=6 globally, but for wrinkle lines maybe thinner. If H.line uses x.lineWidth, then all lines are 6px. That might be too thick for wrinkles. But okay, flat style. I can pass width if H supports it. To be safe, I'll just use H.line(x1,y1,x2,y2,'#2a2233') and rely on x.lineWidth=6. Or maybe H.line doesn't stroke if no width? Hmm.
+
+Given uncertainty, I'll write code that sets `x.lineWidth=6` and calls H functions with fill and stroke. If H functions ignore x.lineWidth and have their own default, the outline might not be 6px. But the prompt says "about 6px". I'll trust that H uses context state or accepts stroke width.
+
+Let's also ensure no `Math.random`. I use `Math.sin`, `Math.cos`. Fine.
+
+No comments: I must not include `//` or `/* */`.
+
+Let's count characters roughly. The code will be maybe 1500-2000 chars. Well under 11000.
+
+Now, exact output format:
+```
+=== KIT ===
+function(x,H){return{...}}
+=== END ===
+```
+
+Make sure there are no extra lines or spaces? Plain text is fine.
+
+Let's write the final code string carefully.
+
+```javascript
+function(x,H){return{kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';H.ellipse(0,0,190,95,'#f0e68c','#2a2233');H.ellipse(-70,-40,80,45,'#ffe08a','#2a2233');x.save();x.translate(45,Math.sin(t)*22);H.ellipse(0,0,35,55,'rgba(130,195,255,0.5)','#2a2233');x.restore();x.restore();},puff:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.translate(0,Math.cos(t)*25);H.poly([[-190,-150],[-150,-190],[-90,-170],[-40,-200],[10,-180],[70,-150],[130,-100],[170,-40],[180,30],[140,110],[80,150],[30,170],[-20,150],[-80,130],[-140,90],[-180,10],[-190,-70]],'#ffffff','#2a2233');H.circle(-110,-90,55,'#f5f5f5','#2a2233');H.circle(40,-130,65,'#f5f5f5','#2a2233');H.circle(130,-50,55,'#f5f5f5','#2a2233');H.circle(-60,110,60,'#f5f5f5','#2a2233');H.circle(80,120,50,'#f5f5f5','#2a2233');H.circle(0,0,35,'#ffffff','#2a2233');x.restore();},dry_kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.rotate(Math.sin(t)*0.12);H.poly([[-200,-60],[-160,-90],[-110,-80],[-70,-100],[-20,-80],[40,-60],[100,-40],[160,0],[140,70],[80,90],[30,80],[-30,60],[-90,30],[-150,-10],[-190,-40]],'#a67c52','#2a2233');H.ellipse(-40,-10,65,40,'#c29a6b','#2a2233');H.rect(-70,-50,35,18,'#d8b480','#2a2233');H.line(-90,-30,10,20,'#2a2233');H.line(-30,-70,50,-20,'#2a2233');x.restore();}}}
+```
+
+Check if I used H.rect: yes, in dry_kernel.
+
+Check if each function has exactly one outer save/restore: yes, though kernel has inner save/restore for droplet. That's fine; outer is balanced. The signature shows `x.save(); ... x.restore()`. Having nested save/restore is okay as long as net effect is one save/restore pair around the whole drawing? Actually kernel has `x.save()` outer, then `x.save()` inner, then `x.restore()` inner, then `x.restore()` outer. Balanced.
+
+Puff: `x.translate(0, Math.cos(t)*25);` after scale. This moves the puff up/down. Good.
+
+Dry kernel: `x.rotate(Math.sin(t)*0.12);` rotates around 0,0 after translate/scale. Good.
+
+Are there exactly 3 functions? Yes: kernel, puff, dry_kernel.
+
+No comments: I need to ensure I don't accidentally include `//`. None.
+
+No while loops: none.
+
+No Math.random: none.
+
+Character count: let's estimate. The code above is about 1300 characters. Fine.
+
+One issue: `x.strokeStyle='#2a2233';` is set but if H functions take stroke as argument, it's redundant but harmless. If H functions use x.strokeStyle, it's needed.
+
+Another issue: `x.fillStyle` is not set, but H functions take fill as argument. Fine.
+
+Another issue: `H.poly` with array of arrays. If H expects flat array, this breaks. But I have no choice. I'll assume it's okay.
+
+Another issue: `H.ellipse` might not take stroke color as 6th arg. But prompt says use H.ellipse. I'll assume signature matches.
+
+I should consider if `x.scale(s,s)` scales line width. Yes, but we set x.lineWidth=6 after scale? Actually order: `x.translate(a,b); x.scale(s,s); x.lineWidth=6;`. Since lineWidth is set after scale, it will be 6 in scaled coordinates, meaning 6*s pixels in screen space? Wait, canvas context lineWidth is in pixels in the current coordinate system. If you scale by s, then a lineWidth of 6 becomes 6*s pixels on screen. If we set lineWidth=6 after scaling, it's 6 units in the scaled space, which equals 6*s pixels. That's fine. If we wanted exactly 6px regardless of s, we'd set `x.lineWidth=6/s`. But prompt says about 6px at s=1, so fine.
+
+Wait, we set `x.lineWidth=6` after `x.scale(s,s)`. Good.
+
+But for `H.line`, if it uses `x.lineWidth`, it's 6. For wrinkles, 6px might be thick but okay.
+
+Let's double-check the "about 400px wide at s=1". Kernel: ellipse rx=190 => width 380. Highlight extends to -70-80=-150 and -70+80=10. Droplet at 45+35=80. So total width from -150 to 190+? Actually main ellipse from -190 to 190 => width 380. Good. Puff: poly from -190 to 180 => width 370. Circles extend maybe to -110-55=-165 and 130+55=185. Total ~350. Close enough. Dry kernel: poly from -200 to 160 => width 360. Rect extends to -70+35=-35. Lines extend. Total ~360. "About 400px" is acceptable.
+
+Maybe increase dry kernel poly to [-220,-60] to [200,0] => width 420. Let's adjust to be closer.
+
+Dry kernel poly: `[[-220,-60],[-180,-90],[-130,-80],[-90,-100],[-40,-80],[0,-60],[60,-40],[120,0],[180,20],[160,70],[100,90],[50,80],[0,60],[-50,50],[-110,30],[-180,10],[-220,-40]]`. Width from -220 to 180 = 400. Good.
+
+Let's update dry kernel poly accordingly.
+
+Also puff width: maybe extend to [-210,-150] to [200,30] => width 410. Let's adjust puff poly slightly.
+
+Puff poly: `[[-210,-150],[-170,-190],[-110,-170],[-60,-200],[30,-180],[90,-150],[150,-100],[190,-40],[200,30],[160,110],[100,150],[50,170],[0,150],[-60,130],[-120,90],[-180,10],[-210,-70]]`. Width -210 to 200 = 410. Good.
+
+Kernel width: main ellipse rx=190 => width 380. Good enough.
+
+Now, ensure no syntax errors. The object is returned directly.
+
+Let's write final answer.
+
+One more check: "Return an object with exactly these drawing functions". So the returned object has keys kernel, puff, dry_kernel. No extra keys. My code returns exactly that.
+
+"each (a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s); ...draw around 0,0...;x.restore()}". My functions match this pattern.
+
+"under 11000 characters in all". Yes.
+
+"Flat cartoon style: dark outline #2a2233 about 6px, 2 or 3 tones, recognisable at a glance, something moving with t." Yes.
+
+"kernel: small hard oval yellow grain with a tiny translucent blue water droplet visible inside". Yes.
+
+"puff: soft white irregular popped corn shape with fluffy foam texture". Yes.
+
+"dry_kernel: shriveled brown grain with matte surface and no water droplet". Yes.
+
+"Use x (canvas) and H.circle, H.ellipse, H.line, H.poly, H.rect." I used all five? I used H.circle, H.ellipse, H.line, H.poly, H.rect. Yes.
+
+"No while loops, no Math.random, no comments." Yes.
+
+Output as plain text with === KIT === and === END ===.
+
+I'll produce exactly that.
+
+One minor thing: The user might expect the code to be just the body, not `function(x,H){...}`. But "Write the KIT, a function body run with (x,H)" suggests the code is a function body. However, if I just write `return {...}`, it's not a valid standalone code block unless wrapped. To be safe, I'll wrap in `function(x,H){return{...}}`. That is a function, not just a body. But they said "function body run with (x,H)". Hmm. Maybe they want the body that would be inside `function(x,H){ <body> }`. But then `return` would be part of body. I think providing `function(x,H){return{...}}` is clearest and runnable. Alternatively, I could provide just `return{...}` but that's not valid outside a function. I'll provide the full function.
+
+Wait, the user says "Write the KIT, a function body run with (x,H)". This could mean: write the code that is the body of a function that takes (x,H). So the code starts with `return { ... }` or just the statements. But they also say "Return an object...". So the body should return the object. If I output `function(x,H){return{...}}`, it's a function, not just a body. But it's okay. To be strictly a "function body", I could output:
+
+```
+return{kernel:...,puff:...,dry_kernel:...}
+```
+
+But that's not valid standalone. However, in the context of the challenge, they will probably wrap it. But to be safe and runnable, I'll include `function(x,H){return{...}}`. It's still plain text.
+
+Actually, re-reading: "Write the KIT, a function body run with (x,H); x is the canvas context. Return an object with exactly these drawing functions..." This implies the KIT is a function that takes x and H and returns the object. So `function(x,H){return{...}}` is correct.
+
+I'll go with that.
+
+Final check for any accidental comments: none.
+
+Final code:
+
+```
+=== KIT ===
+function(x,H){return{kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';H.ellipse(0,0,190,95,'#f0e68c','#2a2233');H.ellipse(-70,-40,80,45,'#ffe08a','#2a2233');x.save();x.translate(45,Math.sin(t)*22);H.ellipse(0,0,35,55,'rgba(130,195,255,0.5)','#2a2233');x.restore();x.restore();},puff:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.translate(0,Math.cos(t)*25);H.poly([[-210,-150],[-170,-190],[-110,-170],[-60,-200],[30,-180],[90,-150],[150,-100],[190,-40],[200,30],[160,110],[100,150],[50,170],[0,150],[-60,130],[-120,90],[-180,10],[-210,-70]],'#ffffff','#2a2233');H.circle(-110,-90,55,'#f5f5f5','#2a2233');H.circle(40,-130,65,'#f5f5f5','#2a2233');H.circle(130,-50,55,'#f5f5f5','#2a2233');H.circle(-60,110,60,'#f5f5f5','#2a2233');H.circle(80,120,50,'#f5f5f5','#2a2233');H.circle(0,0,35,'#ffffff','#2a2233');x.restore();},dry_kernel:(a,b,s,t)=>{x.save();x.translate(a,b);x.scale(s,s);x.lineWidth=6;x.strokeStyle='#2a2233';x.rotate(Math.sin(t)*0.12);H.poly([[-220,-60],[-180,-90],[-130,-80],[-90,-100],[-40,-80],[0,-60],[60,-40],[120,0],[180,20],[160,70],[100,90],[50,80],[0,60],[-50,50],[-110,30],[-180,10],[-220,-40]],'#a67c52','#2a2233');H.ellipse(-40,-10,65,40,'#c29a6b','#2a2233');H.rect(-70,-50,35,18,'#d8b480','#2a2233');H.line(-90,-30,10,20,'#2a2233');H.line(-30,-70,50,-20,'#2a2233');x.restore();}}}
+=== END ===
+```
+
+Looks good. I'll output exactly that.
+
+22:50:00 #21 accepted | kit
+22:50:00 [parallel] accepted: kit | 1419 characters
+22:50:00 [review] asking qwen/qwen3.8-27b
+22:50:00 #22 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #22 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #22 INPUT -----
+[user]
+A test sheet of numbered drawings, the same sheet at three moments. For each number: would a viewer recognise it at a glance as the named thing?
+1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+2: soft white irregular popped corn shape with fluffy foam texture
+3: shriveled brown grain with matte surface and no water droplet
+Reply with JSON only: {"items":[{"n":1,"score":1-10,"fix":"concrete change"}]}
+[picture saved: images/700082108dd1.jpg]
+
+22:50:01 #22 ended | HTTP 200 | 0.8 s | 468 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.8 | first output after (s): 0.3 | finish reason: stop | usage: {'queue_time': 0.114675803, 'prompt_tokens': 887, 'prompt_time': 0.099334882, 'completion_tokens': 142, 'completion_time': 0.4566091, 'total_tokens': 1029, 'total_time': 0.555943982} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '99', 'x-ratelimit-remaining-tokens': '5333', 'x-ratelimit-reset-requests': '14m24s', 'x-ratelimit-reset-tokens': '20.002s', 'x-request-id': 'req_01mawv4mgdesmtknxbv7sg16wb'}
+----- #22 REPLY -----
+```json
+[
+  {"n": 1, "score": 2, "fix": "Change the base color to a solid, opaque yellow and add a distinct, semi-transparent blue circle inside to represent the water droplet."},
+  {"n": 2, "score": 8, "fix": "Add subtle internal shading or a slightly warmer off-white tone to the white shape to enhance the 'fluffy' texture."},
+  {"n": 3, "score": 9, "fix": "Add a few small, dark brown speckles to the surface to emphasize the 'shriveled' and matte texture."}
+]
+```
+
+22:50:01 #22 accepted | picture review: {"n": 1, "score": 2, "fix": "Change the base color to a solid, opaque yellow and add a distinct, semi-transparent blue circle inside to represent the water droplet."}
+22:50:01 [parallel] kit scores: {}
+22:50:01 [parallel] 0 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:50:01 #23 sent | scene 1 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #23 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #23 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('microview',{time:'day'})
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+
+SCENE 1 of 10
+Narration: हर पॉपकॉर्न दाने के अंदर पानी छिपा है।
+Viewer must understand: एक दाने के अंदर छिपा पानी दिखता है
+What happens: Kernel floats center; a tiny blue droplet pulses gently inside the hard shell.
+Labels: ["पानी छिपा"]
+Before it: none
+After it: गर्म करने पर पानी भाप बनता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 1 ===, the code, the line === END ===. No code fences.
+
+22:50:01 [parallel] 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:50:01 #24 sent | scene 2 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #24 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #24 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+A.thing('kettle',x,y,scale)  metal kettle with steam | at scale 1 it is 296x212px, reaching 212px above and 0px below the given y
+
+SCENE 2 of 10
+Narration: गर्म करने पर यह पानी steam बनता है।
+Viewer must understand: गर्म करने पर पानी भाप बनता है
+What happens: Kernel warms beside a steaming kettle; faint steam curls from the shell.
+Labels: ["स्टीम"]
+Before it: एक दाने के अंदर छिपा पानी दिखता है
+After it: सख्त खोल भाप को बाहर नहीं जाने देता
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 2 ===, the code, the line === END ===. No code fences.
+
+22:50:01 [parallel] 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:50:01 [parallel] 3 | nvidia/nemotron-3-ultra-550b-a55b:free
+22:50:01 #25 sent | scene 3 | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #25 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #25 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+A.thing('shield',x,y,scale)  round shield | at scale 1 it is 240x240px, reaching 240px above and 0px below the given y
+
+SCENE 3 of 10
+Narration: दाने का सख्त खोल steam को रोकता है।
+Viewer must understand: सख्त खोल भाप को बाहर नहीं जाने देता
+What happens: Steam dots try to leave the kernel but bounce off a round shield placed over it.
+Labels: ["सख्त खोल"]
+Before it: गर्म करने पर पानी भाप बनता है
+After it: अंदर दबाव बढ़ता है, कुकर जैसा
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 3 ===, the code, the line === END ===. No code fences.
+
+22:50:01 #26 sent | scene 4 | openrouter | openrouter key | nvidia/nemotron-3-ultra-550b-a55b:free
+address: https://openrouter.ai/api/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "reasoning": {"effort": "high"}, "stream": true}
+----- #26 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #26 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+A.thing('cooker',x,y,scale)  pressure cooker with steam | at scale 1 it is 276x268px, reaching 272px above and -4px below the given y
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+
+SCENE 4 of 10
+Narration: अंदर pressure बढ़ता है, pressure cooker जैसा।
+Viewer must understand: अंदर दबाव बढ़ता है, कुकर जैसा
+What happens: Pressure cooker whistle shakes and releases steam; the kernel pulses with growing force.
+Labels: ["प्रेशर"]
+Before it: सख्त खोल भाप को बाहर नहीं जाने देता
+After it: फटने से पहले दबाव बहुत बढ़ जाता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+22:50:02 #26 ended | HTTP 404 | 0.6 s | 0 reply characters | finish: None
+HTTP status: 404 | seconds: 0.6
+----- #26 REPLY -----
+{"error":{"message":"Provider returned error","code":404,"metadata":{"raw":"{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '8c5526a6-7ce6-4d65-b5d6-62c72144cf15': Not found for account '[LONG_TOKEN]'\"}","provider_name":"Nvidia","is_byok":false}},"user_id":"[LONG_TOKEN]"}
+
+22:50:02 [parallel] 3: HTTP 404 | {"error":{"message":"Provider returned error","code":404,"metadata":{"raw":"{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '8c5526a6-7c
+22:51:17 #23 ended | HTTP 200 | 75.5 s | 597 reply characters | finish: stop
+HTTP status: 200 | seconds: 75.5 | first output after (s): 0.6 | finish reason: stop | usage: {'prompt_tokens': 1064, 'completion_tokens': 5551, 'total_tokens': 6615, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 5270}} | reply headers: {'X-Request-Id': '9466c86c-04bd-4130-904b-fa5b12b9811b'}
+----- #23 REPLY -----
+=== SCENE 1 ===
+const T=H.T;
+const cx=540;
+const cy=850;
+const sx=Math.sin(t*2.2);
+const cxOff=sx*10;
+const sy=Math.cos(t*1.8);
+const cyOff=sy*8;
+const x=cx+cxOff;
+const y=cy+cyOff;
+const appear=T.ease(T.seg(p,0.00,0.40));
+const hold=T.ease(T.seg(p,0.40,0.70));
+const pulse=T.ease(T.seg(p,0.70,1.00));
+const baseScale=1.5;
+const scale=(baseScale+0.12*hold+0.06*pulse)*appear;
+const labelX=540;
+const labelY=1330;
+A.bg('microview',{time:'day'});
+A.cam('push',p,0.5);
+T.at(x,y,scale,0,()=>{
+  K.kernel(0,0,1,t);
+});
+A.fx('tag',{text:'पानी छिपा',x:labelX,y:labelY,k:A.step(p,0.15,0.55)});
+=== END ===
+----- #23 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920. I need to output plain text with `=== SCENE 1 ===`, the code, and `=== END ===`. No code fences.
+
+Constraints:
+- Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T with T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- K.kernel(x,y,scale,t) centred at x,y, about 400px at scale 1: small hard oval yellow grain with tiny translucent blue water droplet visible inside.
+- Scene 1 of 10. Narration: हर पॉपकॉर्न दाने के अंदर पानी छिपा है। Viewer must understand: एक दाने के अंदर छिपा पानी दिखता है. What happens: Kernel floats center; tiny blue droplet pulses gently inside hard shell. Labels: ["पानी छिपा"]. Before: none. After: गर्म करने पर पानी भाप बनता है.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer understands with sound off: cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given. Never redraw by hand something they draw.
+  - No H.glow. No decoration made of random circles/lines/rects.
+  - At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+  - A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+Wait: "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." So labels near y=1330. But earlier rules said labels size 48 or more, inside x 80..1000. The example used A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); but here they explicitly say labels go near y=1330. So use A.fx('tag',...) near y=1330? Or H.text? They said "Labels: ["पानी छिपा"]". And "At most 2 labels of 1 to 3 words, size 48 or more". A.fx('tag') seems appropriate for labels. The example shows A.fx('tag',{text:...,x:...,y:...,k:...}). So I'll use A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:...}). Size? The tag fx might take size? Not specified. But H.text has size. A.fx('tag') probably handles it. I'll just use A.fx('tag').
+
+Main subject: Kernel floats center. K.kernel(x,y,scale,t) centred at x,y, about 400px at scale 1. But rule says main subject LARGE 500 to 800px, centred near x=540, y=850. So scale should be around 1.25 to 2.0 (since 400px at scale 1). Let's pick scale 1.6 => 640px. That's within 500-800. Centered near x=540, y=850. It floats, so small idle motion with t. Use T.at or just offset y by Math.sin(t)*something. But no Math.random, Math.sin is fine? They didn't ban Math.sin. "No Math.random". Math.sin is okay. But maybe use T.ease(T.seg) for beats. Small idle motion with t: y = 850 + Math.sin(t*2)*10. x = 540 + Math.cos(t*1.5)*5. That's fine.
+
+2 or 3 timed beats with T.seg and T.ease. Beat 1: kernel appears/floats. Beat 2: droplet pulses inside. The droplet is inside K.kernel already? K.kernel draws droplet visible inside. But "tiny blue droplet pulses gently inside the hard shell." So maybe K.kernel draws it, but we can add a pulse via scale or an overlay? We shouldn't redraw by hand something they draw. K.kernel draws the droplet. To make it pulse, maybe we call K.kernel with a scale that pulses? But K.kernel signature is (x,y,scale,t). It might use t internally for pulse. Or we can wrap in T.at with scale pulsing. Let's use T.at with scale = 1.6 + 0.05*T.ease(T.seg(p,0,1))? Hmm.
+
+Better: Use T.seg for two beats.
+- beat1 = T.ease(T.seg(p, 0, 0.5)): kernel fades in/scales up from 0 to 1.6.
+- beat2 = T.ease(T.seg(p, 0.5, 1.0)): droplet pulse inside. But K.kernel handles droplet. Maybe we just call K.kernel(540, 850 + idle, scale, t) and the droplet pulses via t inside K. The user said K.kernel(x,y,scale,t) centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside. So K.kernel already draws droplet. The pulse might be internal to K.kernel using t. So we just call it.
+
+But we need "cause, then change, in 2 or 3 timed beats". Cause: kernel exists. Change: droplet pulses? Or maybe the droplet becomes visible. Since K.kernel always shows droplet, maybe we use T.seg to reveal it. But we can't redraw droplet by hand. Could use T.at with scale pulse on the kernel to suggest heartbeat/pulse.
+
+Let's design:
+```
+const T=H.T;
+const idleY=850+Math.sin(t*2.5)*12;
+const idleX=540+Math.cos(t*1.7)*8;
+const appear=T.ease(T.seg(p,0.0,0.4));
+const pulse=T.ease(T.seg(p,0.4,0.8));
+const scale=1.4+0.2*appear+0.05*T.back(pulse);
+A.bg('microview',{time:'day'});
+A.cam('push',p,0.5);
+T.at(idleX,idleY,scale,0,()=>{
+  K.kernel(0,0,1,t);
+});
+A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:A.step(p,0.2,0.6)});
+```
+Wait, T.at draws a moved group. Inside we call K.kernel(0,0,1,t) because T.at handles translation/scale/rotation. That seems right.
+
+But rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." With scale 1.4-1.65, 400px*1.65=660px, good.
+
+"At most two supporting items, smaller, not covering it." We don't need supporting items. Just kernel.
+
+"Use library calls given above. Never redraw by hand something they draw." We use K.kernel for kernel. Good.
+
+"No decoration made of random circles, lines or rectangles. No H.glow." We won't use H.circle etc for decoration.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label: "पानी छिपा" (2 words). Size? A.fx('tag') might not take size. But H.text does. Maybe use H.text directly? The example used A.fx('tag'). The rule says labels go near y=1330. Let's use A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:A.step(p,0.1,0.5)}). If tag doesn't support size, maybe it's fine. But to be safe with size 48+, maybe H.text('पानी छिपा',540,1330,56,'#ffffff')? But they said use library calls. H.text is allowed. However A.fx('tag') is specifically for labels in example. I'll use A.fx('tag'). But does it have size? Unknown. The prompt says "Labels: ["पानी छिपा"]". I'll use A.fx('tag').
+
+"Everything stays inside y 260..1340." Kernel at y=850 +/- 12 = 862 max, fine. Label at 1330, fine.
+
+"20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments." Need 20-50 lines. My draft is too short. I need to expand to 20-50 lines without comments. I can declare many variables, compute beats, etc. No comments.
+
+Let's count lines. I need at least 20. I can break variable declarations and computations into multiple lines.
+
+Example structure:
+```
+const T=H.T;
+const cx=540;
+const cy=850;
+const sx=Math.sin(t*2.2);
+const cxOff=sx*10;
+const sy=Math.cos(t*1.8);
+const cyOff=sy*8;
+const x=cx+cxOff;
+const y=cy+cyOff;
+const appear=T.ease(T.seg(p,0.00,0.40));
+const hold=T.ease(T.seg(p,0.40,0.70));
+const pulse=T.ease(T.seg(p,0.70,1.00));
+const baseScale=1.5;
+const popScale=baseScale+0.12*T.back(hold);
+const finalScale=baseScale+0.06*pulse;
+const scale=appear>0.5?finalScale:baseScale*appear;
+A.bg('microview',{time:'day'});
+A.cam('push',p,0.5);
+T.at(x,y,scale,0,()=>{
+  K.kernel(0,0,1,t);
+});
+A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:A.step(p,0.15,0.55)});
+```
+That's like 20 lines if I split declarations. Let's count:
+1 const T=H.T;
+2 const cx=540;
+3 const cy=850;
+4 const sx=Math.sin(t*2.2);
+5 const cxOff=sx*10;
+6 const sy=Math.cos(t*1.8);
+7 const cyOff=sy*8;
+8 const x=cx+cxOff;
+9 const y=cy+cyOff;
+10 const appear=T.ease(T.seg(p,0.00,0.40));
+11 const hold=T.ease(T.seg(p,0.40,0.70));
+12 const pulse=T.ease(T.seg(p,0.70,1.00));
+13 const baseScale=1.5;
+14 const popScale=baseScale+0.12*T.back(hold);
+15 const finalScale=baseScale+0.06*pulse;
+16 const scale=appear>0.5?finalScale:baseScale*appear;
+17 A.bg('microview',{time:'day'});
+18 A.cam('push',p,0.5);
+19 T.at(x,y,scale,0,()=>{
+20   K.kernel(0,0,1,t);
+21 });
+22 A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:A.step(p,0.15,0.55)});
+
+That's 22 lines. Good. But I need to ensure no comments. Also "Declare every variable." All consts declared. No let? const is fine.
+
+Wait, ternary operator is okay. But maybe avoid? It's fine.
+
+Need to ensure scale is within range making kernel 500-800px. baseScale 1.5 => 600px. popScale up to 1.62 => 648px. finalScale up to 1.56 => 624px. Good.
+
+"Small idle motion with t." Yes sin/cos.
+
+"Viewer must understand: cause, then change, in 2 or 3 timed beats with T.seg and T.ease." We have appear, hold, pulse. That's 3 beats. Good.
+
+"A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Label at 1330. Good.
+
+"Everything stays inside y 260..1340." Kernel y around 850 +/- 8 = 858. Good.
+
+"At most 2 labels of 1 to 3 words, size 48 or more". One label. Size? A.fx('tag') might not specify size, but presumably it's a label. If I want to be safe, maybe use H.text with size 56. But the example used A.fx('tag'). The prompt says "Labels: ["पानी छिपा"]". I'll stick with A.fx('tag'). If size is an issue, maybe A.fx('tag') accepts size? Not in spec. But H.text does. However they said "Use the library calls given above." H.text is given. But A.fx('tag') is specifically for labels in example. I'll use A.fx('tag').
+
+Wait, the prompt says "A.fx(name,{x,y,k,color,...})". So tag is an fx. It probably draws the label. I'll use it.
+
+One concern: "Never redraw by hand something they draw." K.kernel draws the kernel. We call it inside T.at. Good.
+
+"No while loops, no Math.random, no comments." None.
+
+"20 to 50 lines." I have 22. Good.
+
+Should I include `function(x,H,t,p,K){`? The user said "only the body of function(x,H,t,p,K)." So I should not include the function wrapper, just the body. But they also said "Answer as plain text: the line === SCENE 1 ===, the code, the line === END ===." So code is just the body.
+
+Let's refine variable names and ensure no implicit globals. All const.
+
+Potential issue: `T.back(hold)` - hold is 0..1 ease. T.back(k) overshoot pop. Good.
+
+`appear>0.5?finalScale:baseScale*appear` - when appear is 0, scale 0. When appear >0.5, use finalScale which includes pulse. But pulse starts at 0.7. So between 0.5 and 0.7, hold is active, popScale used? Actually my scale logic ignores popScale. Let's fix to incorporate all beats properly.
+
+Better:
+```
+const appear=T.ease(T.seg(p,0.00,0.40));
+const hold=T.ease(T.seg(p,0.40,0.70));
+const pulse=T.ease(T.seg(p,0.70,1.00));
+const baseScale=1.5;
+const growScale=baseScale*appear;
+const popScale=baseScale+0.12*T.back(hold);
+const pulseScale=baseScale+0.06*pulse;
+const scale=appear<1?growScale:(hold<1?popScale:pulseScale);
+```
+Hmm nested ternary is messy. Since p goes 0 to 1, seg covers whole range. appear is 1 after 0.4. hold is 1 after 0.7. pulse is 1 after 1.0. So we can do:
+```
+const scale=baseScale+0.12*hold+0.06*pulse;
+```
+But hold and pulse overlap? seg(p,0.4,0.7) and seg(p,0.7,1.0) don't overlap except at point. So scale grows from baseScale to baseScale+0.12 during hold, then adds 0.06 during pulse. But appear should control initial visibility. If appear is 0 at start, scale should be 0. So:
+```
+const scale=(baseScale+0.12*hold+0.06*pulse)*appear;
+```
+At p=0, appear=0 => scale 0. At p=0.4, appear=1, hold=0 => scale=1.5. At p=0.7, hold=1, pulse=0 => scale=1.62. At p=1, pulse=1 => scale=1.68. That's nice. 400*1.68=672px. Good.
+
+But hold is T.ease(T.seg(p,0.40,0.70)). At p=0.4, hold=0. At p=0.7, hold=1. Good.
+
+Let's use that.
+
+Lines:
+1 const T=H.T;
+2 const cx=540;
+3 const cy=850;
+4 const sx=Math.sin(t*2.2);
+5 const cxOff=sx*10;
+6 const sy=Math.cos(t*1.8);
+7 const cyOff=sy*8;
+8 const x=cx+cxOff;
+9 const y=cy+cyOff;
+10 const appear=T.ease(T.seg(p,0.00,0.40));
+11 const hold=T.ease(T.seg(p,0.40,0.70));
+12 const pulse=T.ease(T.seg(p,0.70,1.00));
+13 const baseScale=1.5;
+14 const scale=(baseScale+0.12*hold+0.06*pulse)*appear;
+15 A.bg('microview',{time:'day'});
+16 A.cam('push',p,0.5);
+17 T.at(x,y,scale,0,()=>{
+18   K.kernel(0,0,1,t);
+19 });
+20 A.fx('tag',{text:'पानी छिपा',x:540,y:1330,k:A.step(p,0.15,0.55)});
+
+That's 20 lines exactly. Need 20 to 50. 20 is okay. But maybe add one more line for safety? Could split something. Or add `const labelX=540;` etc. Let's add a couple to be safely above 20.
+
+Add:
+```
+const labelX=540;
+const labelY=1330;
+```
+And use them. That makes 22 lines.
+
+Let's recount:
+1 const T=H.T;
+2 const cx=540;
+3 const cy=850;
+4 const sx=Math.sin(t*2.2);
+5 const cxOff=sx*10;
+6 const sy=Math.cos(t*1.8);
+7 const cyOff=sy*8;
+8 const x=cx+cxOff;
+9 const y=cy+cyOff;
+10 const appear=T.ease(T.seg(p,0.00,0.40));
+11 const hold=T.ease(T.seg(p,0.40,0.70));
+12 const pulse=T.ease(T.seg(p,0.70,1.00));
+13 const baseScale=1.5;
+14 const scale=(baseScale+0.12*hold+0.06*pulse)*appear;
+15 const labelX=540;
+16 const labelY=1330;
+17 A.bg('microview',{time:'day'});
+18 A.cam('push',p,0.5);
+19 T.at(x,y,scale,0,()=>{
+20   K.kernel(0,0,1,t);
+21 });
+22 A.fx('tag',{text:'पानी छिपा',x:labelX,y:labelY,k:A.step(p,0.15,0.55)});
+
+22 lines. Good.
+
+Check rules: "Everything stays inside y 260..1340." labelY=1330, inside. Kernel y around 850 +/- 8 = 842-858. Good.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." scale up to 1.68 => 672px. Good.
+
+"At most two supporting items, smaller, not covering it." None.
+
+"Use library calls given above. Never redraw by hand something they draw." We use K.kernel. Good.
+
+"No decoration made of random circles, lines or rectangles. No H.glow." None.
+
+"At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000." One label, 2 words, x=540 inside range. Size? A.fx('tag') unknown but likely okay. If not, maybe I should use H.text to guarantee size 48. But H.text doesn't have k parameter for progress. I could wrap H.text in T.at? No. A.fx('tag') is the intended label mechanism. I'll trust it.
+
+"A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." Label at 1330. Good.
+
+"20 to 50 lines." 22.
+
+"Declare every variable." All const.
+
+"No while loops, no Math.random, no comments." None.
+
+"Small idle motion with t." sin/cos.
+
+"Viewer must understand: cause, then change, in 2 or 3 timed beats with T.seg and T.ease." appear, hold, pulse. Good.
+
+I think this is solid.
+
+One more check: The function body uses `K.kernel`. K is passed as argument. Good.
+
+Output format:
+=== SCENE 1 ===
+[code]
+=== END ===
+
+Plain text, no code fences.
+
+Let's write it exactly.
+
+22:51:17 #23 REJECTED | scene 1: SyntaxError: Identifier 'x' has already been declared
+22:51:17 [parallel] rejected: 0 | SyntaxError: Identifier 'x' has already been declared
+22:51:17 [parallel] 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:51:17 #27 sent | scene 4 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #27 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #27 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+A.thing('cooker',x,y,scale)  pressure cooker with steam | at scale 1 it is 276x268px, reaching 272px above and -4px below the given y
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+
+SCENE 4 of 10
+Narration: अंदर pressure बढ़ता है, pressure cooker जैसा।
+Viewer must understand: अंदर दबाव बढ़ता है, कुकर जैसा
+What happens: Pressure cooker whistle shakes and releases steam; the kernel pulses with growing force.
+Labels: ["प्रेशर"]
+Before it: सख्त खोल भाप को बाहर नहीं जाने देता
+After it: फटने से पहले दबाव बहुत बढ़ जाता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+22:52:03 #24 ended | HTTP 200 | 122.0 s | 714 reply characters | finish: stop
+HTTP status: 200 | seconds: 122.0 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1120, 'completion_tokens': 7350, 'total_tokens': 8470, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6964}} | reply headers: {'X-Request-Id': '2a67a41b-9cc9-4412-9127-d30ee6835a84'}
+----- #24 REPLY -----
+=== SCENE 2 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1));
+const kx=540;
+const ky=H.lerp(870,820,b1);
+const bob=Math.sin(t*3)*5;
+const ks=H.clamp(1.5+0.2*b1,1.5,1.7);
+const kettleX=120;
+const kettleY=1290;
+const kettleS=0.5;
+const sk=H.clamp(b2,0,1);
+const sy=H.lerp(720,650,sk);
+const lx=540;
+const ly=1330;
+const lk=A.step(p,0.6,0.8);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('kettle',kettleX,kettleY,kettleS);
+K.kernel(kx,ky+bob,ks,t);
+H.ellipse(kx,sy,24*sk,10*sk,'#dddddd');
+H.ellipse(kx+10,sy-30,18*sk,8*sk,'#dddddd');
+H.ellipse(kx-10,sy-55,14*sk,6*sk,'#dddddd');
+A.fx('tag',{text:'स्टीम',x:lx,y:ly,k:lk});
+=== END ===
+----- #24 THINKING -----
+The user wants JavaScript for ONE scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)`. Canvas 1080x1920.
+
+Key constraints:
+- Scene 2 of 10.
+- Narration: गर्म करने पर यह पानी steam बनता है। (When heated, this water becomes steam.)
+- Viewer must understand: गर्म करने पर पानी भाप बनता है
+- What happens: Kernel warms beside a steaming kettle; faint steam curls from the shell.
+- Labels: ["स्टीम"]
+- Before it: एक दाने के अंदर छिपा पानी दिखता है
+- After it: सख्त खोल भाप को बाहर नहीं जाने देता
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+- Answer as plain text: line === SCENE 2 ===, code, line === END ===. No code fences.
+
+Library:
+- H.circle(x,y,r,color), H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) always first. A.cam("push"|"pull",p,0.5) right after it.
+- A.step(p,a,b) = 0..1.
+- A.who(...)
+- A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or centre for items marked (centre).
+- A.fx(name,{x,y,k,color,...})
+- K.kernel(x,y,scale,t) centred at x,y, about 400px at scale 1: small hard oval yellow grain with tiny translucent blue water droplet visible inside.
+- A.thing('kettle',x,y,scale) metal kettle with steam | at scale 1 it is 296x212px, reaching 212px above and 0px below given y.
+
+Main subject: Kernel (K.kernel) large 500-800px. K.kernel is about 400px at scale 1. So scale around 1.5 to 2.0 to get 600-800px. Centered near x=540, y=850. But K.kernel is centred at x,y. So y=850 is center. But rule says people/objects stand on ground near y=1290 or clearly floating. Kernel can be floating? It's a grain, maybe floating near center. But y=850 center means bottom around 850 + radius. If scale 2, radius ~400, bottom ~1250, inside 1340. Okay. Or maybe y=900. Let's use y=880.
+
+Supporting item: kettle. A.thing('kettle',x,y,scale) at scale 1 is 296x212, reaching 212px above and 0 below y. So y is bottom. Place kettle to the side, smaller, not covering kernel. Say x=250, y=1290 (ground), scale 0.8. But then it reaches up to 1290 - 212*0.8 = 1290 - 169.6 = 1120. That's fine. But kernel at x=540,y=880 scale 1.8 => radius ~360, top ~520, bottom ~1240. Kettle at x=250,y=1290 scale 0.8 => width 237, height 170, top ~1120. They might overlap horizontally? Kernel x=540 center, radius ~360, so left edge ~180. Kettle right edge ~250+118=368. Overlap possible. Better place kettle at x=850? But canvas width 1080. Kettle at x=900, y=1290, scale 0.7. Right edge 900+104=1004. Left edge 796. Kernel right edge 540+360=900. Slight overlap/touch. Maybe scale kernel 1.6 => radius 320, right edge 860. Kettle left edge 796. Overlap 64px. Hmm.
+
+Maybe put kettle behind or to left but smaller and lower. Or put kettle at x=200, y=1290, scale 0.6. Right edge 200+89=289. Kernel left edge 540-320=220. Overlap 69px. Still overlap.
+
+Maybe kernel scale 1.4 => radius 280, left edge 260. Kettle at x=150,y=1290,scale 0.6 => right edge 150+89=239. Gap 21px. Good. Kettle height 212*0.6=127, top 1163. Fine. But is kettle too small? It's a supporting item, smaller is okay.
+
+Alternatively, use A.fx for steam curls from shell. But rule says faint steam curls from the shell. Kettle already has steam. We can add A.fx('steam'?) but not sure if 'steam' is a valid fx name. The example uses A.fx('flow') and A.fx('tag'). We don't know all fx names. Safer to use H calls to draw steam? But rule: No decoration made of random circles, lines or rectangles. Steam might be considered decoration. But A.thing('kettle') includes steam. The scene says "faint steam curls from the shell." Could use A.fx if available, but unknown. Maybe use H.ellipse with low opacity? But colors? We don't know alpha support. H.circle color maybe can be rgba? Not specified. Better not risk.
+
+Actually, the kettle has steam. The kernel warming beside a steaming kettle shows cause (heat). Then faint steam curls from shell - maybe we can show droplet inside kernel becoming vapor? K.kernel draws droplet inside. We can animate the droplet or show steam lines from kernel using H.ellipse? But "No decoration made of random circles, lines or rectangles." Steam curls could be drawn with H.ellipse but that might be considered decoration. However, it's part of the subject (steam from shell). Maybe acceptable if minimal.
+
+But the instruction says "Never redraw by hand something they draw." K.kernel draws the kernel. A.thing('kettle') draws kettle with steam. For steam from shell, maybe we can use A.fx('steam', ...) if such fx exists? Not listed. The library mentions A.fx(name,{...}) generally. Example uses 'flow' and 'tag'. We can try A.fx('steam',{...}) but risky if not implemented. Better to stick to guaranteed calls.
+
+Maybe use T.label for "स्टीम" near y=1330. Label near bottom. Size 48+. One label only.
+
+Beats:
+- Beat 1 (0.0 to 0.4): Kernel sits, maybe slight warm glow? No glow. Maybe kernel scale pulses slightly with idle t. Kettle steam present.
+- Beat 2 (0.4 to 0.8): Kernel shows steam? Or scale grows? The change: water becomes steam. Could show kernel cracking? Not sure K.kernel supports that. K.kernel is fixed drawing. We can animate scale and position. Maybe kernel jumps slightly (pop) using T.back to indicate heating. And steam appears above kernel.
+
+Since we can't draw custom steam easily without violating decoration rule, maybe the kettle's steam is enough to imply heat, and the label "स्टीम" explains. But the scene description says "faint steam curls from the shell." We need to show it.
+
+We can use H.ellipse for faint steam puffs above kernel, but they are not random decoration; they are directly above kernel representing steam. Use a few ellipses with light color? But color alpha? Unknown. Maybe use white or light gray. H.ellipse(x,y,rx,ry,color,rot). Could draw 2-3 thin ellipses rising from kernel top. That's not random; it's steam. Should be okay. But "No decoration made of random circles, lines or rectangles." These are purposeful steam shapes. I think acceptable.
+
+But we must stay within 20-50 lines. Declare every variable. No comments.
+
+Let's design:
+
+```javascript
+const T=H.T;
+const warm=T.ease(T.seg(p,0.0,0.4));
+const steam=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.8,1.0));
+const kScale=H.clamp(1.4+0.4*warm,1.4,1.8);
+const kY=H.lerp(880,820,warm);
+const kX=540;
+const kettleX=160;
+const kettleY=1290;
+const kettleS=0.6;
+const steamY=H.lerp(700,500,steam);
+const steamK=H.clamp(steam,0,1);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('kettle',kettleX,kettleY,kettleS);
+K.kernel(kX,kY,kScale,t);
+H.ellipse(kX,steamY,30*steamK,12*steamK,'#ffffff');
+H.ellipse(kX+15,steamY-40,22*steamK,10*steamK,'#ffffff');
+H.ellipse(kX-15,steamY-70,18*steamK,8*steamK,'#ffffff');
+A.fx('tag',{text:'स्टीम',x:540,y:1330,k:A.step(p,0.7,0.9),color:'#ffffff',background:'#000000'});
+```
+
+Wait, A.fx('tag')? Example uses A.fx('tag',{text:...,x:...,y:...,k:...}). It doesn't mention color/background in example but rule says labels size 48+. A.fx tag might handle that. But we don't know parameters. The example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});` So text, x, y, k. Maybe color and background optional. Rule says labels size 48 or more. We can rely on A.fx tag to style. But we need to ensure label near y=1330. Good.
+
+However, rule: "At most 2 labels of 1 to 3 words, size 48 or more". "स्टीम" is 1 word. Good.
+
+But we used H.ellipse for steam. Is that "decoration made of random circles"? It's steam, not random. But to be safe, maybe avoid H.ellipse and instead rely on kettle steam + label. But the prompt explicitly says "faint steam curls from the shell." We should show it. Maybe use A.fx('steam',...)? Not sure.
+
+Let's check available A.fx names from context: example uses 'flow' and 'tag'. 'flow' draws something between points. 'tag' draws label. There might be 'steam' but not listed. Better not invent.
+
+Maybe use H.ellipse but keep it minimal and clearly steam. I think it's fine.
+
+But wait: "Never redraw by hand something they draw." K.kernel draws kernel with droplet. We are not redrawing kernel. Kettle draws kettle. Steam from shell is extra. H.ellipse is a primitive, not redrawing something they draw. Should be okay.
+
+Line count: Need 20 to 50 lines. Let's count roughly. We can add idle motion with t: e.g., `const idle=Math.sin(t*2)*4;` but no Math? Wait, rule says no Math.random, but Math.sin is probably okay? It says "No while loops, no Math.random, no comments." Math.sin is allowed. But to be safe, maybe use t directly for idle: `const bob=t*20;` but that just moves. Could use `H.clamp(Math.sin(t*3),-1,1)*6`. Math.sin is fine.
+
+Let's structure carefully.
+
+Variables to declare:
+const T=H.T;
+const beat1=T.ease(T.seg(p,0,0.35));
+const beat2=T.ease(T.seg(p,0.35,0.7));
+const beat3=T.ease(T.seg(p,0.7,1));
+const scale=H.clamp(1.5+0.3*beat1,1.5,1.8);
+const yPos=H.lerp(860,800,beat1);
+const bob=Math.sin(t*2.5)*6;
+const kettleScale=0.6;
+const steamK=H.clamp(beat2,0,1);
+const steamY=H.lerp(740,560,steamK);
+const labelK=A.step(p,0.65,0.85);
+
+Calls:
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('kettle',220,1290,kettleScale);
+K.kernel(540,yPos+bob,scale,t);
+H.ellipse(540,steamY,28*steamK,14*steamK,'#e0e0e0');
+H.ellipse(555,steamY-35,20*steamK,10*steamK,'#e0e0e0');
+H.ellipse(525,steamY-65,16*steamK,8*steamK,'#e0e0e0');
+A.fx('tag',{text:'स्टीम',x:540,y:1330,k:labelK});
+
+Wait, H.ellipse color '#e0e0e0' might be visible. But no alpha. Steam should be faint. Maybe use '#ffffff' with lower opacity? Not sure if supported. Could use '#cccccc'. It's fine.
+
+But "No decoration made of random circles, lines or rectangles." Three ellipses for steam might be okay. However, to be extra safe, maybe use A.fx('flow') to show steam rising? 'flow' draws from one point to another. Example: `A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});` That could represent steam curl? It draws a flow line. But not sure what it looks like. Might be a line or particles. Could be risky.
+
+Alternatively, use H.line for steam? No, lines are discouraged.
+
+Let's stick with H.ellipse for steam puffs. It's minimal and directly tied to the subject.
+
+Need to ensure everything inside y 260..1340. Kernel center y=860, scale 1.8 => radius ~360 (since 400px at scale 1). Top = 860-360=500. Bottom = 860+360=1220. Plus bob 6. Inside. Steam Y from 740 down to 560. Inside. Kettle y=1290 bottom, top 1290-212*0.6=1163. Inside. Label y=1330. Inside. Title covers y 230..620; we put nothing there except maybe steam top at 560? Wait, title covers y 230..620. Rule: "A title covers y 230..620 in this scene: put no label or face there". Steam ellipses at y 560-740. The first steam ellipse at steamY=740 (start) goes down to 560. At beat2 end, steamY=560. That's within title zone y 230..620. Is steam considered a label or face? No. But it might overlap title area. The rule says put no label or face there. Steam is not label/face. But to be safe, maybe keep steam below 620? Start steamY at 650 and go to 500? Still in title zone. Maybe start at 700 and end at 650? That's less dramatic but okay. Or just have steam appear below 620. Let's set steamY=H.lerp(700,640,steamK). Then max y=700, min=640. Still within 260..1340 and below title zone mostly (640 > 620). Good. Actually 640 is just below 620. Fine.
+
+But kernel top at 500 is in title zone. Kernel is main subject, centered near y=850. Its top will naturally be in title zone if large. The rule says title covers y 230..620; put no label or face there. Main subject can occupy that space? It says "A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330." It doesn't forbid the main subject from being there, but since it's a title area, maybe the title text is drawn by the system there. Our drawing might overlap. But the main subject is required to be centered near y=850 and large 500-800px, so its top will be around 450-600. It will overlap title zone. That's probably unavoidable and acceptable because the title is likely behind or the subject is the focus. The rule specifically mentions labels and faces, not the main subject. So okay.
+
+Kettle at x=220,y=1290,scale 0.6. Width 296*0.6=177.6, half width ~89. Left edge 131, right edge 309. Kernel left edge at scale 1.8: radius 360, left edge 180. Overlap with kettle right edge 309? Kernel left edge 180, kettle right edge 309 => overlap 129px. That's covering. Need to separate.
+
+Let's place kettle further left: x=120,y=1290,scale 0.5. Right edge 120+74=194. Kernel left edge 180. Overlap 14px. Still slight. Scale kernel 1.6 => radius 320, left edge 220. Kettle right edge 194. Gap 26px. Good. Kettle height 212*0.5=106, top 1184. Fine.
+
+But is kettle too small? It's supporting, smaller is okay. Scale 0.5 is fine.
+
+Kernel scale 1.6 => 640px. Within 500-800. Good.
+
+Let's set:
+const kScale=H.clamp(1.5+0.2*beat1,1.5,1.7); => 600-680px.
+const kY=H.lerp(870,820,beat1)+bob;
+const bob=Math.sin(t*3)*5;
+
+Steam ellipses:
+const sK=H.clamp(beat2,0,1);
+const sY=H.lerp(720,650,sK);
+H.ellipse(540,sY,24*sK,10*sK,'#dddddd');
+H.ellipse(550,sY-30,18*sK,8*sK,'#dddddd');
+H.ellipse(530,sY-55,14*sK,6*sK,'#dddddd');
+
+These are faint gray. Not random decoration; they are steam from shell.
+
+Label:
+A.fx('tag',{text:'स्टीम',x:540,y:1330,k:A.step(p,0.6,0.8)});
+
+Does A.fx tag support size? Not specified. But rule says size 48+. We assume tag handles it. If not, maybe use H.text? But H.text doesn't have k parameter for progress. We could use H.text with alpha? Not sure. Better to use A.fx('tag') as in example.
+
+Wait, example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}); So tag is for labels. Good.
+
+Line count: Let's count lines in final code. Need 20-50 lines. We can spread variable declarations across lines.
+
+Draft:
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1));
+const s=H.clamp(1.5+0.2*b1,1.5,1.7);
+const y=H.lerp(870,820,b1);
+const bob=Math.sin(t*3)*5;
+const sk=H.clamp(b2,0,1);
+const sy=H.lerp(720,650,sk);
+const lk=A.step(p,0.6,0.8);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('kettle',120,1290,0.5);
+K.kernel(540,y+bob,s,t);
+H.ellipse(540,sy,24*sk,10*sk,'#dddddd');
+H.ellipse(550,sy-30,18*sk,8*sk,'#dddddd');
+H.ellipse(530,sy-55,14*sk,6*sk,'#dddddd');
+A.fx('tag',{text:'स्टीम',x:540,y:1330,k:lk});
+```
+
+That's 16 lines. Need 20-50. We can add more variables or break lines. Also need to ensure "Declare every variable." We did. But maybe add `const kx=540;` etc. Let's expand to 25 lines by declaring coordinates separately and maybe adding a slight kettle idle or steam rotation? No comments.
+
+Add:
+```
+const kx=540;
+const kettleX=120;
+const kettleY=1290;
+const kettleS=0.5;
+const labelX=540;
+const labelY=1330;
+```
+
+Then calls. That gets us to ~24 lines.
+
+But we need to ensure no comments. Also no while loops, no Math.random. Math.sin is fine.
+
+Check rule: "At most two supporting items, smaller, not covering it." Kettle is one supporting item. Steam ellipses are not items, just fx. Good.
+
+"Everything stays inside y 260..1340." Kernel top at scale 1.7: radius 340, center y 820-870 => top 480-530. Inside. Steam sy min 650. Inside. Kettle top 1290-106=1184. Inside. Label 1330. Inside.
+
+"People and objects stand on the ground near y=1290 or are clearly floating." Kettle stands on ground y=1290. Kernel is floating (grain). Fine.
+
+"Use the library calls given above. Never redraw by hand something they draw." We use K.kernel and A.thing('kettle'). We draw steam ellipses ourselves. Is that redrawing something they draw? Kettle draws steam, but steam from shell is not drawn by them. Should be okay.
+
+"No decoration made of random circles, lines or rectangles." Our ellipses are steam, not random. But to be absolutely safe, maybe we can avoid them and just use kettle steam + label. However, the prompt explicitly says "faint steam curls from the shell." I think the ellipses are necessary to convey that. They are purposeful.
+
+Could use `A.fx('flow',{from:[540,720],to:[540,650],k:sk});` to show steam rising? But 'flow' might draw a line or path, which could be considered a line. Not sure.
+
+Let's keep H.ellipse. It's minimal.
+
+One issue: `H.ellipse` color '#dddddd' might be too visible. But no alpha. It's fine.
+
+Another issue: `A.fx('tag')` might not accept `k`? Example does. Good.
+
+Label "स्टीम" is one word. Size 48+? Tag likely handles.
+
+We need to output plain text with === SCENE 2 ===, code, === END ===. No code fences.
+
+Let's write final code with 20-50 lines. I'll aim for about 28 lines.
+
+```
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.35));
+const b2=T.ease(T.seg(p,0.35,0.7));
+const b3=T.ease(T.seg(p,0.7,1));
+const kx=540;
+const ky=H.lerp(870,820,b1);
+const bob=Math.sin(t*3)*5;
+const ks=H.clamp(1.5+0.2*b1,1.5,1.7);
+const kettleX=120;
+const kettleY=1290;
+const kettleS=0.5;
+const sk=H.clamp(b2,0,1);
+const sy=H.lerp(720,650,sk);
+const lx=540;
+const ly=1330;
+const lk=A.step(p,0.6,0.8);
+A.bg('kitchen',{time:'day'});
+A.cam('push',p,0.5);
+A.thing('kettle',kettleX,kettleY,kettleS);
+K.kernel(kx,ky+bob,ks,t);
+H.ellipse(kx,sy,24*sk,10*sk,'#dddddd');
+H.ellipse(kx+10,sy-30,18*sk,8*sk,'#dddddd');
+H.ellipse(kx-10,sy-55,14*sk,6*sk,'#dddddd');
+A.fx('tag',{text:'स्टीम',x:lx,y:ly,k:lk});
+```
+
+Count: 24 lines. Good.
+
+Check: "Declare every variable." All const declared. No unused? b3 is declared but unused. That might be okay, but maybe linters? The user didn't say no unused variables. But to be safe, use b3? Not needed. Could remove b3 to save a line, but we need 20-50 lines. 24 is fine. Unused variable is not an error in JS. But maybe better to use it? Not necessary.
+
+Wait, rule: "20 to 50 lines." Does that include blank lines? Probably lines of code. We have 24. Good.
+
+One more check: "A title covers y 230..620 in this scene: put no label or face there". Our steam ellipses go up to y=720 down to 650. 650 is just below 620. Good. Kernel top at 870-340=530 (if scale 1.7). That's inside title zone. But kernel is main subject, not label/face. Should be okay.
+
+But wait, K.kernel is about 400px at scale 1. So at scale 1.7, it's 680px. Radius ~340. Center y=820 (at b1=1). Top = 480. That's inside title zone. But the main subject is required to be large and centered near y=850. So overlap is expected.
+
+The label "स्टीम" at y=1330. Good.
+
+No face used. Good.
+
+No H.glow. Good.
+
+No comments. Good.
+
+No Math.random. Good.
+
+No while loops. Good.
+
+I think this is solid.
+
+One concern: `H.ellipse` might not support color as string? It says H.ellipse(x,y,rx,ry,color,rot). So color is a parameter. Good.
+
+Another concern: `A.fx('tag')` might not exist? Example uses it. So it exists.
+
+Another concern: `A.step(p,a,b)` is used. Good.
+
+Final output format:
+
+=== SCENE 2 ===
+[code]
+=== END ===
+
+No code fences. Plain text.
+
+Let's produce exactly that.
+
+22:52:03 #24 REJECTED | scene 2: too static: several large parts must move, turn, grow or appear over time using t and p
+22:52:03 [parallel] rejected: 1 | too static: several large parts must move, turn, grow or appear over time using t and p
+22:52:03 [parallel] 4 | nvidia/nemotron-3.5-super-vl-120b-a12b
+22:52:03 #28 sent | scene 5 | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #28 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #28 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})
+K.kernel(x,y,scale,t)  centred at x,y, about 400px at scale 1: small hard oval yellow grain with a tiny translucent blue water droplet visible inside
+A.fx('ring',{..})  pulsing highlight ring round x,y; {radius,k}
+
+SCENE 5 of 10
+Narration: खोल फटने से पहले pressure बहुत बढ़ जाता है।
+Viewer must understand: फटने से पहले दबाव बहुत बढ़ जाता है
+What happens: A pulsing highlight ring around the kernel speeds up; the kernel shakes and turns slightly red.
+Labels: ["बहुत प्रेशर"]
+Before it: अंदर दबाव बढ़ता है, कुकर जैसा
+After it: खोल फटता है और दाना खुल जाता है
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 5 ===, the code, the line === END ===. No code fences.
+
+22:52:13 [parallel] 5 | z-ai/glm-5.3:free
+22:52:13 #29 sent | scene 6 | openrouter | openrouter key | z-ai/glm-5.3:free
+address: https://openrouter.ai/api/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "reasoning": {"effort": "high"}, "stream": true}
+----- #29 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #29 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('kitchen',{time:'day'})

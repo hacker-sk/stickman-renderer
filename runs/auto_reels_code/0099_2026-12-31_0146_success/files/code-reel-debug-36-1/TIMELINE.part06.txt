@@ -1,0 +1,1151 @@
+- Camera: maybe 'pull' as magnet falls away? Or 'push'. Let's do 'pull' to follow the falling... Actually A.cam("push"|"pull", p, 0.5). Pull would zoom out as the magnet falls away. Let's use pull.
+
+Beats:
+- Beat 1 (p 0 to ~0.35): magnet emerges from bottom of pipe — pipe at top, magnet partially inside, sliding down out. Magnet position moves from inside pipe (mostly hidden) to fully out.
+- Beat 2 (p ~0.35 to 1): magnet accelerates downward fast, speed lines appear, magnet moves down and shrinks slightly / fades at the end (disappears below). Label "तेज़ गिरना" appears.
+
+But everything must stay inside y 260..1340. So the magnet can't actually go below 1340. Hmm — "disappears below" but must stay inside y 260..1340. So I can shrink the magnet as it falls (going away) and fade... but there's no alpha control directly. Colors could be passed... K.bar_magnet(x,y,scale,t) — no alpha. I could shrink it toward small as it "falls away", ending small near y=1300. Or move it down and let speed lines convey speed, ending at bottom edge around y=1300 small.
+
+Actually, maybe better: the magnet falls from the pipe exit down toward the ground, landing... but narration says "गिरता है" and "नीचे गायब हो जाता है" (disappears below). The next scene: "तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।" — probably shows the pipe again. So the magnet disappearing below is fine — I can shrink it as it recedes/falls out of view, like it's falling away from camera. Scale down from ~1.4 to ~0.5 while moving down from y~700 to y~1280, with speed lines.
+
+Let me design:
+
+- Pipe bottom end: a copper pipe segment hanging at top area. Draw as a vertical rectangle: x centered 540, from y=260 to y~560. Copper color #b87333. With darker rim at bottom opening (ellipse for opening? The pipe is vertical, we view from side, so bottom opening is just the end of the rect; maybe a darker band at the bottom edge to suggest the opening, and a highlight strip). Keep it simple: outer rect copper, inner darker rect (hole) slightly narrower at the bottom portion? Actually for a side view of a vertical tube, we'd see the tube wall; the opening at the bottom would show as an ellipse if slightly 3D. Let me draw: main rect (copper) x 440..640 (width 200), y 260..560. Then a darker inner rect x 470..610, y 260..560 to show it's a tube (hollow). Then at bottom edge, an ellipse (rx 70, ry 18) dark to show the opening. Hmm, ellipse at y=560 in dark color as the opening rim.
+
+Actually simpler: draw tube as two vertical copper walls with dark gap between: left wall rect (430,260,55,300), right wall rect (595,260,55,300), and dark background between shows the hole. Then bottom rims: small ellipses? Let's do: dark rect (485,260,110,300) as the hollow interior, copper walls on sides, and a copper bottom rim... no, the bottom is open. Add ellipse opening at bottom: H.ellipse(540,560,85,20,'#8a4a1f') dark copper as the near rim of the opening. Hmm, if we see the tube from the side slightly, the bottom opening's near rim would be an ellipse arc. Just draw a thin ellipse outline-ish: H.ellipse(540,560,85,18,'#7a451c').
+
+Also pipe should have mounting? It's floating — "clearly floating" is allowed. The pipe hangs from top; since bg is lab, pipe can extend from top of scene (y=260 is the top boundary). Fine.
+
+- Magnet: K.bar_magnet(x, y, scale, t). It's about 400px at scale 1, so at scale 1.5 it's 600px. Main subject 500-800px: scale ~1.5 gives 600px. Centered near x=540, y=850.
+
+Timeline:
+- p 0..0.3: magnet emerges: starts mostly inside pipe (y such that magnet center is at ~500, mostly hidden behind pipe? But drawing order: pipe drawn after magnet would occlude it. Draw magnet first, then pipe over it? But then when magnet is below pipe, no overlap issue. Actually to show emergence, draw magnet first, then pipe on top — magnet inside pipe is hidden by pipe walls? The pipe interior is hollow (dark), so a magnet inside would be visible through the opening only at the bottom... In side view, the tube wall hides the magnet. With my two-wall design, the dark interior rect would be drawn over the magnet — magnet hidden. As magnet moves down past y=560, it becomes visible below the opening. That's a nice emergence effect.
+
+But wait — the magnet is the main subject and should be LARGE and visible most of the time. If hidden until p=0.3, that's fine — beat 1 is the emergence.
+
+Hmm, but occlusion: pipe interior dark rect drawn over magnet. Magnet at scale 1.5 = 600px tall? "about 400px at scale 1" — is that height or width? A bar magnet is usually longer than wide; "rectangular bar magnet... about 400px at scale 1" — probably its larger dimension ~400px. If vertical orientation, height 400 at scale 1. At 1.5, 600px tall.
+
+Emergence: magnet center starts at y=560 (inside pipe, hidden), moves down to y=850 by p=0.35 with T.ease. Then beat 2: accelerates down: y from 850 to ~1240 by p=0.95, with easing that starts slow then fast (ease-in): use k*k for acceleration. Scale shrinks from 1.5 to 0.55 as it falls (receding/disappearing). Speed lines appear from p=0.45 onward, following the magnet.
+
+Speed lines: A.fx('speed',{...}) — signature: A.fx(name,{x,y,k,color,...}). I'll call A.fx('speed',{x:540,y:magY,k:A.step(p,.45,.6)}) maybe with color. Since I don't know exact params, pass x,y,k. Maybe multiple calls at different offsets? One call should suffice; maybe two (left/right)? The fx presumably draws around x,y. I'll do one call with x,y at magnet position, k as its progress.
+
+Label: "तेज़ गिरना" — T.label(text,x,y,k,color,background). Place at x~820, y~700? Must be inside x 80..1000, size 48+ (T.label probably handles size; it's a label). Place it to the right of the falling magnet, not on it: x=830, y=760, appearing at p~0.55. Actually magnet moves down-right? Keep magnet at x=540. Label at (820, 640) or so. Only 1 label.
+
+Camera: A.cam('pull',p,0.5) — zoom out as it falls away. Good.
+
+Idle motion: small sway of pipe? Pipe could have a tiny sway: pipeX = 540 + 4*sin(t*2). Magnet x follows pipe x slightly. Also magnet could have slight wobble rotation — but K.bar_magnet has no rot param. Fine, small x sway.
+
+Let me also add a small "whoosh" indicator? No, speed fx covers it.
+
+Ground: y=1290 ground. The magnet "disappears below" — it shouldn't land on ground per narration. It shrinks and moves toward bottom, ending around y=1270 small — looks like it's falling away/far below. With 'pull' camera zoom out, shrinking reads as falling away. Good.
+
+Hmm wait — everything stays inside y 260..1340. Magnet at end: center y ~1230, scale 0.55 → 220px tall → bottom at 1340. OK, exactly at edge. Let me end center at 1200, scale 0.5 → bottom 1300. Good.
+
+Also, should there be a shadow on the ground? Not necessary.
+
+Beat structure with T.seg:
+- emerge = T.ease(T.seg(p, .02, .32)) — magnet slides out of pipe: y = lerp(540, 850, emerge). Wait, but at p=0 magnet should already be partially visible? Scene starts right after previous scene (magnet slowed inside pipe). Start hidden inside, emerge.
+
+Actually let's think: at t=0 the line begins; narration says "पाइप से बाहर आते ही" (as soon as it comes out of the pipe). So beat 1: emergence (0..0.35). Beat 2: fast fall with speed lines (0.4..1). Label at ~0.55.
+
+Acceleration feel: after emerging, hold briefly at y=850 (p .32...42), then fall with ease-in: fallK = T.seg(p,.42,.95); yFall = 850 + 380*fallK*fallK (accelerating). y = lerp(540,850,emerge) then plus fall. Let me combine:
+
+const out = T.ease(T.seg(p,.02,.30));
+const drop = T.seg(p,.40,.96);
+const dropK = drop*drop;
+const my = H.lerp(520, 860, out) + 350*dropK;
+const ms = H.lerp(1.5, 1.5, out) ... scale: constant 1.5 during emergence, then shrink during drop: ms = 1.5 - 0.95*dropK → 0.55 at end. But shrink should probably track drop: ms = H.lerp(1.5, .55, dropK). At emergence dropK=0 so 1.5. Good.
+
+Wait: during emergence, magnet center from 520 → 860. Pipe bottom at 560. Magnet 600px tall at scale 1.5: at center 520, top at 220 (hidden behind pipe? pipe spans 260..560; magnet top 220 above pipe top — visible above pipe! Bad). Hmm. Magnet half-height 300. Center 520 → top 220, above pipe top 260. The pipe is drawn over the magnet only where pipe rects are; above pipe top, magnet would show. That looks like magnet sticking out the top — wrong.
+
+Fix: make pipe taller: from y=260 to 620. Then magnet hidden region: pipe covers 260..620. Magnet center start at 560: top 260, bottom 860 — bottom sticks out below pipe opening by 240px at start? At p=0, magnet bottom already out. Hmm, emergence means it starts fully inside: magnet 600 tall, pipe interior visible length must be ≥600 for full hiding, but pipe top is capped at 260 and opening at ~620 → 360px of pipe. Can't hide 600px magnet fully.
+
+Alternative: start magnet mostly inside: center at 400, top at 100 — above 260 boundary and above pipe. Not allowed (y≥260).
+
+Alternative: start magnet smaller? No — main subject must be large.
+
+Alternative: magnet starts partially emerged — bottom sticking out ~150px, then slides fully out. That's fine visually: "coming out of the pipe" — at line start it's already emerging. At p=0: center y=560, bottom at 860? No wait, if pipe opening at 620 and magnet center 560, bottom at 860 — 240px already out. Then slides to center 860 (fully out, top at 560 just below opening 620? top 560 < 620, so top 60px still overlapping opening region... at center 860, top = 560, pipe bottom 620, so top 60px of magnet still behind pipe rim — fine, it's just exiting).
+
+Hmm, let me recompute: I want at end of emergence the magnet fully clear: top ≥ 620 → center ≥ 920. But main subject center should be near y=850. 920 is close-ish. Then fall from 920.
+
+Actually maybe simpler: make the magnet horizontal? K.bar_magnet orientation unknown — likely horizontal (bar magnet drawn as horizontal rect with red left, blue right, typically). "rectangular bar magnet, silver body with red north pole and blue south pole" — could be horizontal. If horizontal, 400px is its length; at scale 1.5, 600 wide, height maybe 150-200. Then falling through pipe vertically... a horizontal magnet can't go through a vertical pipe. The previous scenes presumably had it vertical inside the pipe. Since K.bar_magnet(x,y,scale,t) has no rotation param, its orientation is fixed by the library. Given the story (falling through a vertical pipe), it's likely drawn vertically (north up or down). I'll assume vertical, ~400px tall at scale 1.
+
+Hmm, risky either way. Let me hedge: design so that either orientation works reasonably. If horizontal (600 wide, ~200 tall), emergence from pipe of width ~200 wouldn't make sense... The pipe would need to be wider than 600. Hmm.
+
+Given the story is a magnet falling through a vertical copper pipe, and the library's bar_magnet is used across scenes with the pipe, the asset is almost certainly drawn vertically (or the pipe scenes show it vertical). I'll go vertical.
+
+Let me restructure sizes: magnet scale 1.4 → 560px tall. Pipe: width 240 (walls at 420..510 and 570..660, interior 510..570 = 60px gap? No — interior must be wider than magnet for it to be inside... but we never see it inside fully, only emerging, so interior just needs to look plausible: interior width ~110, magnet width at scale 1.4 maybe ~140? The magnet would be wider than the pipe opening — visually wrong when emerging.
+
+Hmm. What's the magnet's width? "rectangular bar magnet ... about 400px at scale 1" — if 400 is height, width maybe 120-160. At scale 1.4: width ~170-220. Pipe interior should be a bit wider: ~260. Pipe outer width ~340. That's a chunky pipe but fine — it's a demo.
+
+Pipe: outer from x=370 to 710 (340 wide), walls 60 thick: left wall 370..430, right wall 650..710, interior 430..650 (220 wide). Magnet width ~200 at 1.4 — fits inside interior 220. OK.
+
+Pipe vertical: 260 to 640 (380 long). Opening rim ellipse at 640.
+
+Emergence: p=0: magnet center y=470 → top 190? No: 470-280=190 <260. Violates boundary? "Everything stays inside y 260..1340" — the magnet top at 190 is out. But it's hidden behind... no, above pipe top it would be visible outside boundary. Hmm, but if it's hidden by the pipe... it's not hidden above the pipe.
+
+Let me just start with magnet center at 560: top=280 (inside), bottom=840 (280px below opening 640 — already well out). Emergence from center 560→900: at 900, top=620, just above opening 640 — basically fully out (top 20px still at rim). Then it continues.
+
+Actually the visual: at p=0, magnet hangs half out of the pipe (bottom 200px visible below opening). Then it slides down and releases. That reads perfectly: "पाइप से बाहर आते ही" — coming out of the pipe. 
+
+Then fall: from y=900, drop to 1180 with dropK², scale 1.4→0.55. At end: center 1180, half-height 0.55*280=154 → bottom 1334 ≤1340. OK. Top 1026. Good.
+
+Hmm wait, but main subject "centred near x=540, y=850" — during the main visible phase (post-emergence, pre-fall) it's at ~900. Close enough; the fall takes it lower. Fine.
+
+Alternatively keep emergence end at 860 and fall from there. Let me set: emerge: 560→860 (T.ease). At 860: top=580, opening at 640 — top 60px still overlapping pipe interior region... the magnet top would be behind the pipe's lower rim area. Since pipe is drawn on top, the magnet's top 60px hidden — looks like just cleared. Actually at 860 top=580 < 640 so still 60px inside. Slightly overlapping is fine — it reads as "just exited". Or push to 900. Let me use 880: top 600, 40px overlap. Eh, fine — or make pipe shorter: 260..600. Then at 860: top 580 < 600, 20px overlap. Good, pipe 260..600 (340 long).
+
+Hold beat: p .30..~.45 magnet at 860 (fully clear, brief hang — the moment of release). Speed lines kick in at .45. Fall .45..0.97.
+
+Actually, better storytelling: cause → change. Beat 1: emerges (resistance gone once out). Beat 2: speeds up. The speed lines + label convey it.
+
+Speed lines: A.fx('speed',{x:540,y:my,k:spd}) where spd = A.step(p,.45,.6). As magnet falls, speed lines follow it: x:540, y: my+something. The fx presumably draws streaks around given point. I'll pass y: my (magnet center) so lines follow. Maybe also a second fx call offset? Keep one, maybe two: one at magnet, one trailing above. Let me do one main call plus one above at my-260 with slightly delayed k for a trail effect. Hmm, "At most two supporting items" — fx probably doesn't count as items. Two speed fx calls fine.
+
+Actually simpler and safer: one A.fx('speed',{x:540,y:my,k:spd}) with k ramping and staying 1. But k might control animation progress of the lines (draw/fade). If k stays at 1 the lines persist — good for continuous speed. Or k could be per-instance lifecycle. Unknown. I'll do: spd = A.step(p,.45,.55); call fx with k:spd. Maybe re-trigger? Can't loop. Keep simple.
+
+Label: T.label('तेज़ गिरना', 810, 700, A.step(p,.55,.7), '#c62828', '#fff')? Signature: T.label(text,x,y,k,color,background). Colors: red text on white bg, or dark on light. Place at x=810 (inside 80..1000 ✓), y=700 — magnet at that time is around y 900-1000, so label above-right, not on magnet. Magnet half-width ~110 at x 540 → right edge 650. Label at 810 fine. But during fall magnet stays x=540, label at 810,700 — magnet passes y 700? Magnet center goes 860→1180, top from 580→1026. At early fall, magnet top ~600 near label y 700? Label x 810 vs magnet right edge 650 — no overlap horizontally. Fine.
+
+Camera: A.cam('pull', p, .5) — pull out as magnet falls away. Good.
+
+Background: A.bg('lab',{time:'day'}) first, then cam.
+
+Idle motion: pipe sway: px = 540 + 5*Math.sin(t*1.5)? No Math.random — sin fine. But Math is allowed? Rules say no Math.random; Math.sin should be fine. Also H.lerp etc. Use small sway on pipe and magnet x together: sway = 6*Math.sin(t*2). Also magnet tiny wobble: mx = 540 + sway*0.6.
+
+Ground: lab bg probably includes floor. Magnet ends near y 1180 (floating/falling) — "clearly floating" ok since it's falling. Maybe add a subtle shadow? Not needed; avoid extra.
+
+Do I need a person? No — one main subject (magnet), supporting item (pipe). 
+
+Also maybe show a small motion trail arrow? T.arrow from pipe opening to magnet showing downward direction? Could help: T.arrow(540, 660, 540, 980, k, color, width) appearing during fall to show direction. But speed lines already show motion. An arrow might be redundant decoration. Skip — or include? "show the cause, then the change, in 2 or 3 timed beats". Speed lines + label suffice. Skip arrow to keep clean. Actually a downward arrow could reinforce "fast fall" for sound-off viewers. Hmm, speed lines are directional typically. I'll skip the arrow; label + speed lines + accelerating motion tell it.
+
+Count lines: aim 20-50.
+
+Let me write:
+
+=== SCENE 7 ===
+const T=H.T;
+const sway=6*Math.sin(t*2.1);
+const out=T.ease(T.seg(p,.02,.30));
+const drop=T.seg(p,.42,.96);
+const fast=drop*drop;
+const my=H.lerp(560,880,out)+320*fast;
+const ms=H.lerp(1.4,.55,fast);
+const mx=540+sway*(1-fast*.6);
+const spd=A.step(p,.42,.55);
+A.bg('lab',{time:'day'});
+A.cam('pull',p,.5);
+K.bar_magnet(mx,my,ms,t);
+H.rect(mx-175,260,70,340,'#b87333');
+H.rect(mx+105,260,70,340,'#b87333');
+H.rect(mx-105,260,210,340,'#3a2a20');
+H.ellipse(mx,600,105,16,'#8a4a1f');
+H.rect(mx-175,588,350,16,'#8a4a1f');
+A.fx('speed',{x:mx,y:my,k:spd,color:'#90a4ae'});
+T.label('तेज़ गिरना',810,690,A.step(p,.55,.7),'#c62828','#ffffff');
+=== END ===
+
+Wait — drawing order: magnet first, then pipe over it → magnet hidden inside pipe. Good. But the pipe interior dark rect (#3a2a20) covers magnet where they overlap — correct occlusion.
+
+Pipe bottom: opening at y=600. Walls 260..600. The bottom rim: ellipse dark at 600 to suggest opening rim. Actually with side view, bottom opening rim: draw a thin darker rect at the bottom of each wall? Or an ellipse spanning the opening. H.ellipse(mx,600,105,16,'#8a4a1f') — a dark copper ellipse across the opening bottom, suggesting the rim seen at slight angle. Hmm, but that ellipse would cover part of the magnet emerging through it — the magnet passes "through" the ellipse. If ellipse drawn after magnet, it occludes magnet's top edge at the opening — actually that's correct! The near rim of the opening is in front of the magnet emerging. Wait no — the magnet comes out downward through the opening; the near rim (bottom edge of tube, closest to viewer) would be in front of the magnet. So drawing the rim ellipse after the magnet is correct occlusion. But I draw pipe after magnet entirely, so yes.
+
+Hmm, but actually the ellipse at y=600 spanning x mx-105..mx+105 would be drawn over the dark interior and over the magnet as it passes. The magnet emerging below 600 is visible; part above 600 hidden by interior rect. The ellipse rim line crosses the magnet — looks like the magnet is coming through the hole. 
+
+But wait: the interior dark rect goes 260..600, and walls 260..600. The rim ellipse at 600 centered — half above, half below (584..616). Below 600 the ellipse overlaps... below the opening is open air; the ellipse's lower half would float over the emerging magnet. That might look like a rim lip. Acceptable — reads as the pipe's end rim. Alternatively make rim a rect: H.rect(mx-175,592,350,14,'#8a4a1f') — a bottom lip band across the whole pipe width. But that would close the opening visually... a band across the opening at the very bottom edge reads as the near wall's bottom edge — actually in side view, the tube's bottom end: you'd see the annular end face if viewed slightly from below, or just the wall ends if viewed straight-on. A thin band across the bottom is like the near wall continuing to the bottom edge — it would hide the magnet at the exit line, which is fine (magnet appears below the band).
+
+Hmm, but a full-width band at the bottom makes the tube look closed. Better: two small bands only on the walls' bottoms: H.rect(mx-175,588,70,14,...) and H.rect(mx+105,588,70,14,...) — darker caps on wall ends. Plus the dark interior rect ends at 600. And maybe a subtle ellipse outline for the opening? H.ellipse only fills. I could draw a dark ellipse then a slightly smaller interior-colored... overcomplicating.
+
+Simplest good look: 
+- interior dark rect (mx-105,260,210,340) — the hollow
+- left wall (mx-175,260,70,340) copper
+- right wall (mx+105,260,70,340) copper
+- wall end caps darker: (mx-175,586,70,16,'#7a451c') and (mx+105,586,70,16,'#7a451c')
+- maybe a mounting bracket at top? Skip.
+- highlight strip on walls: H.rect(mx-165,260,14,340,'#d9905a') and (mx+115,260,14,340,'#d9905a') — subtle sheen. Is that "decoration"? It's material shading of the copper pipe — justified, not random. Keep it minimal: one highlight per wall. Eh, maybe skip highlights to keep lines down and avoid decoration criticism. Actually a flat copper rect looks plain; a single lighter strip per wall is standard shading. I'll include one thin highlight on each wall.
+
+Also, should the pipe have something showing it's the same pipe from before (copper)? Color #b87333 is copper. Good.
+
+Top of pipe at y=260 — cut off at scene boundary, implying it continues up. Good.
+
+Magnet occlusion check: at p=0, my=560, ms=1.4, magnet ~560 tall (400*1.4). Top=280, bottom=840. Interior rect covers 260..600 → magnet visible from 600..840 (240px sticking out). Good emergence start.
+
+At out=1 (p=.30): my=880, top=600 — exactly at opening. Fully out. 
+
+Then hold .30...42 at 880 (brief pause — the "release" moment). Then fall: my = 880+320*fast → max 1200 at p=.96. ms: 1.4→.55. At end: half-height 0.55*280=154, bottom=1200+154=1354 >1340! Violates. Adjust: fall to 1140: bottom 1294. Or shrink more: ms→.5: half 140, bottom 1340 at my=1200. Exactly boundary. Safer: my max 1160, ms min .55 → bottom 1314. Let me set fall distance 280: my=880+280*fast → 1160. Bottom 1314 ✓.
+
+Hmm, also "disappears below" — ending at 1160 with small scale reads as falling away, especially with pull camera. Good enough given boundary.
+
+Speed lines y: follow magnet: y:my. But at start of speed (p=.42), my≈880. Lines around magnet. Good. Maybe offset y: my+40. Fine as my.
+
+Second beat check with T.seg usage: out uses T.seg + T.ease ✓; drop uses T.seg ✓; label uses A.step ✓; spd uses A.step ✓. "2 or 3 timed beats with T.seg and T.ease" ✓.
+
+Idle motion with t: sway ✓. Also K.bar_magnet takes t — the asset may animate internally (field lines shimmer). ✓.
+
+Label position: (810,690). Magnet at label time (p .55-.7): my ≈ 880+280*fast; at p=.55, drop=T.seg(.55,.42,.96)= (0.55-0.42)/0.54=0.2407, fast=0.058, my≈896. Magnet top ≈ 896-280*ms... ms at fast .058: 1.4-0.85*.058≈1.35, top≈896-378=518? Wait half-height = 280*ms = 280*1.35=378. Top = 896-378 = 518. Hmm! Magnet is 560*1.4=784px tall at scale 1.4?? Wait: "about 400px at scale 1" — I assumed height 400. At 1.4 → 560 tall, half 280. Let me recompute: half-height 280 at ms=1.4? No: 400*1.4/2 = 280. Yes half=280 at scale 1.4. I confused myself. Half-height = 200*ms. At ms=1.4: half=280. OK that's what I had. Top at my=880: 600 ✓. At p=.55: my≈896, ms≈1.35, half=270, top=626. Label at y=690, x=810: magnet spans x 540±(width/2). Width unknown; if magnet width ~150 at scale 1 → 210 at 1.4, right edge ~645. Label at 810 clear. Vertically label 690 vs magnet top 626 — label sits to the right, slightly overlapping vertical range but not horizontal. Fine. T.label probably has background pill; width of 'तेज़ गिरना' at default label size ~ maybe 250px wide centered at 810 → spans 685..935, inside 80..1000 ✓, no overlap with magnet (right edge ~650). ✓.
+
+But wait — as magnet falls with pull camera... camera transforms everything; label drawn after cam also transformed. Positions relative — fine.
+
+One concern: A.cam('pull',p,0.5) — zooms out over the line. The pipe top at 260 might reveal area above? The bg handles it. Fine.
+
+Should the magnet also get a slight left-right wobble while falling? mx sway damped by fast — included.
+
+Also maybe show tiny "release" cue: at the moment fully out (p~.32), a small fx? Not in allowed list beyond speed. Skip.
+
+Line count: currently ~20 lines. Rules: 20 to 50 lines. Let me count my draft:
+
+1 const T=H.T;
+2 const sway=...
+3 const out=...
+4 const drop=...
+5 const fast=...
+6 const my=...
+7 const ms=...
+8 const mx=...
+9 const spd=...
+10 A.bg
+11 A.cam
+12 K.bar_magnet
+13 H.rect left wall
+14 H.rect right wall
+15 H.rect interior
+16 H.rect cap left
+17 H.rect cap right
+18 H.rect highlight left
+19 H.rect highlight right
+20 A.fx speed
+21 T.label
+
+21 lines. Within 20-50 ✓. Maybe add a second speed fx trailing above for stronger effect and a ground shadow? Ground shadow: ellipse under falling magnet on floor at y~1300, size shrinking with ms — shows height/distance. Nice touch: H.ellipse(mx,1305,120*ms,16*ms,'rgba...') — colors probably hex strings; alpha via rgba string should work with canvas. But is a shadow "decoration"? It's a grounding shadow — standard. It helps show the magnet is high above ground and falling. I'll add: H.ellipse(mx,1310,150*ms,18*ms,'#00000022')? Hmm hex8 works in canvas. Or 'rgba(0,0,0,0.15)'. Shadow shrinking as magnet "falls away" — but falling away with pull cam... shadow shrinking matches scale. Actually if magnet is falling DOWN toward ground, shadow should grow as it approaches. But our visual is shrink=recede. Mixed metaphor. The narration says it falls fast and disappears below — maybe it falls past/below the visible area (the pipe is elevated, magnet falls to floor out of frame?). The "after" scene: "तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं" — likely shows pipe+magnet again. So the magnet vanishing downward (out the bottom) — shrink+pull cam = falling away from camera? That contradicts "down". 
+
+Alternative: keep magnet same scale, move down and fade out. No alpha control for K.bar_magnet though. Could cover it with bg-colored rect? Hacky. 
+
+Alternative: magnet falls down and we just let it get to bottom edge by end of scene — at p=1 it's near y~1250 still large-ish, partially "exiting" — with speed lines conveying it'll vanish. But rule: stays inside 260..1340 — bottom at 1250+280=1530 ✗. So must shrink or keep higher.
+
+Shrink reading: with camera pull (zoom out), everything shrinks — consistent! The pull cam makes the whole scene recede, magnet shrinks relative to frame — reads as camera pulling back / magnet falling away into distance. Combined with downward motion, reads as "falling fast, gone". I think pull cam + shrink + speed lines reads fine as fast disappearance.
+
+Actually, maybe better: cam 'push'? Push in would magnify — no. Pull is right.
+
+Shadow: skip it (conflicting metaphor, extra line). Instead maybe two speed fx: one at magnet, one above trailing. Let me add second: A.fx('speed',{x:mx,y:my-300,k:A.step(p,.5,.62),color:'#b0bec5'}). Hmm — unknown fx param handling; two calls might double-draw weirdly but likely fine. I'll include one main + one trailing. Actually risk: if 'speed' fx draws a burst sized by k, trailing one at my-300 might overlap pipe. At p=.5, my≈890, my-300=590 — right at pipe opening. Speed lines there = motion trail from pipe. OK.
+
+Hmm, actually simpler: single fx call, but pass slightly larger footprint via... unknown params. Keep two calls; it's fine.
+
+Wait, also consider: should speed lines appear only during fast fall (p>.42)? spd starts .42 ✓.
+
+Let me also double check "At most two labels" — one label ✓. "size 48 or more" — T.label default size presumably adequate; can't set size via signature (text,x,y,k,color,background). Trust it.
+
+"Never on a face or on each other" ✓.
+
+Colors: label color '#c62828' (red) bg '#ffffff'. On lab bg (light?) — white pill with red text readable. Or dark bg white text: color '#ffffff', background '#c62828'. Red pill white text pops. I'll do color:'#fff', background:'#c62828'. Hmm, red = north pole color, ties in. Good.
+
+Also the label timing: appears p .55-.7, stays till end (k clamps at 1 presumably). ✓.
+
+Magnet color/params: K.bar_magnet(mx,my,ms,t) — signature given as (x,y,scale,t) ✓.
+
+One more consideration: the pipe — should it be bigger/longer to look like the pipe from previous scenes? We only see its bottom end. 340px wide, 340 tall. Magnet at 1.4 scale: if magnet width is ~140*1.4=196 < interior 210 ✓ fits.
+
+But what if the asset's magnet is wider, like 180 at scale 1 → 252 at 1.4 > 210 interior — magnet would overlap walls when emerging... but walls drawn on top, so magnet edges hidden behind walls — actually fine visually (magnet emerging through, edges occluded by walls = looks like it's inside the tube). Since pipe drawn after magnet, any overlap is hidden. The visible emerging part is only below y=600 anyway. So no problem regardless of width. 
+
+But one issue: at p=0, magnet spans y 280..840; the interior rect covers 260..600 — but the magnet is WIDER than interior? Then between 280..600, magnet parts outside interior rect (i.e., under walls region) — walls drawn after cover them ✓. Outside pipe entirely (x beyond walls)? If magnet width 252 vs pipe outer 340 — inside. Fine.
+
+Edge: at p=0 top of magnet at 280 ≥260 ✓.
+
+Now, "One main subject, LARGE (500 to 800px)" — magnet 560px tall at 1.4 ✓ (assuming 400 = height). If 400 = width and height smaller... can't control. Accept.
+
+Centered near x=540,y=850: during hold it's at (540,880) ✓.
+
+Small idle motion with t ✓ (sway). Also bar_magnet gets t for internal anim.
+
+Let me also double-check A.step usage: A.step(p,a,b) = 0..1 ✓.
+
+Final check on beats clarity sound-off:
+- Beat 1 (0-.30): magnet slides out of copper pipe (cause: exits pipe).
+- Beat 2 (.30-.42): brief free moment.
+- Beat 3 (.42-1): accelerates downward (quadratic), speed lines, label "तेज़ गिरना", camera pulls back. (change: fast fall)
+
+Good.
+
+One more: "A.cam right after bg" ✓.
+
+Also should I damp sway as it falls? mx=540+sway*(1-fast) — at fast=1, mx=540. Fine.
+
+Also the pipe sway: pipe x uses mx too — but mx includes damped sway; pipe should sway with same phase: use sway for pipe: pipe rects use 540+sway? If magnet x = 540+sway*(1-fast) and pipe x = 540+sway, they'd misalign during fall (magnet drifting from pipe) — actually that's fine/desired (magnet left the pipe). But during emergence they must align: fast=0 → both 540+sway ✓. During fall pipe sways ±6, magnet stays — fine.
+
+Let me define pipeX=540+sway, magX=540+sway*(1-fast).
+
+Rewrite:
+
+const T=H.T;
+const sway=6*Math.sin(t*2);
+const out=T.ease(T.seg(p,.02,.3));
+const drop=T.seg(p,.42,.96);
+const fast=drop*drop;
+const py=H.lerp(560,880,out)+280*fast;
+const ms=H.lerp(1.4,.55,fast);
+const px=540+sway;
+const mx=540+sway*(1-fast);
+const spd=A.step(p,.42,.55);
+A.bg('lab',{time:'day'});
+A.cam('pull',p,.5);
+K.bar_magnet(mx,py,ms,t);
+H.rect(px-175,260,70,340,'#b87333');
+H.rect(px+105,260,70,340,'#b87333');
+H.rect(px-105,260,210,340,'#4a3325');
+H.rect(px-165,268,12,324,'#d9905a');
+H.rect(px+113,268,12,324,'#d9905a');
+H.rect(px-175,584,70,16,'#7a451c');
+H.rect(px+105,584,70,16,'#7a451c');
+A.fx('speed',{x:mx,y:py,k:spd,color:'#90a4ae'});
+A.fx('speed',{x:mx,y:py-320,k:A.step(p,.5,.64),color:'#b0bec5'});
+T.label('तेज़ गिरना',810,690,A.step(p,.55,.7),'#ffffff','#c62828');
+
+Count: 21 lines. ✓
+
+Wait — variable name py for magnet y is confusing; rename my. But 'my' fine.
+
+Interior color '#4a3325' dark brown (hollow shadow). Caps '#7a451c' darker copper.
+
+Check interior rect covers magnet top region: interior 260..600, drawn after magnet ✓.
+
+Hmm, one thing: the interior dark rect spans full 260..600 — at the top of scene, the pipe looks hollow dark all the way — fine (deep tube).
+
+Highlights: on walls at x px-165 (within left wall 370..440 relative: px-175..px-105; highlight px-165..px-153 ✓ inside) and px+113..px+125 (wall px+105..px+175 ✓).
+
+Trailing speed fx at py-320: at p=.5, py≈880+280*fast; drop at .5 = (.08)/.54=.148, fast=.022, py≈886; py-320=566 — just below opening 600, inside interior region? 566<600 → speed lines drawn over pipe interior/rim area — drawn after pipe so on top. Speed lines overlapping pipe bottom = motion trail coming out of pipe. Visually OK.
+
+Hmm, but if the fx 'speed' draws big lines, at 566 they'd overlap the rim. Acceptable.
+
+Actually, maybe safer: trailing at py-260. At p=.5: 626 — just below opening. Good. Use -260.
+
+Label timing vs magnet: fine.
+
+Also check: at p=.96..1, drop=1, py=1160, ms=.55, half=110... wait half-height = 200*ms = 110. Bottom=1270 ✓. Top=1050. Speed lines at py-260=900. OK.
+
+Hold on, earlier I computed half=280 at ms=1.4 (200*1.4=280 ✓). At ms=.55: 110. Bottom 1160+110=1270 ✓ inside.
+
+At p=0: py=560, half=280 → top 280 ✓ ≥260, bottom 840.
+
+During emergence end p=.30: py=880, top=600 = opening line ✓.
+
+Everything within bounds ✓.
+
+Label x=810: with pill maybe 300 wide → 660..960 ✓ within 80..1000.
+
+Does label overlap pipe? Pipe right edge px+175=715 max (sway +6 → 721). Label left ~660 could overlap pipe region at y 690? Pipe spans y 260..600 — label at 690 below pipe ✓ no overlap.
+
+Magnet right edge at label height y=690: magnet at that time top≈620 (p=.55: py≈896, ms≈1.36, half 272, top 624). At y=690, magnet body present (690>624). Magnet half-width: unknown, assume ~100-130 at 1.4 → right edge ≤ 540+130+sway≈676. Label pill left ~660 — potential slight overlap! Move label to x=830 and/or y=640? At y=640: magnet top 624 at p=.55... label would sit right at magnet top corner region horizontally? Horizontal separation is what matters: pill half-width ~150 → 830±150 = 680..980 ✓ within 1000. Magnet right edge ~676 < 680 ✓ barely. Make x=840: 690..990 ✓. Hmm 990 close to 1000 edge but inside. Or shorten: label text 'तेज़ गिरना' is 2 words; T.label size unknown (~48-56). Text ~9 chars Devanagari ≈ 9*30=270px wide at size 54? Pill maybe 320 wide → half 160 → 840+160=1000 — boundary. Risky.
+
+Alternative: place label on LEFT: x=250. Magnet left edge ~540-130=410; pill 250±160=90..410 — touches magnet edge. x=230: 70..390 — 70 <80 ✗. x=240: 80..400. Hmm.
+
+Alternative: place label ABOVE, near pipe: x=540? On the pipe — "never on a face" (face=person face) — pipe ok? But overlapping the subject is bad. Place at y=430 next to pipe? Pipe occupies 370..710. Label at x=860,y=430: pill 700..1020 ✗.
+
+Hmm. Let me reconsider pill width: T.label likely auto-sizes; 'तेज़ गिरना' at size ~50: Devanagari chars ~ 0.55em avg → 10 chars(incl space) *27 ≈ 270 + padding 40 ≈ 310 total, half 155.
+
+Option: label at (820, 980) — below-right, during fall magnet is at x 540, half-width ~130 → right 670; pill 665..975 — borderline again at 665 vs 670.
+
+Option: reduce magnet scale to 1.3 (520px tall — still ≥500 ✓). Then half-width shrinks too (~120 at 1.3 if base 90... unknown). Meh.
+
+Better: put label at top-right area but higher than magnet ever reaches and right of pipe: y=330, x=850? Pill 695..1005 ✗ slightly.
+
+OK maybe assume pill is more compact: text ~250 wide, half ~135. x=840 → 705..975 ✓. y=690. Magnet right edge worst case: base width? A bar magnet 400 tall might be ~120 wide → at 1.4: 168, half 84 → right edge 624+sway 6=630 < 705 ✓ comfortable. Even if base width 160 → half 112 → right 658 < 705 ✓. OK x=840,y=690 works with margin.
+
+But also check label vs trailing speed fx at (mx, py-260): at p=.6, py≈ 880+280*fast; drop(.6)=.333,fast=.111,py≈911, trail y=651, x=540 — far from 840 ✓.
+
+Set label (840,690). Inside 80..1000 ✓ (assuming pill ≤ 320 wide total; 840+160=1000 edge... use 830: 695..965). Final: x=830.
+
+Hmm, also "never on each other" — only one label ✓.
+
+Also should label appear earlier, like at p=.5 when speed starts? spd at .42, label .55 — good sequence: motion first, then label names it.
+
+Now the "cause then change" sound-off: pipe exit → fast fall. I think adding a tiny visual of "resistance gone" isn't needed.
+
+One more consideration — the previous scene had the magnet slowed INSIDE the pipe with an invisible-hand metaphor; our scene starts with magnet half-out. Continuity ✓.
+
+Also A.cam('pull',p,0.5): third arg 0.5 = strength/center? Given example A.cam('push',p,.5). ✓.
+
+Double-check no Math.random, no while, no comments, all vars declared with const ✓. Math.sin allowed (only Math.random banned).
+
+Line count 21 — but "20 to 50 lines" — ✓.
+
+Let me also reconsider whether to include a second label like "पाइप से बाहर"? Only given ["तेज़ गिरना"]. Max 2 labels allowed but given labels list has one; use just it.
+
+Final code:
+
+=== SCENE 7 ===
+const T=H.T;
+const sway=6*Math.sin(t*2);
+const out=T.ease(T.seg(p,.02,.3));
+const drop=T.seg(p,.42,.96);
+const fast=drop*drop;
+const my=H.lerp(560,880,out)+280*fast;
+const ms=H.lerp(1.4,.55,fast);
+const px=540+sway;
+const mx=540+sway*(1-fast);
+const spd=A.step(p,.42,.55);
+A.bg('lab',{time:'day'});
+A.cam('pull',p,.5);
+K.bar_magnet(mx,my,ms,t);
+H.rect(px-175,260,70,340,'#b87333');
+H.rect(px+105,260,70,340,'#b87333');
+H.rect(px-105,260,210,340,'#4a3325');
+H.rect(px-165,268,12,324,'#d9905a');
+H.rect(px+113,268,12,324,'#d9905a');
+H.rect(px-175,584,70,16,'#7a451c');
+H.rect(px+105,584,70,16,'#7a451c');
+A.fx('speed',{x:mx,y:my,k:spd,color:'#90a4ae'});
+A.fx('speed',{x:mx,y:my-260,k:A.step(p,.5,.64),color:'#b0bec5'});
+T.label('तेज़ गिरना',830,690,A.step(p,.55,.7),'#ffffff','#c62828');
+=== END ===
+
+Wait — H.rect signature: H.rect(x,y,w,h,color,radius). I'm passing (x,y,w,h,color) ✓.
+
+Interior rect: (px-105,260,210,340) → spans px-105..px+105, y 260..600 ✓. Walls: left px-175..px-105 ✓, right px+105..px+175 ✓.
+
+Hmm, wall caps at y 584..600 overlap wall bottoms ✓ darker end.
+
+One concern: the interior dark rect drawn over the magnet — but the magnet emerging below 600 is visible ✓. At p=0, visible magnet part: 600..840 (240px of 560) — less than half visible. Is the main subject too hidden at start? It emerges quickly (by p=.3 fully out). Acceptable — emergence is the beat.
+
+Actually, let me start slightly more out: my start 590 → top 310, visible 600..870=270px. Eh, similar. Keep 560.
+
+Also should the magnet pause visibly at .30-.42? 12% of line (~0.5s if line is 4s) — a beat of "free fall begins". Fine.
+
+Consider adding T.arrow showing downward acceleration? Skip.
+
+Check "Everything stays inside y 260..1340": pipe 260..600 ✓; magnet top min 280 ✓, bottom max 1270 ✓; label 690 ✓; fx positions ✓ (fx draws around given points, presumably within).
+
+Ground near 1290: nothing stands; magnet clearly falling/floating ✓.
+
+I think this is good. One more read of rules: "No decoration made of random circles, lines or rectangles" — our rects form the pipe (story element) ✓. Highlights are shading — arguably fine; could drop to be safe? They serve material readability (copper sheen). Keep — they're part of the pipe drawing, not random.
+
+"Declare every variable" ✓ const.
+
+Done. Output plain text with === SCENE 7 === and === END ===.
+
+20:43:56 #47 accepted | scene 7
+20:43:56 [parallel] accepted: 6 | 813 characters
+20:43:56 [review] asking qwen/qwen3.8-27b
+20:43:56 #49 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #49 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #49 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: पाइप से बाहर आते ही चुंबक फिर तेज़ गिरता है।
+Intended: पाइप से बाहर निकलते ही चुंबक का प्रतिरोध खत्म हो जाता है और वह तेज़ी से गिरने लगता है।
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/a2de0cbd3ee6.jpg]
+
+20:43:56 [parallel] 9 of 9 scenes written in 24 min
+20:43:56 [parallel] scene 1 score 4.0 | Make the magnet a vertical cylinder to fit inside the pipe.; Show the magnet centered within the pipe, not overlapping the walls.; Position the magnet at different heights in each frame to show fallin
+20:43:56 [parallel] scene 2 score 7.0 | Add a downward red arrow next to the magnet in the middle frame to show the braking force.; Make the magnet's downward movement more distinct between the start and middle frames.; Ensure the dashed ye
+20:43:56 [parallel] scene 3 score 8.0 | Add arrows on the orange dots to show the direction of current flow.; Make the orange current dots slightly larger for better visibility.; Add a small motion blur or speed lines to the magnet to empha
+20:43:56 [parallel] scene 4 score 6.0 | Draw curved magnetic field lines looping around the pipe, not random stars.; Add a clear downward arrow inside the pipe to show current direction.; Make the 'नया क्षेत्र' label larger and place it nex
+20:43:56 [parallel] scene 5 score 8.0 | Add a visible field line or glow between the magnet and coil to show the 'new field' resisting.; Make the upward blue arrow on the coil larger and more prominent to clearly show it being pushed up.; A
+20:43:56 [parallel] scene 6 score 7.0 | Add a small hand icon or arrow above the magnet to visualize the 'invisible hand' stopping it.; Make the downward motion blur or trail more distinct to clearly show the slowing action.; Increase the v
+20:43:57 #49 ended | HTTP 200 | 1.3 s | 428 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.3 | first output after (s): 0.9 | finish reason: stop | usage: {'queue_time': 0.66489908, 'prompt_tokens': 974, 'prompt_time': 0.105898649, 'completion_tokens': 97, 'completion_time': 0.476643176, 'total_tokens': 1071, 'total_time': 0.582541825} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '90', 'x-ratelimit-remaining-tokens': '5605', 'x-ratelimit-reset-requests': '2h24m0s', 'x-ratelimit-reset-tokens': '17.962s', 'x-request-id': 'req_01mb4b3y1fefwad83aqkd1jzqn'}
+----- #49 REPLY -----
+{"score": 7, "fixes": ["Add motion blur or speed lines to the magnet in the final frame to emphasize the fast fall.", "Make the magnet's position in the middle frame clearly lower than in the start frame to show the drop.", "Remove the Hindi text 'तेज़ गिरना' from the screen to avoid clutter and reliance on narration.", "Increase the vertical distance the magnet travels between frames to make the 'fast fall' more obvious."]}
+
+20:43:57 #49 accepted | picture review: {"score": 7, "fixes": ["Add motion blur or speed lines to the magnet in the final frame to emphasize the fast fall.", "Make the magnet's position in the middle frame clearly lower than in the start frame to show the drop.", "Remove the Hindi text 'तेज़ गिरना' from the screen to avoid
+20:43:57 [parallel] scene 7 score 7.0 | Add motion blur or speed lines to the magnet in the final frame to emphasize the fast fall.; Make the magnet's position in the middle frame clearly lower than in the start frame to show the drop.; Rem
+20:43:57 [parallel] scene 8 score 7.0 | Add motion lines behind the magnet in the first two frames to show it is moving.; Make the magnet clearly separate from the coil in the final frame to emphasize it is not stuck.; Add a small gap or bo
+20:43:57 [parallel] scene 9 score 4.0 | Make the copper pipe clearly visible around the magnet in all frames.; Show the magnet falling through the pipe to demonstrate the effect.; Remove the magnet from the character's chest in the first fr
+20:43:57 [parallel] 0 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:43:57 #50 sent | scene 1 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #50 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #50 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+
+SCENE 1 of 9
+Narration: चुंबक पाइप में फंसता नहीं, फिर भी धीमा गिरता है।
+Viewer must understand: चुंबक पाइप की दीवारों को छुए बिना अंदर से नीचे गिरता है, पर सामान्य से धीमी गति से।
+What happens: चुंबक पाइप के शीर्ष से शुरू होता है और दीवारों को छुए बिना नीचे फिसलता है, पर सामान्य से धीमी गति से।
+Labels: ["धीमा गिरना"]
+Before it: none
+After it: पाइप के अंदर चुंबक के चारों ओर एक अदृश्य ब्रेकिंग बल सक्रिय है।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 1 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Make the magnet a vertical cylinder to fit inside the pipe.; Show the magnet centered within the pipe, not overlapping the walls.; Position the magnet at different heights in each frame to show falling.; Remove the magnet from resting on the table in the final frame.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:43:57 [parallel] 8 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:43:57 [parallel] 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+20:43:57 #51 sent | scene 9 rewrite | nvidia | key 2 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #51 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #51 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'day'})
+A.who('boy',x,y,scale)  boy in shirt | at scale 1 it is 128x352px, reaching 344px above and 8px below the given y
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+
+SCENE 9 of 9
+Narration: घर पर strong magnet और तांबे का पाइप लेकर आजमाइए।
+Viewer must understand: घर पर मज़बूत चुंबक और तांबे के पाइप से यह प्रयोग आजमाया जा सकता है।
+What happens: लड़का पाइप को सीधा पकड़ता है और उसमें चुंबक डालकर धीमी गिरावट देखता है।
+Labels: ["आजमाइए"]
+Before it: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Make the copper pipe clearly visible around the magnet in all frames.; Show the magnet falling through the pipe to demonstrate the effect.; Remove the magnet from the character's chest in the first frame.; Ensure the pipe is a distinct, recognizable object, not just a background element.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:43:57 #52 sent | scene 4 rewrite | nvidia | key 3 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #52 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #52 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('microview',{time:'day'})
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+
+SCENE 4 of 9
+Narration: यह current एक नया चुंबकीय क्षेत्र बनाती है।
+Viewer must understand: इस धारा से पाइप के चारों ओर एक नया चुंबकीय क्षेत्र पैदा होता है।
+What happens: धारा के साथ पाइप की सतह से चमकती किरणें बाहर फैलती हैं, जो नए चुंबकीय क्षेत्र को दर्शाती हैं।
+Labels: ["नया क्षेत्र"]
+Before it: गिरते चुंबक की वजह से पाइप की दीवार में बिजली का प्रवाह (धारा) शुरू हो जाता है।
+After it: यह नया क्षेत्र चुंबक के नीचे आने का विरोध करता है, जिससे वह ऊपर की ओर धकेला जाता है।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 6 of 10. Problems: Draw curved magnetic field lines looping around the pipe, not random stars.; Add a clear downward arrow inside the pipe to show current direction.; Make the 'नया क्षेत्र' label larger and place it next to the field lines.; Show field lines growing in density from frame 1 to 3 to indicate buildup.. Keep what works and fix these:
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.35));
+const spread=T.ease(T.seg(p,0.35,0.75));
+const labelK=T.ease(T.seg(p,0.70,0.90));
+const sway=H.lerp(-6,6,(Math.sin(t*2)+1)/2);
+const lift=H.lerp(-4,4,(Math.sin(t*3)+1)/2);
+const cx=540+sway;
+const cy=850+lift;
+const pipeScale=1.7;
+const currentColor='#B87333';
+const fieldColor='#CD7F32';
+const leftX=455;
+const rightX=625;
+const topY=510;
+const bottomY=1190;
+const innerRadius=30;
+const outerBase=40;
+const outerAdd=80;
+A.bg('microview',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(cx,cy,pipeScale,t);
+T.arrow(cx,topY,cx,bottomY,appear,currentColor,6);
+A.fx('sparkle',{x:cx,y:cy,k:appear,color:currentColor,radius:innerRadius});
+A.fx('sparkle',{x:leftX,y:cy,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:rightX,y:cy,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:cx,y:topY,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:cx,y:bottomY,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+T.label('नया क्षेत्र',cx,360,labelK,'#FFFFFF','#000000');
+
+20:43:57 #50 ended | HTTP 404 | 0.1 s | 0 reply characters | finish: None
+HTTP status: 404 | seconds: 0.1 | reply headers: {'X-Request-Id': '8f99abac-9017-4bbe-b141-aa89fcf1b8dd'}
+----- #50 REPLY -----
+{"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account '[LONG_TOKEN]' is not found"}
+
+20:43:57 [parallel] 0: HTTP 404 | {"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account 'lPRt8daE
+20:43:57 #51 ended | HTTP 404 | 0.2 s | 0 reply characters | finish: None
+HTTP status: 404 | seconds: 0.2 | reply headers: {'X-Request-Id': '472a7248-2fe6-4a41-83b9-38fe007e8826'}
+----- #51 REPLY -----
+{"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account '[LONG_TOKEN]' is not found"}
+
+20:43:57 [parallel] 8: HTTP 404 | {"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account '9Y7X1_-A
+20:43:57 #52 ended | HTTP 404 | 0.2 s | 0 reply characters | finish: None
+HTTP status: 404 | seconds: 0.2 | reply headers: {'X-Request-Id': '1b94f46a-0f0b-4053-a668-3c6a7d4904ac'}
+----- #52 REPLY -----
+{"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account '[LONG_TOKEN]' is not found"}
+
+20:43:57 [parallel] 3: HTTP 404 | {"status":404,"title":"Not Found","detail":"Function id 'b300b2c8-f52e-40c2-aa0c-6a55fd5e50e1' version 'null': Specified function in account 'b0RmfAKE
+20:44:02 [parallel] 3 | z-ai/glm-5.3-flash
+20:44:02 #53 sent | scene 4 rewrite | nvidia | key 1 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #53 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #53 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('microview',{time:'day'})
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+A.fx('sparkle',{..})  twinkling sparkles around x,y; {radius}
+
+SCENE 4 of 9
+Narration: यह current एक नया चुंबकीय क्षेत्र बनाती है।
+Viewer must understand: इस धारा से पाइप के चारों ओर एक नया चुंबकीय क्षेत्र पैदा होता है।
+What happens: धारा के साथ पाइप की सतह से चमकती किरणें बाहर फैलती हैं, जो नए चुंबकीय क्षेत्र को दर्शाती हैं।
+Labels: ["नया क्षेत्र"]
+Before it: गिरते चुंबक की वजह से पाइप की दीवार में बिजली का प्रवाह (धारा) शुरू हो जाता है।
+After it: यह नया क्षेत्र चुंबक के नीचे आने का विरोध करता है, जिससे वह ऊपर की ओर धकेला जाता है।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 4 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 6 of 10. Problems: Draw curved magnetic field lines looping around the pipe, not random stars.; Add a clear downward arrow inside the pipe to show current direction.; Make the 'नया क्षेत्र' label larger and place it next to the field lines.; Show field lines growing in density from frame 1 to 3 to indicate buildup.. Keep what works and fix these:
+const T=H.T;
+const appear=T.ease(T.seg(p,0.0,0.35));
+const spread=T.ease(T.seg(p,0.35,0.75));
+const labelK=T.ease(T.seg(p,0.70,0.90));
+const sway=H.lerp(-6,6,(Math.sin(t*2)+1)/2);
+const lift=H.lerp(-4,4,(Math.sin(t*3)+1)/2);
+const cx=540+sway;
+const cy=850+lift;
+const pipeScale=1.7;
+const currentColor='#B87333';
+const fieldColor='#CD7F32';
+const leftX=455;
+const rightX=625;
+const topY=510;
+const bottomY=1190;
+const innerRadius=30;
+const outerBase=40;
+const outerAdd=80;
+A.bg('microview',{time:'day'});
+A.cam('push',p,0.5);
+K.copper_pipe(cx,cy,pipeScale,t);
+T.arrow(cx,topY,cx,bottomY,appear,currentColor,6);
+A.fx('sparkle',{x:cx,y:cy,k:appear,color:currentColor,radius:innerRadius});
+A.fx('sparkle',{x:leftX,y:cy,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:rightX,y:cy,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:cx,y:topY,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+A.fx('sparkle',{x:cx,y:bottomY,k:spread,color:fieldColor,radius:outerBase+spread*outerAdd});
+T.label('नया क्षेत्र',cx,360,labelK,'#FFFFFF','#000000');
+
+20:44:07 [parallel] 8 | z-ai/glm-5.3-flash
+20:44:07 [parallel] 0 | z-ai/glm-5.3-flash
+20:44:07 #54 sent | scene 9 rewrite | nvidia | key 2 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #54 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #54 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('room',{time:'day'})
+A.who('boy',x,y,scale)  boy in shirt | at scale 1 it is 128x352px, reaching 344px above and 8px below the given y
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+
+SCENE 9 of 9
+Narration: घर पर strong magnet और तांबे का पाइप लेकर आजमाइए।
+Viewer must understand: घर पर मज़बूत चुंबक और तांबे के पाइप से यह प्रयोग आजमाया जा सकता है।
+What happens: लड़का पाइप को सीधा पकड़ता है और उसमें चुंबक डालकर धीमी गिरावट देखता है।
+Labels: ["आजमाइए"]
+Before it: तांबा चुंबक पर ब्रेक तो लगाता है, पर उससे चिपकता नहीं।
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 9 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Make the copper pipe clearly visible around the magnet in all frames.; Show the magnet falling through the pipe to demonstrate the effect.; Remove the magnet from the character's chest in the first frame.; Ensure the pipe is a distinct, recognizable object, not just a background element.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:44:07 #55 sent | scene 1 rewrite | nvidia | key 3 | z-ai/glm-5.3-flash
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #55 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+----- #55 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('lab',{time:'day'})
+K.bar_magnet(x,y,scale,t)  centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole, faint magnetic field lines around it
+K.copper_pipe(x,y,scale,t)  centred at x,y, about 400px at scale 1: vertical hollow copper tube, reddish-brown metallic, open at both ends, slightly reflective
+
+SCENE 1 of 9
+Narration: चुंबक पाइप में फंसता नहीं, फिर भी धीमा गिरता है।
+Viewer must understand: चुंबक पाइप की दीवारों को छुए बिना अंदर से नीचे गिरता है, पर सामान्य से धीमी गति से।
+What happens: चुंबक पाइप के शीर्ष से शुरू होता है और दीवारों को छुए बिना नीचे फिसलता है, पर सामान्य से धीमी गति से।
+Labels: ["धीमा गिरना"]
+Before it: none
+After it: पाइप के अंदर चुंबक के चारों ओर एक अदृश्य ब्रेकिंग बल सक्रिय है।
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- A title covers y 230..620 in this scene: put no label or face there; labels go near y=1330.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 1 ===, the code, the line === END ===. No code fences.
+
+A director saw the frames of an earlier attempt and scored it 4 of 10. Problems: Make the magnet a vertical cylinder to fit inside the pipe.; Show the magnet centered within the pipe, not overlapping the walls.; Position the magnet at different heights in each frame to show falling.; Remove the magnet from resting on the table in the final frame.. Start again with a simpler, clearer picture: fewer things, each bigger.
+
+20:48:58 #55 ended | HTTP 200 | 290.9 s | 801 reply characters | finish: stop
+HTTP status: 200 | seconds: 290.9 | first output after (s): 58.4 | finish reason: stop | reply headers: {'X-Request-Id': 'd05922d7-39cf-40ad-8c73-d635c1b16913'}
+----- #55 REPLY -----
+=== SCENE 1 ===
+const T = H.T;
+const pipeX = 540;
+const pipeY = 960;
+const pipeS = 1.7;
+const magS = 0.65;
+const startY = 580;
+const midY = 780;
+const endY = 1120;
+const dropIn = T.ease(T.seg(p, 0, 0.18));
+const slide = T.ease(T.seg(p, 0.18, 0.9));
+const my = H.lerp(H.lerp(startY, midY, dropIn), endY, slide);
+const mx = pipeX + 3 * Math.sin(t * 2.5);
+const mrot = Math.PI / 2 + 0.02 * Math.sin(t * 2);
+const arrowK = A.step(p, 0.2, 0.9);
+const tagK = A.step(p, 0.3, 0.5);
+const labelK = A.step(p, 0.6, 0.8);
+A.bg('lab', {time:'day'});
+A.cam('push', p, 0.5);
+K.copper_pipe(pipeX, pipeY, pipeS, t);
+T.at(mx, my, magS, mrot, () => K.bar_magnet(0, 0, 1, t));
+T.arrow(830, 720, 830, 1080, arrowK, '#475569', 10);
+T.label('बिना छुए', 250, 1330, tagK);
+T.label('धीमा गिरना', 790, 1330, labelK);
+=== END ===
+----- #55 THINKING -----
+Let me think about this scene carefully.
+
+Scene 1 of 9: A bar magnet (cylindrical, vertical) falls slowly through a copper pipe without touching the walls. The viewer must understand: magnet falls inside the pipe, centered, not touching walls, slower than normal.
+
+Key requirements:
+- Canvas 1080x1920
+- Title covers y 230..620 — no labels or faces there
+- Labels near y=1330, size 48+, inside x 80..1000
+- Main subject LARGE (500-800px), centered near x=540, y=850
+- Everything inside y 260..1340
+- Objects stand on ground near y=1290 or clearly floating
+- 20-50 lines
+- Use K.copper_pipe and K.bar_magnet
+- The director's notes: magnet should be a vertical cylinder fitting inside the pipe, centered within the pipe (not overlapping walls), at different heights in each frame to show falling, not resting on a table in final frame.
+
+The K.bar_magnet is "centred at x,y, about 400px at scale 1: rectangular bar magnet, silver body with red north pole and blue south pole". The director wants a vertical cylinder. Hmm — but we're told to use K.bar_magnet. The director's note says "Make the magnet a vertical cylinder to fit inside the pipe." Since K.bar_magnet draws a rectangular bar, maybe we can rotate it? T.at(x,y,scale,rot,...) — but K.bar_magnet isn't drawn inside T.at necessarily... Actually we could wrap it: T.at(x, y, scale, rot, () => K.bar_magnet(0,0,1,t)). But the pipe is vertical and hollow; a bar magnet falling inside would be vertical. If K.bar_magnet draws a horizontal bar, rotating it 90 degrees makes it vertical. That satisfies "vertical cylinder" approximately — well, it's still rectangular, but rotated vertical it reads as a bar falling end-on through the pipe. Actually the director note says cylinder — but we only have K.bar_magnet. We can't draw the magnet by hand (rules: never redraw by hand something they draw). So the best we can do is rotate the bar magnet to vertical and scale it so it fits inside the pipe.
+
+Pipe: about 400px at scale 1, vertical hollow tube. So pipe width ~ maybe 120-160px? The pipe is 400px tall at scale 1. If we scale pipe to ~2.2, it's ~880px tall. Magnet at scale 1 is 400px long; rotated vertical, that's 400px tall. Pipe at scale 2.2 is 880px tall — magnet fits inside with room.
+
+Layout: Pipe centered at x=540. Pipe vertical, centred at y... Let's say pipe centred at (540, 880) with scale 2.2 → spans roughly 880-440=440 to 880+440=1320. That's within y 260..1340. Good. Ground near y=1290 — pipe bottom at ~1320 is fine, or we can have the pipe stand on the ground: bottom at 1290, so centred at 1290-440=850. Let's set pipe centre at (540, 850), scale 2.2 → top at 850-440=410, bottom at 850+440=1290. Top at 410 is below the title area? Title covers 230..620. The pipe top at 410 would be inside the title band — but the rule says no label or face there; objects can be there? "A title covers y 230..620 in this scene: put no label or face there". So objects can overlap the title area. Hmm, but visually the title would cover the pipe top. That could be OK — the title overlays. But better to keep the pipe mostly below 620 so it's visible. Let's make pipe span 620..1330: height 710, so scale = 710/400 = 1.775. Centre at (540, 975). Bottom at 1330 — slightly beyond 1340? 1330 < 1340, fine. Ground is 1290 though; pipe bottom at 1330 would be below ground line. Hmm.
+
+Alternative: pipe floating/held? The rule: "People and objects stand on the ground near y=1290 or are clearly floating." A pipe could be held or standing. Let's have the pipe stand on the ground: bottom at ~1300, top at 1300-720=580. Height 720 → scale 1.8. Centre at (540, 940). Top at 580, just above the title bottom 620 — slight overlap of 40px with title band, acceptable since only labels/faces are banned there. Actually maybe keep top at 620 exactly: height = 1300-620 = 680 → scale 1.7. Centre (540, 960). Bottom 1300. Good.
+
+Magnet: vertical, inside pipe. Pipe inner width — unknown exactly, but pipe is "hollow copper tube, open at both ends". The drawn pipe at scale 1 is 400px tall; width maybe ~150px? We don't know. To be safe, draw the magnet smaller: magnet length ~ 300px (scale 0.75 of 400). Rotated vertical via T.at with rot=Math.PI/2.
+
+Wait — K.bar_magnet(x,y,scale,t) centred at x,y. If I call T.at(mx, my, 1, rot, () => K.bar_magnet(0,0,0.75,t)), the rotation happens around the magnet centre. Rotating a horizontal bar by 90° makes it vertical. 
+
+But does T.at support rot? Yes: T.at(x,y,scale,rot,()=>{}).
+
+Magnet motion: starts at top of pipe (above/at the top opening), slides down slowly, ends near bottom but not touching bottom — "clearly floating" at the end, still inside the pipe, not resting on a table. The director said "Remove the magnet from resting on the table in the final frame" — so final frame: magnet still inside pipe, partway down or near bottom but inside, floating.
+
+Timeline (p from 0 to 1):
+- Beat 1 (p 0..0.15): magnet appears above the pipe top, drops into the opening.
+- Beat 2 (p 0.15..0.85): magnet slides down slowly through the pipe (the main slow fall).
+- Beat 3 (p 0.85..1): magnet near lower part, still inside; label "धीमा गिरना" appears.
+
+Magnet y position: start above pipe top: y = 480 (above 620 top). End at y = 1150 (inside pipe, above bottom 1300, floating). Use T.seg with ease... but slow fall should be roughly linear-ish or slightly eased. Actually "slower than normal" — we can't show normal vs slow easily without a comparison. The label "धीमा गिरना" conveys it. Maybe add a small motion cue: faint speed lines? No decoration of random lines. Maybe A.fx('flow')? There's A.fx with names unknown. The example used A.fx('flow',{from,to,k}) and A.fx('tag',{text,x,y,k}). We can use A.fx('tag') for the label? Or T.label. T.label(text,x,y,k,color,background) draws a label with background. Rules: at most 2 labels, size 48+. T.label presumably handles size. Let's use T.label('धीमा गिरना', 540, 1330, k) — near y=1330 as instructed.
+
+Hmm, but labels near y=1330 and pipe bottom at 1300 — label at 1330 might overlap pipe bottom. The label is text with background; pipe bottom edge at 1300, label centred at 1330 would overlap the pipe's bottom. Maybe place label to the side? "labels go near y=1330" and inside x 80..1000. We could put the label at x=540, y=1345? Everything stays inside y 260..1340 — label at 1345 would violate. Hmm, label text baseline vs centre unknown. Let's put the label at (540, 1330) but ensure the pipe bottom is above... Actually if pipe bottom is at 1290 (on ground), label at 1330 sits below the pipe. Ground objects stand near y=1290. Let's set pipe bottom at 1290: top = 1290-680 = 610. Slight overlap with title band (610 < 620) by 10px — negligible, or set height 660 → scale 1.65, top at 630. Let's do scale 1.65: height 660, centre (540, 960), top 630, bottom 1290. 
+
+Magnet: length 400*scale_m. Pipe width unknown; assume pipe drawn width ~ 0.4*400 = 160? To be safe, magnet scale 0.6 → 240px long, and its width maybe 400*0.25=100px at scale 1 → 60px at 0.6. Pipe inner width maybe ~120-140px at scale 1.65 → ~200px. Magnet 60px wide fits centred. Good.
+
+Magnet path: from y=560 (above pipe top 630, so visible above opening) at p=0.08, to y=1160 at p=0.9. Inside pipe: pipe spans 630..1290; magnet centred between 700 and 1180 keeps it inside (magnet half-length 120). End at 1150 → magnet spans 1030..1270, inside pipe (bottom 1290), floating, not touching bottom. 
+
+Actually, "Position the magnet at different heights in each frame to show falling" — continuous motion handles that.
+
+Also show it's centred: magnet x = 540 = pipe centre. Good.
+
+Beats with T.seg:
+- drop = T.ease(T.seg(p, 0.02, 0.18)): magnet moves from above (y=480) into pipe top (y=700).
+- fall = T.seg(p, 0.18, 0.88): slow slide from 700 to 1150. Maybe linear-ish with slight ease: T.ease makes it decelerate at end — actually slow at the end fits "slow fall" (eddy braking increases near... whatever). Use mild easing: k = T.seg(p,.18,.88); y = H.lerp(700,1150,k) — linear. Or T.ease for smoothness. The narration: falls slowly. Linear constant slow speed reads well. I'll use T.ease for smooth start/stop.
+
+Idle motion: slight sway? Magnet swaying inside pipe might look like touching walls. Small horizontal bob: x = 540 + 4*Math.sin(t*2)? Rules: no Math.random; Math.sin is fine. Small idle motion with t — maybe the field lines from K.bar_magnet animate with t already (K takes t). Also maybe a subtle scale pulse. Keep it simple: tiny x wobble ±3px.
+
+Also show "without touching walls": maybe a faint gap highlight? Could add A.fx('flow') arrows showing eddy currents? The next scene covers the braking force ("After it: अदृश्य ब्रेकिंग बल"). This scene: just the slow fall. Maybe a small down-arrow beside the pipe showing slow motion: T.arrow(820, 700, 820, 1000, k, color, width) with the label. That helps: an arrow indicating downward slow movement. T.arrow(x1,y1,x2,y2,k,color,width). Place at x=830 (right of pipe), from y 750 to 1050, appearing during the fall. That's a supporting element, not random decoration — it communicates motion. Good.
+
+Second label? Only one label given: ["धीमा गिरना"]. Keep one label.
+
+Camera: A.cam('push', p, 0.5) after bg. The example used that. Push slowly zooms in — fine.
+
+Background: A.bg('lab', {time:'day'}).
+
+Also maybe a small clock or speed comparison? Keep it simple per director: "simpler, clearer picture: fewer things, each bigger."
+
+Make things bigger: pipe scale bigger. Let's maximize: pipe from y=620 to y=1300 → height 680 → scale 1.7. Top at 620 exactly at title edge — fine. Centre (540, 960). Let me use scale 1.7, centre (540, 960): top = 960 - 200*1.7 = 960-340 = 620. Bottom = 1300. Ground 1290 — pipe bottom 1300 slightly below ground line; acceptable? "stand on the ground near y=1290" — 1300 is near. OK.
+
+Magnet bigger: scale 0.7 → 280px long, half 140. Inside pipe: from y=690 (top area, spans 550..830 — top 550 is above pipe top 620, meaning it's sticking out of the opening — that's fine at start, it's entering). Hmm, at start magnet above pipe: y=500 (spans 360..640) — that's in the title band but objects allowed. Actually starting above the pipe and dropping in is clearer. Start y=470, end y=1140 (spans 1000..1280, inside pipe, 20px above bottom). 
+
+Path: 
+- Phase A (p 0..0.15): fall from 470 to 700 (entering) — T.ease.
+- Phase B (p 0.15..0.9): slow slide 700 → 1140.
+Combine: y = H.lerp(470, 700, T.ease(T.seg(p,0,.15))) + then... simpler: piecewise:
+
+const enter = T.ease(T.seg(p, 0, 0.15));
+const slide = T.ease(T.seg(p, 0.15, 0.9));
+const my = enter < 1 ? H.lerp(470, 700, enter) : H.lerp(700, 1140, slide);
+
+Or compute both and blend: my = H.lerp(H.lerp(470,700,enter), 1140, slide)? At p=0.15, enter=1 → 700; slide=0 → H.lerp(700,1140,0)=700. Continuous. So my = H.lerp(H.lerp(470, 700, enter), 1140, slide). Nice, single expression.
+
+Magnet rotation: Math.PI/2 to make it vertical. T.at(mx, my, 1, Math.PI/2, () => K.bar_magnet(0, 0, 0.7, t)).
+
+Wait — does T.at scale apply to the inner draw? T.at(x,y,scale,rot,fn) — presumably sets transform: translate, scale, rotate, then fn draws in local coords. So K.bar_magnet(0,0,0.7,t) inside T.at(mx,my,1,rot,...) gives magnet centred at (mx,my) with scale 0.7 and rotated. Good.
+
+Hmm, but does rotation order matter (scale then rotate)? Either way, uniform scale commutes with rotation. Fine.
+
+Arrow: appears during slide: const ak = A.step(p, 0.2, 0.35); T.arrow(830, 760, 830, 1060, ak, '#c2410c', 10). Color: maybe a warm accent. Or use a neutral like '#0f766e'. Copper pipe is reddish-brown; arrow in dark teal/slate for contrast: '#334155'. Let's pick '#b45309'? That's close to copper color. Use '#1d4ed8'? Magnet poles are red/blue. Arrow indicating slow downward motion — maybe gray-blue '#475569'. Fine.
+
+Also maybe a second small arrow or "slow" indicator: a small turtle? No — fewer things. One arrow is enough. Actually, to show "slower than normal", could show a comparison: a ghost arrow fast vs actual slow? Overcomplicating. The label says "धीमा गिरना" (slow falling). Good enough.
+
+Label: T.label('धीमा गिरना', 540, 1330, A.step(p, 0.55, 0.75)). Wait, y=1330 — inside 260..1340. Pipe bottom at 1300; label background might overlap pipe bottom slightly. T.label draws text with background; centred at (540,1330) — background box maybe 60px tall → spans 1300..1360. Overlaps pipe bottom edge by 0px (pipe ends 1300). Text at 1330 baseline... acceptable. Alternatively place label at (540, 1335)? Keep 1330.
+
+Hmm, actually maybe put the label to the left of the arrow at same height? The instruction: "labels go near y=1330". So (540, 1330) it is. But the arrow at x=830 spans y 760..1060 — no conflict.
+
+Wait — also check: does the label overlap the pipe? Pipe spans x roughly 540±(width/2). Pipe width at scale 1.7: unknown, maybe ~170*1.7 ≈ 290 → x 395..685. Label at y 1330 is below pipe bottom 1300. OK.
+
+Ground: A.bg('lab') presumably draws its own ground. Objects: pipe stands on ground.
+
+Idle motion with t: 
+- Magnet slight wobble: mx = 540 + 3*Math.sin(t*3). Hmm, wobble might suggest touching walls. Maybe vertical subtle? No — falling motion is enough; K.bar_magnet's field lines animate with t. Add a gentle bob to the arrow? Maybe the arrow's k pulses. Or add a subtle scale breathing to nothing... The rule says "Small idle motion with t." The magnet wobble of ±3px inside a ~200px wide pipe gap is safe and shows it's not touching (stays centred-ish). Actually to emphasize NOT touching, keep wobble tiny (±3) so gap remains visible. Or skip wobble and rely on K's t animation. I'll add tiny wobble.
+
+Also, maybe show a faint "gap" ring? No.
+
+Count lines: aim ~20-30 lines.
+
+Let me also double check "Never redraw by hand something they draw" — we use K for pipe and magnet. Good.
+
+Camera: A.cam('push', p, 0.5) — pushes in over the scene. With push, content scales up around centre? Fine.
+
+One more consideration: the magnet entering from above the pipe at p=0 — at p=0 the frame already shows magnet at y=470 (above pipe, in title zone). Title covers 230..620 — the magnet at 470 would be behind/under the title text. Slightly awkward but shows "starts at top". Maybe start at y=560 so it's just above the opening (620), mostly visible below title. Magnet half-length 140: at y=560 spans 420..700 — top part under title. Hmm. Start at y=600: spans 460..740. The visible part below 620 is the bottom half. As it drops it emerges. That's fine — "starts at the top of the pipe".
+
+Actually let's start slightly above: y=540 at p=0. By p=0.15 it's at 700 (fully inside top: spans 560..840 — wait 700±140 = 560..840; pipe top 620, so top 60px sticks out — still entering). Let me adjust: at end of enter phase, magnet fully inside: my=780 (spans 640..920, inside 620..1300). Then slide from 780 to 1140.
+
+Revised: enter: 540 → 780 over p 0..0.18; slide: 780 → 1140 over p 0.18..0.9.
+
+Check final: magnet spans 1000..1280; pipe bottom 1300; gap 20px — floating, not resting. Good. Also not touching walls (centred x=540).
+
+Arrow timing: appear p 0.25..0.4, stays until end? T.arrow with k — probably k controls draw progress (0..1 grows the arrow). Keep k = A.step(p, .25, .45) so it stays fully drawn after 0.45.
+
+Maybe also a second beat: small "speed" ticks? Skip.
+
+Label timing: A.step(p, .5, .7).
+
+Let me also think about whether the pipe being drawn "centred at x,y" with scale 1.7 and the magnet drawn after (on top). Draw order: pipe first, then magnet? If pipe is drawn as a tube with visible opening, the magnet inside should be drawn... if pipe is drawn as outline (hollow, open ends), drawing magnet after pipe puts magnet on top — visible through the "hollow". If the pipe is drawn solid, the magnet would be hidden. Since it's "hollow copper tube, open at both ends", likely drawn as a tube shape where interior is visible or it's just the tube walls. Safest: draw pipe first, then magnet on top — magnet appears inside. If the pipe interior is opaque, magnet on top still reads as inside because it's within the pipe's x-range and moves vertically. I'll draw pipe, then magnet.
+
+Alternatively draw magnet first then pipe — risk magnet hidden. Pipe first, magnet second.
+
+Hmm, but if pipe is drawn with visible side walls only (like two vertical bars + ellipses at ends), magnet on top works perfectly.
+
+Code:
+
+=== SCENE 1 ===
+const T=H.T;
+const enter=T.ease(T.seg(p,0,.18));
+const slide=T.ease(T.seg(p,.18,.9));
+const my=H.lerp(H.lerp(540,780,enter),1140,slide);
+const mx=540+3*Math.sin(t*2.5);
+const ak=A.step(p,.25,.45);
+const lk=A.step(p,.55,.75);
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,960,1.7,t);
+T.at(mx,my,1,Math.PI/2,()=>K.bar_magnet(0,0,.7,t));
+T.arrow(830,760,830,1060,ak,'#475569',10);
+T.label('धीमा गिरना',540,1330,lk);
+=== END ===
+
+That's ~11 lines. Rules say 20 to 50 lines. Hmm — "20 to 50 lines" — need at least 20 lines. Let me expand meaningfully without adding clutter.
+
+Add:
+- A second supporting element? "At most two supporting items, smaller, not covering it." Supporting items could be: the arrow (fx-like) and maybe a small clock/timer showing slow? Or a feather? Keep to: arrow + maybe a second arrow (before/after speed comparison)? 
+
+Ideas to enrich while staying clear:
+1. Beat titles via A.fx('tag') like the example: A.fx('tag',{text:'पाइप के अंदर',...}) — but labels limited to 2, size 48+. A.fx('tag') is an fx, maybe counts as label? Risky. The example scene used A.fx('tag') plus presumably T.label elsewhere. The rule "At most 2 labels of 1 to 3 words, size 48 or more" — I'll treat T.label and fx tag both as labels. Use just one label total to be safe. Actually two allowed: "धीमा गिरना" is the given label. Could add "बिना छुए" (without touching) as second label — that reinforces the key understanding (falls inside without touching walls). Two labels: "बिना छुए" near the pipe top area? Labels must be near y=1330 per title rule ("labels go near y=1330"). Both at y≈1330 would overlap each other — "never on each other". Place them side by side: x=300 and x=760, both y=1330. Pipe spans x 395..685 at bottom... label at x=300 (box maybe 80..480?) could overlap pipe bottom corner. Hmm.
+
+Alternative: stagger times: first label "बिना छुए" appears early then fades? T.label k probably fades in; may not fade out. If both stay, side-by-side: "बिना छुए" at x=250, "धीमा गिरना" at x=790. Widths: "बिना छुए" ~4 chars ≈ 200px at size 48 → box ~240 wide → spans 130..370. "धीमा गिरना" ~10 chars ≈ 400px → spans 590..990. Pipe bottom at x 395..685, y up to 1300. Label boxes at y 1330 (spans ~1300..1360) — the "धीमा गिरना" box left edge 590 overlaps pipe x-range but pipe ends at y=1300, label starts 1300. Borderline touch. Probably fine.
+
+Hmm, but is "बिना छुए" needed? The viewer must understand: falls inside without touching walls, slower than normal. The visual (magnet centred in pipe, gap visible) plus label "धीमा गिरना". A second label "बिना छुए" clarifies the no-touch part. I think two labels side by side is good. But wait — the given Labels list is ["धीमा गिरना"] — maybe only use the given label. The rules say "At most 2 labels" — adding one is allowed. The example added 'हर छुअन' via fx tag beyond any list. I'll add the second one; it strengthens sound-off comprehension.
+
+Actually, let me reconsider placement: put "बिना छुए" with a small pointer near the gap between magnet and wall? That would be at y~900 mid-pipe — but labels must go near y=1330 (because title occupies 230..620; mid-pipe labels would sit on the pipe). Rule says "labels go near y=1330". So both at bottom. OK side-by-side.
+
+Hmm wait, maybe better: one label "धीमा गिरना" centred at 540,1330 as given, and use the arrow to convey the rest. Simpler = better per director. But 20-line minimum forces some richness. Let me structure with clear beats and a few more elements:
+
+Additional ideas:
+- Speed comparison: two small arrows on the right: a long fast arrow (ghost, faded) labelled? No label space. Could draw a faded long arrow (normal speed) and a solid short arrow (actual slow) — visual comparison without words. T.arrow twice: one faded gray long (from 800,700 to 800,1150) with low opacity? T.arrow has no opacity param. Color choice can fake fade: light gray '#cbd5e1'. Then solid short arrow '#334155' from 870,760 to 870,950? Two arrows side by side might confuse.
+
+Simpler: one arrow that grows downward slowly during the slide — its slow growth mirrors the slow fall. T.arrow(830,720,830,1080,ak,...) where ak = A.step(p,.2,.9) grows gradually over the whole fall — the arrow extends at the same slow rate. That's elegant: arrow length progress tied to fall progress. And a small clock? A.thing('clock'?) — unknown name; risky. Skip.
+
+- Sparkle/whoosh fx at entry: A.fx('poof')? unknown names. The example used 'flow' and 'tag'. 'flow' with from/to — could show subtle flow lines around magnet indicating induced currents — but that's scene 2's content ("अदृश्य ब्रेकिंग बल" comes after). Keep it out or minimal. Actually a faint hint is fine but the "After it" says the braking force is introduced next. So avoid.
+
+- Entry beat: when magnet drops in (p 0..0.18), maybe a small fx at the pipe mouth: A.fx('ring',{x:540,y:630,k:...})? Unknown. Skip risky fx names; only reuse 'flow' and 'tag' patterns? 'tag' as second label — I could use A.fx('tag',{text:'बिना छुए',x:250,y:1330,k}) like the example. That matches library usage shown. But is 'tag' a label? In the example it's used like a caption. I'll count it as the second label. Fine.
+
+Let me also add subtle vertical guide: none.
+
+Line count: need 20+. I can write each statement on its own line and declare variables individually. Let me draft ~24 lines:
+
+=== SCENE 1 ===
+const T=H.T;
+const dropIn=T.ease(T.seg(p,0,.18));
+const slide=T.seg(p,.18,.9);
+const slideE=T.ease(slide);
+const startY=540;
+const midY=780;
+const endY=1140;
+const my=H.lerp(H.lerp(startY,midY,dropIn),endY,slideE);
+const mx=540+3*Math.sin(t*2.5);
+const arrowK=A.step(p,.2,.9);
+const tagK=A.step(p,.5,.68);
+const labelK=A.step(p,.58,.78);
+A.bg('lab',{time:'day'});
+A.cam('push',p,.5);
+K.copper_pipe(540,960,1.7,t);
+T.at(mx,my,1,Math.PI/2,function(){K.bar_magnet(0,0,.7,t);});
+T.arrow(830,720,830,1080,arrowK,'#475569',10);
+A.fx('tag',{text:'बिना छुए',x:250,y:1330,k:tagK});
+T.label('धीमा गिरना',790,1330,labelK);
+=== END ===
+
+That's 17 lines. Need 20+. Add more:
+
+- Separate declarations for pipe params: const pipeX=540, pipeY=960, pipeS=1.7; (as separate lines)
+- Magnet params: const magS=.7;
+- Arrow coords as consts.
+- Maybe an entry "pop": scale of magnet pops via T.back when entering: const pop=T.back(T.seg(p,0,.12)); scale = .7*(0.8+0.2*pop)? T.back(k) gives overshoot pop. Could apply to magnet scale at entry: magScale = H.lerp(.5,.7,T.back(dropIn))? Overshoot on scale as it appears. Hmm, magnet is visible from p=0 though. Maybe magnet starts small above and pops to size? Weird physically. Skip.
+
+- Add a second beat marker: at p~0.5, a brief highlight ring around magnet? No.
+
+- Idle motion: also bob the arrow? The arrow grows with fall; add slight pulse: width 10+2*Math.sin(t*3)? Width param accepts number; fine.
+
+- Add ground shadow under pipe? bg handles ground.
+
+- Add a small "start" cue: at p 0..0.1, magnet above pipe with a tiny wobble — already.
+

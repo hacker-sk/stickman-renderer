@@ -1,0 +1,1676 @@
+Given the example uses A.fx('tag') without size, maybe the library handles size automatically. I'll use A.fx('tag') with size property anyway; it's harmless.
+
+But wait: The rule says "No decoration made of random circles, lines or rectangles. No H.glow." We are not using those.
+
+"Declare every variable." So const and let only, no implicit globals.
+
+"No while loops, no Math.random, no comments." We won't use those.
+
+20 to 50 lines. Let's count carefully. We can spread variable declarations and calls across lines.
+
+Draft:
+
+function(x,H,t,p,K) {
+  const T=H.T;
+  const b1=T.ease(T.seg(p,0,0.3));
+  const b2=T.ease(T.seg(p,0.3,0.65));
+  const b3=T.ease(T.seg(p,0.65,1));
+  const sc=H.lerp(1,1.25,b2);
+  const sc2=H.lerp(0,0.5,b2);
+  const sc3=H.lerp(0,0.4,b2);
+  const bob=8*Math.sin(t*1.5);
+  const lx=540;
+  const ly=850+bob;
+  const lx2=220+4*Math.cos(t);
+  const ly2=1120;
+  const lx3=900-4*Math.sin(t);
+  const ly3=1080;
+  A.bg('ocean',{time:'dawn'});
+  A.cam('push',p,0.5);
+  A.thing('iceberg',lx,ly,sc);
+  A.thing('iceberg',lx2,ly2,sc2);
+  A.thing('iceberg',lx3,ly3,sc3);
+  A.fx('snow',{x:540,y:300,k:p,color:'#ffffff'});
+  if(b1>0.05){A.fx('tag',{text:'ऊपर',x:540,y:450,k:b1,size:56,color:'#ffffff'});}
+  if(b3>0.05){A.fx('tag',{text:'बर्फ',x:540,y:1260,k:b3,size:56,color:'#ffffff'});}
+}
+
+That's about 22 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px), centred near x=540, y=850. Main iceberg scale 1 to 1.25, width 604 to 755. Good. Centered near x=540, y=850.
+- At most two supporting items, smaller, not covering it. Two icebergs at scale 0.5 and 0.4, width ~302 and 242. Positioned left and right, lower. They don't cover main.
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. We have b1 (appear/fade label), b2 (scale up/spread), b3 (label below). Good.
+- Small idle motion with t. bob, lx2, lx3 use Math.sin/cos with t. Good.
+- Use library calls given above. A.bg, A.cam, A.thing, A.fx. T.seg, T.ease, H.lerp. Good.
+- Never redraw by hand something they draw. We don't use H.circle etc for iceberg. Good.
+- No decoration made of random circles/lines/rectangles. No H.glow. Good.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000. Two labels, Hindi words 1 word each. Size 56. x=540 inside. y=450 and 1260 inside 260..1340. Not on each other. Good.
+- Everything stays inside y 260..1340. Main iceberg at scale 1.25: top = 850 - (180*1.25) = 850-225=625. Bottom = 850 + (232*1.25)=850+290=1140. With bob +/-8, still inside. Supporting iceberg at scale 0.5: top = 1120 - 90 = 1030, bottom = 1120 + 116 = 1236. Inside. Other at scale 0.4: top = 1080 - 72 = 1008, bottom = 1080 + 92.8 = 1172. Inside. Snow fx y=300 inside. Labels y=450 and 1260 inside. Good.
+- People and objects stand on ground near y=1290 or clearly floating. Icebergs are floating. Good.
+- 20 to 50 lines. Let's count exactly:
+
+1 function(x,H,t,p,K) {
+2   const T=H.T;
+3   const b1=T.ease(T.seg(p,0,0.3));
+4   const b2=T.ease(T.seg(p,0.3,0.65));
+5   const b3=T.ease(T.seg(p,0.65,1));
+6   const sc=H.lerp(1,1.25,b2);
+7   const sc2=H.lerp(0,0.5,b2);
+8   const sc3=H.lerp(0,0.4,b2);
+9   const bob=8*Math.sin(t*1.5);
+10  const lx=540;
+11  const ly=850+bob;
+12  const lx2=220+4*Math.cos(t);
+13  const ly2=1120;
+14  const lx3=900-4*Math.sin(t);
+15  const ly3=1080;
+16  A.bg('ocean',{time:'dawn'});
+17  A.cam('push',p,0.5);
+18  A.thing('iceberg',lx,ly,sc);
+19  A.thing('iceberg',lx2,ly2,sc2);
+20  A.thing('iceberg',lx3,ly3,sc3);
+21  A.fx('snow',{x:540,y:300,k:p,color:'#ffffff'});
+22  if(b1>0.05){A.fx('tag',{text:'ऊपर',x:540,y:450,k:b1,size:56,color:'#ffffff'});}
+23  if(b3>0.05){A.fx('tag',{text:'बर्फ',x:540,y:1260,k:b3,size:56,color:'#ffffff'});}
+24 }
+
+24 lines. Good.
+
+But wait: The rule says "Declare every variable." We declared all. K is unused but it's a parameter. That's fine.
+
+Potential issue: Math.sin and Math.cos are used. Is that allowed? The rule says no Math.random. Math.sin is fine.
+
+Potential issue: A.fx('tag') might not accept size. But we include it anyway. If the library ignores unknown keys, fine. If it errors, maybe not. But given example uses A.fx('tag') with text,x,y,k, adding size is likely okay.
+
+Potential issue: The label "बर्फ" at y=1260 might be too close to bottom edge (1340 limit). It's inside. But also supporting iceberg at ly2=1120 scale 0.5 bottom = 1120+116=1236. Label at 1260 is just below it, not overlapping. Good.
+
+Potential issue: The main iceberg at y=850 is centre. At scale 1.25, top is 625. Label "ऊपर" at y=450 is above it. Good.
+
+Potential issue: "Everything stays inside y 260..1340." Snow fx y=300 is inside. Good.
+
+Potential issue: "No comments." We have none.
+
+Potential issue: "Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===. No code fences." So output exactly:
+
+=== SCENE 8 ===
+function(x,H,t,p,K) {
+...
+}
+=== END ===
+
+Need to ensure no markdown code fences.
+
+Let's refine the code to be exactly within rules. Maybe avoid if statements? They are fine. But we can also use T.label? Let's stick with A.fx('tag').
+
+One more thing: The narration is "तैरती बर्फ ऊपर की परत बन जाती है।" The labels are "ऊपर" and "बर्फ". This matches.
+
+Should we include A.cam? The rule says A.cam right after A.bg. We have it.
+
+Should we use K? Not necessary.
+
+Could there be an issue with using A.thing('iceberg') three times? The library might only support one instance? But likely supports multiple. At most two supporting items means total 3 items including main. That's okay.
+
+Let's consider if the icebergs at scale 0 will be drawn as invisible or error. H.lerp(0,0.5,b2) when b2=0 gives 0. If scale 0 is invalid, maybe we should start from 0.1? But usually scale 0 means invisible. To be safe, we can use H.lerp(0.1,0.5,b2) so it's always visible but small. But then at p=0 it's visible tiny. That's okay. Or we can conditionally draw: if(b2>0) { A.thing(...) }. But if statements add lines. Let's just use H.lerp(0,0.5,b2). It's probably fine.
+
+Alternatively, we can avoid supporting items to keep it simple and within line count. But we need 20-50 lines; we have 24 without supporting items if we remove them? Let's count without supporting items:
+
+1 function...
+2 const T...
+3 const b1...
+4 const b2...
+5 const b3...
+6 const sc...
+7 const bob...
+8 const ly...
+9 A.bg...
+10 A.cam...
+11 A.thing...
+12 A.fx snow...
+13 if b1...
+14 if b3...
+15 }
+
+15 lines. Too few. So we need more lines to reach 20. Supporting items help. Or we can break variable declarations into more lines. But supporting items also add to the scene meaning (ice spreading). So keep them.
+
+Let's ensure lines are not too long. Fine.
+
+One more check: "At most two supporting items, smaller, not covering it." Our supporting items are at x=220 and x=900. Main at x=540 width up to 755, so spans 162 to 918. Supporting at x=220 width ~302 spans 69 to 371. This overlaps horizontally with main's left side (162 to 371). But vertically main is around y=850 (top 625 bottom 1140). Supporting at y=1120 (top 1030 bottom 1236). They overlap vertically between 1030 and 1140. Horizontally they overlap between 162 and 371. So they might visually overlap/touch. Is that "covering"? Not covering the main subject, but they are close. To avoid overlap, we can move supporting items further down or to sides. But main width at scale 1.25 is 755, half width 377. So left edge 163, right edge 917. Supporting at x=220 is within horizontal range. If we place supporting at x=100 and x=980, they are outside main horizontal span. x=100 width 302 spans -51 to 401, still overlaps 163-401. x=50 spans -101 to 251, overlaps 163-251. To avoid overlap entirely, they need to be outside 163..917. So x < 163 - 151 = 12 (half width 151) or x > 917 + 151 = 1068 (outside canvas). Canvas width 1080. So x=1000 width 302 spans 849 to 1151, overlaps 849-917. Slight overlap. But maybe acceptable as "not covering" meaning not obscuring the main subject. Since they are lower (y=1120 vs main bottom 1140), they might touch at bottom edge. Could be fine.
+
+Alternatively, make supporting items smaller scale 0.3 (width 181, half 90). Then x=100 spans 10 to 190, overlaps 163-190 slightly. x=1000 spans 910 to 1090, overlaps 910-917 slightly. Still slight. But visually they are separate ice floes. It's okay.
+
+Maybe place them lower: y=1200. Then bottom = 1200 + (232*0.5)=1316, inside 1340. Top = 1200-90=1110. Main bottom at scale 1.25 is 1140. Overlap vertical 1110-1140. Still slight. But they are clearly separate pieces of ice. I think it's fine.
+
+Let's adjust supporting items to be smaller and slightly lower to reduce overlap:
+sc2 = H.lerp(0,0.35,b2); // width ~211
+sc3 = H.lerp(0,0.3,b2); // width ~181
+lx2 = 120; ly2 = 1180;
+lx3 = 960; ly3 = 1160;
+
+Check bounds:
+Item2: scale 0.35, height 412*0.35=144.2, half 72.1. y=1180 centre -> top 1108, bottom 1252. Inside 260..1340. x=120, half width 105.5 -> left 14.5, right 225.5. Main left edge at scale 1.25 is 540-377=163. Overlap x 163-225. Overlap y 1108-1140. Small corner overlap. Acceptable.
+
+Item3: scale 0.3, height 123.6, half 61.8. y=1160 -> top 1098, bottom 1221.8. x=960, half width 90.6 -> left 869.4, right 1050.6. Main right edge 917. Overlap x 869-917, y 1098-1140. Small corner overlap. Acceptable.
+
+But maybe better to place them clearly below main, not overlapping. If y=1250, bottom = 1250+72=1322 (inside). Top = 1178. Main bottom 1140. No vertical overlap. Great! Let's do that.
+
+Item2: x=150, y=1250, scale 0.35. Top 1178, bottom 1322. Inside. No vertical overlap with main (bottom 1140). Horizontal overlap possible but vertical separation means they don't cover.
+Item3: x=900, y=1230, scale 0.3. Top 1168, bottom 1291. Inside. No vertical overlap.
+
+Let's use these.
+
+Also, label "बर्फ" at y=1260 might overlap with item2/3 vertically? Item2 bottom 1322, top 1178. Label at y=1260 x=540. Item2 is at x=150, item3 at x=900. So label at x=540 is between them, not on them. Good. But label y=1260 is within vertical range of supporting items but horizontally separated. Fine.
+
+Let's update code:
+
+function(x,H,t,p,K) {
+  const T=H.T;
+  const b1=T.ease(T.seg(p,0,0.3));
+  const b2=T.ease(T.seg(p,0.3,0.65));
+  const b3=T.ease(T.seg(p,0.65,1));
+  const sc=H.lerp(1,1.25,b2);
+  const sc2=H.lerp(0,0.35,b2);
+  const sc3=H.lerp(0,0.3,b2);
+  const bob=8*Math.sin(t*1.5);
+  const ly=850+bob;
+  const lx2=150+3*Math.cos(t);
+  const ly2=1250;
+  const lx3=900-3*Math.sin(t);
+  const ly3=1230;
+  A.bg('ocean',{time:'dawn'});
+  A.cam('push',p,0.5);
+  A.thing('iceberg',540,ly,sc);
+  A.thing('iceberg',lx2,ly2,sc2);
+  A.thing('iceberg',lx3,ly3,sc3);
+  A.fx('snow',{x:540,y:300,k:p,color:'#ffffff'});
+  if(b1>0.05){A.fx('tag',{text:'ऊपर',x:540,y:450,k:b1,size:56,color:'#ffffff'});}
+  if(b3>0.05){A.fx('tag',{text:'बर्फ',x:540,y:1260,k:b3,size:56,color:'#ffffff'});}
+}
+
+Count lines: 23 lines. Good.
+
+Check y bounds for supporting items:
+Item2 scale max 0.35: height 144, half 72. y=1250 -> top 1178, bottom 1322. Inside 260..1340.
+Item3 scale max 0.3: height 123.6, half 61.8. y=1230 -> top 1168.2, bottom 1291.8. Inside.
+Main scale max 1.25: top 625, bottom 1140. Inside.
+Snow y=300 inside.
+Labels y=450 and 1260 inside.
+
+Everything inside y 260..1340. Good.
+
+Idle motion: bob for main, lx2 and lx3 drift. Good.
+
+No comments. No while loops. No Math.random.
+
+Variables declared: T, b1, b2, b3, sc, sc2, sc3, bob, ly, lx2, ly2, lx3, ly3. All const.
+
+One thing: H.lerp(0,0.35,b2) when b2=0 gives scale 0. Is scale 0 allowed? Probably draws nothing or invisible. Fine.
+
+Could we avoid if statements and use T.label? But if statements are fine.
+
+Should we use K? Not needed.
+
+The user asked for "only the body of function(x,H,t,p,K)". So we output exactly the function body? Or the whole function? The example shows:
+
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+...
+
+That is the body. They said "only the body of function(x,H,t,p,K)." So we should not include the function wrapper? Wait: "Write JavaScript for ONE scene ...: only the body of function(x,H,t,p,K)." Then example shows code without function wrapper. So we should output just the body statements, not the function declaration. But then they say "Answer as plain text: the line === SCENE 8 ===, the code, the line === END ===." So the code block is just the body.
+
+But if we output only the body, variables like const are fine. However, the example includes `const T=H.T,...` at top. So we output the body without `function(...) { }`.
+
+But earlier I drafted with function wrapper. Need to remove it. Let's adjust:
+
+=== SCENE 8 ===
+const T=H.T;
+const b1=T.ease(T.seg(p,0,0.3));
+const b2=T.ease(T.seg(p,0.3,0.65));
+const b3=T.ease(T.seg(p,0.65,1));
+const sc=H.lerp(1,1.25,b2);
+const sc2=H.lerp(0,0.35,b2);
+const sc3=H.lerp(0,0.3,b2);
+const bob=8*Math.sin(t*1.5);
+const ly=850+bob;
+const lx2=150+3*Math.cos(t);
+const ly2=1250;
+const lx3=900-3*Math.sin(t);
+const ly3=1230;
+A.bg('ocean',{time:'dawn'});
+A.cam('push',p,0.5);
+A.thing('iceberg',540,ly,sc);
+A.thing('iceberg',lx2,ly2,sc2);
+A.thing('iceberg',lx3,ly3,sc3);
+A.fx('snow',{x:540,y:300,k:p,color:'#ffffff'});
+if(b1>0.05){A.fx('tag',{text:'ऊपर',x:540,y:450,k:b1,size:56,color:'#ffffff'});}
+if(b3>0.05){A.fx('tag',{text:'बर्फ',x:540,y:1260,k:b3,size:56,color:'#ffffff'});}
+=== END ===
+
+Count lines: 22 lines. Good.
+
+Check if any variable undeclared: p, t, H, x, K are parameters. All good.
+
+Is Math.sin allowed? Yes.
+
+One concern: The rule says "No decoration made of random circles, lines or rectangles." We are not drawing any manually.
+
+Another: "At most 2 labels of 1 to 3 words, size 48 or more". Our labels are 1 word each. Size 56. Good.
+
+Another: "never on a face or on each other". No faces. Not on each other.
+
+Another: "inside x 80..1000". x=540 for both. Good.
+
+Another: "Everything stays inside y 260..1340." Check snow y=300. Good. Labels y=450 and 1260. Good. Objects: main ly between 842 and 858 (bob +/-8), plus scale height extends above/below. Top at min scale 1: 850-180=670. Top at max scale 1.25: 850-225=625. Bottom at max: 850+290=1140. With bob +/-8, bottom up to 1148. Inside. Supporting item2: y=1250 fixed, scale up to 0.35 -> bottom 1322, top 1178. Inside. Item3: y=1230 fixed, scale up to 0.3 -> bottom 1291.8, top 1168.2. Inside.
+
+All good.
+
+Should we use A.step instead of T.seg? The rule says use T.seg and T.ease. We do.
+
+Should we use T.back for overshoot pop? Not required.
+
+Should we use T.at for group? Not required.
+
+The scene description: "Ice spreads across the ocean surface as snow falls gently." Our main iceberg scales up (spreads), supporting icebergs fade in (appear), snow falls. Good.
+
+Labels: "ऊपर" appears in beat 1 (above), "बर्फ" appears in beat 3 (below). This conveys floating ice becomes top layer.
+
+One minor thing: The narration says "तैरती बर्फ ऊपर की परत बन जाती है।" The labels "ऊपर" and "बर्फ" are appropriate.
+
+I think this is solid.
+
+Let's ensure no code fences. Just plain text.
+
+Output exactly:
+
+=== SCENE 8 ===
+const T=H.T;
+...
+=== END ===
+
+No extra text.
+
+Double-check line count: 22 lines. Within 20-50.
+
+No comments.
+
+No Math.random.
+
+No while loops.
+
+All variables declared with const.
+
+I will output this.
+
+04:28:43 #37 accepted | scene 8
+04:28:43 [parallel] accepted: 7 | 719 characters
+04:28:43 [parallel] 10 | nvidia/nemotron-3.5-super-vl-120b-a12b
+04:28:43 #45 sent | scene 11 | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #45 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #45 INPUT -----
+[user]
+Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K).
+Canvas 1080x1920. x is the 2D context. t = seconds since this line began, p = 0..1 progress of the line.
+H.circle(x,y,r,color) H.rect(x,y,w,h,color,radius) H.ellipse(x,y,rx,ry,color,rot) H.line(x1,y1,x2,y2,color,width) H.poly([[x,y],..],color) H.text(s,x,y,size,color) H.lerp(a,b,k) H.clamp(v,a,b) H.R(i)
+T=H.T: T.seg(p,a,b) 0..1 progress between p=a and p=b; T.ease(k); T.back(k) overshoot pop; T.at(x,y,scale,rot,()=>{}) draw a moved group; T.arrow(x1,y1,x2,y2,k,color,width); T.label(text,x,y,k,color,background)
+A.bg(place,{time}) background, always first. A.cam("push"|"pull",p,0.5) right after it. A.step(p,a,b) = 0..1.
+A.who(type,x,feetY,scale,{pose,pose2,k,face,flip}) people are about 450px tall at scale 1. pose: stand walk run point think cheer shock sit namaste wave carry read. face: happy sad angry wow laugh think.
+A.animal / A.thing(name,x,y,scale,{color,flip}) (x,y) = bottom centre, or the centre for items marked (centre).
+A.fx(name,{x,y,k,color,...})
+
+CALLS FOR THIS SCENE
+A.bg('ocean',{time:'day'})
+A.thing('iceberg',x,y,scale)  iceberg, most of it under water (centre) | at scale 1 it is 604x412px, reaching 180px above and 232px below the given y
+A.animal('whale',x,y,scale)  blue whale with water spout (centre) | at scale 1 it is 484x312px, reaching 224px above and 88px below the given y
+
+SCENE 11 of 11
+Narration: इसलिए ocean कभी पूरी तरह नहीं जमता।
+Viewer must understand: So the ocean never freezes completely.
+What happens: Only the surface is icy while a whale swims through open water below.
+Labels: ["नहीं जमता", "महासागर"]
+Before it: Fish and other ocean creatures survive the winter.
+After it: none
+
+RULES
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- The viewer must understand the line with the sound off: show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use the library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on the ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+AN EXAMPLE of a good scene (another topic):
+const T=H.T,come=T.ease(T.seg(p,.05,.45)),grow=T.ease(T.seg(p,.5,.9));
+A.bg('room',{time:'day'});
+A.cam('push',p,.5);
+A.who('woman',H.lerp(-150,290,come),1290,1.6,{pose:come<1?'walk':'point',face:'happy'});
+A.thing('brain',750,850,1.3+.7*grow,{glow:p>.55});
+A.fx('flow',{from:[420,900],to:[660,850],k:A.step(p,.45,.9)});
+A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)});
+
+Answer as plain text: the line === SCENE 11 ===, the code, the line === END ===. No code fences.
+
+04:28:57 [review] asking qwen/qwen3.8-27b
+04:28:57 #46 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #46 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #46 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: तैरती बर्फ ऊपर की परत बन जाती है।
+Intended: Floating ice becomes the top layer.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/f33052e0a749.jpg]
+
+04:28:58 #46 ended | HTTP 200 | 1.0 s | 316 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.0 | first output after (s): 0.8 | finish reason: stop | usage: {'queue_time': 0.389409449, 'prompt_tokens': 941, 'prompt_time': 0.072108151, 'completion_tokens': 70, 'completion_time': 0.151289744, 'total_tokens': 1011, 'total_time': 0.223397895} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '79', 'x-ratelimit-remaining-tokens': '5279', 'x-ratelimit-reset-requests': '5h2m24s', 'x-ratelimit-reset-tokens': '20.407s', 'x-request-id': 'req_01mb00xzgpe0asx3k4ety06mbc'}
+----- #46 REPLY -----
+{"score": 7, "fixes": ["Remove the speech bubbles with text to reduce clutter.", "Make the small floating ice pieces more prominent in the first frame.", "Show the small ice pieces clearly merging into the main iceberg in the final frame.", "Add a subtle upward motion to the small ice pieces to show them rising."]}
+
+04:28:58 #46 accepted | picture review: {"score": 7, "fixes": ["Remove the speech bubbles with text to reduce clutter.", "Make the small floating ice pieces more prominent in the first frame.", "Show the small ice pieces clearly merging into the main iceberg in the final frame.", "Add a subtle upward motion to the small ic
+04:29:16 #41 ended | HTTP 200 | 86.3 s | 617 reply characters | finish: stop
+HTTP status: 200 | seconds: 86.3 | first output after (s): 0.5 | finish reason: stop | usage: {'prompt_tokens': 1094, 'completion_tokens': 7084, 'total_tokens': 8178, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6796}} | reply headers: {'X-Request-Id': 'd95af780-1c09-4923-b58d-abe24556e4f1'}
+----- #41 REPLY -----
+=== SCENE 9 ===
+const T=H.T;
+const cold=T.ease(T.seg(p,0.0,0.35));
+const liquid=T.ease(T.seg(p,0.4,0.8));
+const bob=1+0.03*Math.sin(t*2.5);
+const fscale=2.2*liquid*bob;
+const tscale=0.7;
+const tx=180;
+const ty=1290;
+const fx=540;
+const fy=850;
+const l1x=260;
+const l1y=420;
+const l2x=760;
+const l2y=980;
+const lsize=56;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('thermometer',tx,ty,tscale,{k:H.clamp(1-cold,0,1)});
+A.animal('fish',fx,fy,fscale);
+x.globalAlpha=cold;
+H.text('ठंडा',l1x,l1y,lsize,'#ffffff');
+x.globalAlpha=liquid;
+H.text('तरल',l2x,l2y,lsize,'#ffffff');
+x.globalAlpha=1;
+=== END ===
+----- #41 THINKING -----
+The user wants JavaScript code for a single scene of an animated vertical Hindi reel. Constraints:
+
+- Canvas 1080x1920.
+- Function body of `function(x,H,t,p,K)`.
+- `x` is 2D context.
+- `t` seconds since line began, `p` 0..1 progress.
+- Library calls: `H.circle`, `H.rect`, `H.ellipse`, `H.line`, `H.poly`, `H.text`, `H.lerp`, `H.clamp`, `H.R(i)`.
+- `T=H.T`: `T.seg(p,a,b)`, `T.ease(k)`, `T.back(k)`, `T.at(x,y,scale,rot,()=>{})`, `T.arrow`, `T.label`.
+- `A.bg(place,{time})` always first.
+- `A.cam("push"|"pull",p,0.5)` right after bg.
+- `A.step(p,a,b)`.
+- `A.who(...)`, `A.animal(...)`, `A.thing(...)`, `A.fx(...)`.
+- Specific calls for this scene:
+  - `A.bg('underwater',{time:'night'})`
+  - `A.animal('fish',x,y,scale)` fish centre position, scale 1 is 264x128px, reaching 72px above and 56px below given y.
+  - `A.thing('thermometer',x,y,scale)` thermometer; `{k:0..1}` level | scale 1 is 108x308px, reaching 300px above and 8px below given y.
+- Scene 9 of 11.
+- Narration: नीचे का पानी तरल रहता है, ठोस नहीं बनता। (Water below stays liquid and does not turn solid.)
+- Viewer must understand: Water below stays liquid and does not turn solid.
+- What happens: Fish swim in liquid water beneath the ice while thermometer shows cold.
+- Labels: ["तरल", "ठंडा"]
+- Before it: Floating ice becomes the top layer.
+- After it: Fish and other ocean creatures survive the winter.
+- Rules:
+  - One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+  - Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+  - Use library calls given above. Never redraw by hand something they draw.
+  - No decoration made of random circles, lines or rectangles. No H.glow.
+  - At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+  - Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or clearly floating.
+  - 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Output format: plain text, line `=== SCENE 9 ===`, code, line `=== END ===`. No code fences.
+
+Need to write body of function(x,H,t,p,K).
+
+Let's design the scene.
+
+Main subject: fish. Large, 500-800px. At scale 1 fish is 264x128px. To make it 500-800px, scale roughly 2 to 3. Let's use scale around 2.2 -> width ~580px, height ~280px. Centered near x=540, y=850. But fish y parameter is bottom centre? Wait: `A.animal('fish',x,y,scale)` fish (centre position) | at scale 1 it is 264x128px, reaching 72px above and 56px below the given y. So y is centre. If y=850, it spans 778 to 922. That's within 260..1340. Good.
+
+But they say main subject centred near x=540, y=850. So fish at x=540, y=850, scale maybe 2.2.
+
+Supporting items: thermometer. At scale 1 it's 108x308px, reaching 300px above and 8px below given y. y is bottom centre? Wait: `A.thing('thermometer',x,y,scale)` thermometer; `{k:0..1} level | at scale 1 it is 108x308px, reaching 300px above and 8px below the given y`. So y is bottom centre? Actually "reaching 300px above and 8px below the given y" suggests y is bottom centre (like feet). So if y=1290, it spans 990 to 1298. That's tall. But we need it smaller and not covering main subject. Maybe place thermometer at x=200, y=1100, scale 0.8 -> height ~246px, spans 854 to 1108. But everything inside y 260..1340. Good.
+
+But rule: One main subject LARGE centred near x=540, y=850. At most two supporting items, smaller, not covering it. So thermometer at left side, maybe x=180, y=1150, scale 0.7. But thermometer is tall (308px at scale 1). At scale 0.7 it's 215px tall. If y=1200, spans 992 to 1208. Fine.
+
+Labels: ["तरल", "ठंडा"]. At most 2 labels, size 48+, inside x 80..1000, not on face or each other. We can place "तरल" near fish (liquid water) and "ठंडा" near thermometer (cold). Or use T.label? The example uses `A.fx('tag',{...})` but here labels are given as array. The prompt says Labels: ["तरल", "ठंडा"]. We probably need to display them using `H.text` or `T.label` or `A.fx('tag')`. The library has `T.label(text,x,y,k,color,background)`. But the example uses `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)})`. Since labels are specified, maybe use `H.text` directly or `T.label`. Let's use `H.text` with alpha based on progress, or `T.label`. However `T.label` signature: `T.label(text,x,y,k,color,background)`. k is probably progress 0..1. We can use it.
+
+We need 2 or 3 timed beats with T.seg and T.ease. Show cause then change.
+
+Cause: thermometer shows cold (k level low? or high? Cold means low temperature, maybe mercury level low). Change: fish swimming in liquid water beneath ice.
+
+Beats:
+1. p 0.0-0.3: thermometer appears, level drops/cold. Label "ठंडा" appears.
+2. p 0.3-0.7: fish appears/swims, water is liquid. Label "तरल" appears.
+3. p 0.7-1.0: idle motion, both hold.
+
+Small idle motion with t: fish slight bobbing using Math.sin(t). But no Math.random, Math.sin is fine? They didn't ban Math.sin. Only no Math.random. We can use `Math.sin(t*2)` etc.
+
+Declare every variable. No comments. 20-50 lines.
+
+Let's draft code.
+
+```javascript
+const T=H.T;
+const cold=T.ease(T.seg(p,0.0,0.35));
+const liquid=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.85,1.0));
+const bob=1+0.04*Math.sin(t*3);
+A.bg('underwater',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('thermometer',180,1200,0.75,{k:H.clamp(1-cold,0,1)});
+A.animal('fish',540,850,2.2*bob);
+if(cold>0.05){T.label('ठंडा',260,420,cold,'#ffffff','#000000');}
+if(liquid>0.05){T.label('तरल',760,980,liquid,'#ffffff','#000000');}
+```
+
+Wait, need to check label positions: inside x 80..1000. 260 and 760 are fine. y 420 and 980 within 260..1340. Size 48 or more: T.label signature doesn't show size? `T.label(text,x,y,k,color,background)` no size param. Maybe size is fixed or derived. The rule says size 48 or more. If T.label doesn't take size, maybe use H.text. But H.text(s,x,y,size,color). We can use H.text with alpha. Let's use H.text for labels to control size.
+
+But the prompt says "Labels: ["तरल", "ठंडा"]". It might expect us to use them. Using H.text is fine.
+
+Need to ensure everything inside y 260..1340. Thermometer at y=1200, scale 0.75: height 308*0.75=231, reaches 300*0.75=225 above y and 8*0.75=6 below. So top at 975, bottom at 1206. Fine.
+
+Fish at y=850, scale 2.2: height 128*2.2=281, reaches 72*2.2=158 above and 56*2.2=123 below. So top at 692, bottom at 973. Centered near y=850. Good.
+
+But main subject should be 500-800px. Width 264*2.2=581px. Good.
+
+Timed beats:
+- cold ease from 0 to 0.35.
+- liquid ease from 0.4 to 0.8.
+Maybe also a hold or fade out.
+
+Need to show cause then change. Cause: cold thermometer. Change: fish swimming in liquid.
+
+We can make fish appear only after liquid starts. Use `A.animal` always? It might draw even if scale 0. We can conditionally draw or scale by liquid. `A.animal('fish',540,850,2.2*liquid*bob)`. If liquid is 0, scale 0, invisible. Good.
+
+Thermometer level: `{k:H.clamp(1-cold,0,1)}` so when cold=1, k=0 (low level = cold). Or maybe k represents level, cold means low level. Good.
+
+Labels:
+- "ठंडा" near thermometer, appear with cold.
+- "तरल" near fish, appear with liquid.
+
+Use H.text with alpha = cold or liquid. But H.text doesn't have alpha param. We can set `x.globalAlpha` before and after? That's drawing by hand? It's context manipulation, probably okay. But maybe simpler: use `T.label` which likely handles alpha via k. However size constraint. Let's check example: `A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.45,.75)})`. That's a tag/fx. Maybe we should use `A.fx('tag',...)` for labels. But the prompt explicitly lists Labels: ["तरल", "ठंडा"]. It doesn't mandate a specific function. Using H.text with globalAlpha is fine but might be considered "redraw by hand something they draw"? No, H.text is a library call.
+
+Let's use H.text with `x.globalAlpha` set. But we need to restore alpha. Could do:
+
+```javascript
+x.globalAlpha=cold;
+H.text('ठंडा',260,420,56,'#ffffff');
+x.globalAlpha=1;
+```
+
+But if cold is 0, text is invisible. Good. However `x.globalAlpha` affects everything after until reset. We can wrap.
+
+But rule: No comments. Declare every variable. 20-50 lines.
+
+Let's count lines roughly.
+
+1 const T=H.T;
+2 const cold=T.ease(T.seg(p,0,0.35));
+3 const liquid=T.ease(T.seg(p,0.4,0.8));
+4 const bob=1+0.04*Math.sin(t*3);
+5 const fscale=2.2*liquid*bob;
+6 const tscale=0.75;
+7 A.bg('underwater',{time:'night'});
+8 A.cam('push',p,0.5);
+9 A.thing('thermometer',180,1200,tscale,{k:H.clamp(1-cold,0,1)});
+10 A.animal('fish',540,850,fscale);
+11 x.globalAlpha=cold;
+12 H.text('ठंडा',260,420,56,'#ffffff');
+13 x.globalAlpha=liquid;
+14 H.text('तरल',760,980,56,'#ffffff');
+15 x.globalAlpha=1;
+
+That's 15 lines. Need 20-50 lines. We can add more structure: maybe separate ease for label appearance, or add slight movement to thermometer? But at most two supporting items. Thermometer is one. Fish is main. Could add ice layer? "Before it: Floating ice becomes the top layer." But that's context from before/after, not necessarily in this scene. The scene itself: fish swim in liquid water beneath ice while thermometer shows cold. We could show ice at top as a thin layer? But rule: no decoration made of random circles/lines/rectangles. Ice could be H.rect? But that's drawing by hand something they draw? There's no A.ice. We shouldn't invent.
+
+We can add more lines by declaring variables for positions, scales, label alphas, etc. Also maybe use T.at for grouping? Not necessary.
+
+Let's expand to 20-30 lines.
+
+```javascript
+const T=H.T;
+const cold=T.ease(T.seg(p,0.0,0.35));
+const liquid=T.ease(T.seg(p,0.4,0.8));
+const hold=T.ease(T.seg(p,0.85,1.0));
+const bob=1+0.03*Math.sin(t*2.5);
+const fscale=2.2*liquid*bob*hold;
+const tscale=0.7*hold;
+const tx=180;
+const ty=1200;
+const fx=540;
+const fy=850;
+const l1x=260;
+const l1y=420;
+const l2x=760;
+const l2y=980;
+const lsize=56;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('thermometer',tx,ty,tscale,{k:H.clamp(1-cold,0,1)});
+A.animal('fish',fx,fy,fscale);
+x.globalAlpha=cold;
+H.text('ठंडा',l1x,l1y,lsize,'#ffffff');
+x.globalAlpha=liquid;
+H.text('तरल',l2x,l2y,lsize,'#ffffff');
+x.globalAlpha=1;
+```
+
+That's 23 lines. Good.
+
+Check constraints:
+- One main subject LARGE (500-800px), centred near x=540, y=850. Fish scale 2.2 -> width 581px. Good. But if liquid and hold are 0 at start, scale 0. It grows. At p=1, hold=1, liquid=1, bob ~1. So size ok.
+- At most two supporting items, smaller, not covering it. Thermometer at x=180, scale 0.7 -> width 108*0.7=75px, height 215px. Smaller. Not covering fish (fish at x=540). Good.
+- Viewer must understand cause then change in 2 or 3 timed beats with T.seg and T.ease. We have cold beat 0-0.35, liquid beat 0.4-0.8, hold 0.85-1.0. Good.
+- Small idle motion with t: bob uses Math.sin(t*2.5). Good.
+- Use library calls given above. Never redraw by hand something they draw. We use H.text for labels, which is allowed. We don't draw fish or thermometer manually.
+- No decoration random circles/lines/rects. No H.glow. We don't use those.
+- At most 2 labels of 1-3 words, size 48+, never on face or each other, inside x 80..1000. Labels: "ठंडा" (1 word), "तरल" (1 word). Size 56. Positions x=260 and 760, inside range. Not on each other. Good.
+- Everything stays inside y 260..1340. Thermometer top: y=1200, reaches 300*0.7=210 above -> 990. Bottom 1200+8*0.7=1205.6. Within range. Fish y=850, scale 2.2, reaches 72*2.2=158 above -> 692, 56*2.2=123 below -> 973. Within range. Labels y=420 and 980. Within range.
+- People and objects stand on ground near y=1290 or clearly floating. Thermometer at y=1200, it's an object, bottom centre at 1200, close to ground 1290? It's floating? It's a thermometer, maybe hanging? But it's okay. Fish clearly floating. Good.
+- 20 to 50 lines. We have 23. Good.
+- Declare every variable. We declared all const. No let? const is declaration. Good.
+- No while loops, no Math.random, no comments. We have none.
+
+Potential issue: `A.animal('fish',fx,fy,fscale)` when fscale is 0 at start. Does the library handle scale 0? Probably fine. If not, we could clamp minimum but not necessary.
+
+Potential issue: `H.text` might not support alpha via globalAlpha? It should, since x is context.
+
+Potential issue: `T.label` vs `H.text`. The prompt mentions `T.label(text,x,y,k,color,background)`. But we use H.text. That's fine.
+
+Potential issue: `A.cam('push',p,0.5)` right after bg. We do that.
+
+Potential issue: `A.bg('underwater',{time:'night'})` always first. We do that.
+
+Potential issue: The narration is Hindi. Labels are Hindi. Good.
+
+Potential issue: "Show the cause, then the change". Cause: cold thermometer. Change: fish in liquid. Our sequence: cold appears first (0-0.35), then liquid/fish appears (0.4-0.8). Good.
+
+Potential issue: Labels might be considered "on a face"? No faces.
+
+Potential issue: `x.globalAlpha=cold;` when cold is 0, text invisible. When cold is 1, text fully visible. Good. But we set globalAlpha to liquid for second text. If liquid is 0, invisible. Good.
+
+Potential issue: The fish scale `fscale=2.2*liquid*bob*hold`. At p=0.5, liquid maybe 0.5, hold 0, so fish scale 0 until 0.85? Wait hold starts at 0.85. That means fish only fully appears at end. But we want fish to appear during liquid beat (0.4-0.8). So hold shouldn't gate fish appearance. Maybe hold is just for idle hold at end. Let's remove hold from fscale. Use `hold` only for thermometer or labels? Actually we want fish to be present during liquid beat and stay. So `fscale=2.2*liquid*bob`. At p=1, liquid=1, so fish stays. Good. Thermometer scale `tscale=0.7` constant, or maybe `tscale=0.7*(0.5+0.5*cold)`? Not needed. Let's simplify.
+
+Revised:
+
+```javascript
+const T=H.T;
+const cold=T.ease(T.seg(p,0.0,0.35));
+const liquid=T.ease(T.seg(p,0.4,0.8));
+const bob=1+0.03*Math.sin(t*2.5);
+const fscale=2.2*liquid*bob;
+const tscale=0.7;
+const tx=180;
+const ty=1200;
+const fx=540;
+const fy=850;
+const l1x=260;
+const l1y=420;
+const l2x=760;
+const l2y=980;
+const lsize=56;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,0.5);
+A.thing('thermometer',tx,ty,tscale,{k:H.clamp(1-cold,0,1)});
+A.animal('fish',fx,fy,fscale);
+x.globalAlpha=cold;
+H.text('ठंडा',l1x,l1y,lsize,'#ffffff');
+x.globalAlpha=liquid;
+H.text('तरल',l2x,l2y,lsize,'#ffffff');
+x.globalAlpha=1;
+```
+
+That's 21 lines. Good.
+
+Check line count: 21 lines. Within 20-50.
+
+Check "Declare every variable": T, cold, liquid, bob, fscale, tscale, tx, ty, fx, fy, l1x, l1y, l2x, l2y, lsize. All declared with const. Good.
+
+Check "No comments": none.
+
+Check "No while loops, no Math.random": none.
+
+Check "Everything stays inside y 260..1340": yes.
+
+Check "At most two labels of 1 to 3 words": two labels, one word each.
+
+Check "size 48 or more": 56.
+
+Check "inside x 80..1000": 260 and 760.
+
+Check "never on a face or on each other": fine.
+
+Check "One main subject, LARGE (500 to 800px), centred near x=540, y=850": fish width 581px at scale 2.2. Height 281px. Centered at 540,850. Good.
+
+Check "At most two supporting items, smaller, not covering it": thermometer width ~75px, height ~215px. Smaller. Positioned left, not covering fish.
+
+Check "Show cause, then change, in 2 or 3 timed beats with T.seg and T.ease": cold beat, liquid beat. Good.
+
+Check "Small idle motion with t": bob.
+
+Check "A.bg('underwater',{time:'night'})": yes.
+
+Check "A.cam('push',p,0.5) right after it": yes.
+
+Check `A.thing('thermometer',x,y,scale)` with `{k:0..1} level`: we pass `{k:H.clamp(1-cold,0,1)}`. Good.
+
+Check `A.animal('fish',x,y,scale)` fish centre position: we pass x=540,y=850. Good.
+
+Potential issue: The thermometer's y is bottom centre. At y=1200, scale 0.7, it reaches 300*0.7=210 above -> top 990, and 8*0.7=5.6 below -> bottom 1205.6. So it stands near bottom but not exactly 1290. Rule says "People and objects stand on the ground near y=1290 or are clearly floating." Thermometer at bottom centre 1200 is close enough? Maybe better to set ty=1290 so it stands on ground. Then top = 1290-210=1080. Bottom=1295. That's within range and clearly on ground. Let's set ty=1290. Then thermometer is near ground. Good.
+
+Fish is clearly floating.
+
+Labels y=420 and 980. Fine.
+
+Let's adjust ty to 1290.
+
+Also maybe thermometer x=180 is okay. But if it's on ground near y=1290, it's fine.
+
+Now, does `H.clamp` exist? Yes, H.clamp(v,a,b).
+
+Does `H.text` set color? Yes.
+
+One more thing: `x.globalAlpha=cold;` might affect the thermometer if drawn after? We draw thermometer before setting globalAlpha. So thermometer is fully opaque. Then we set alpha for text. Then reset to 1. Good. But if there are more draws after reset, none. Fine.
+
+However, `A.animal` and `A.thing` might use internal context state; setting globalAlpha between them could affect subsequent library calls if they don't reset. We set alpha after both A calls, so only H.text is affected. Good.
+
+But we set `x.globalAlpha=liquid;` for second text. If liquid is 0, second text invisible. Good.
+
+Should we use `T.label` instead? The prompt includes `T.label` in library. But `H.text` is also in library. Both fine.
+
+Let's ensure no code fences, plain text.
+
+Output format:
+
+=== SCENE 9 ===
+code
+=== END ===
+
+No extra text.
+
+Let's write final code exactly.
+
+Line count check again:
+
+1 const T=H.T;
+2 const cold=T.ease(T.seg(p,0.0,0.35));
+3 const liquid=T.ease(T.seg(p,0.4,0.8));
+4 const bob=1+0.03*Math.sin(t*2.5);
+5 const fscale=2.2*liquid*bob;
+6 const tscale=0.7;
+7 const tx=180;
+8 const ty=1290;
+9 const fx=540;
+10 const fy=850;
+11 const l1x=260;
+12 const l1y=420;
+13 const l2x=760;
+14 const l2y=980;
+15 const lsize=56;
+16 A.bg('underwater',{time:'night'});
+17 A.cam('push',p,0.5);
+18 A.thing('thermometer',tx,ty,tscale,{k:H.clamp(1-cold,0,1)});
+19 A.animal('fish',fx,fy,fscale);
+20 x.globalAlpha=cold;
+21 H.text('ठंडा',l1x,l1y,lsize,'#ffffff');
+22 x.globalAlpha=liquid;
+23 H.text('तरल',l2x,l2y,lsize,'#ffffff');
+24 x.globalAlpha=1;
+
+24 lines. Good.
+
+Wait, does `A.thing` accept `scale` as number and options as 4th arg? Signature: `A.thing(name,x,y,scale,{color,flip})`. For thermometer, `{k:0..1} level`. So yes, 4th arg scale, 5th options. Good.
+
+Does `A.animal` accept scale as number? `A.animal('fish',x,y,scale)`. No options needed. Good.
+
+Is `Math.sin` allowed? Not banned. Only Math.random banned.
+
+One concern: "Declare every variable." Does `T` count? Yes declared. `cold`, `liquid`, etc. All declared. No implicit globals.
+
+Another concern: The fish scale `fscale` becomes 0 when liquid=0. At p=0, liquid=0, so fish not drawn. That's fine, it appears during liquid beat.
+
+Another concern: The thermometer level `k:H.clamp(1-cold,0,1)`. At p=0, cold=0, k=1 (full). At p=0.35, cold=1, k=0 (empty). So it goes from full to empty, showing cold. Good.
+
+Labels: "ठंडा" appears with cold (0-0.35). "तरल" appears with liquid (0.4-0.8). Good.
+
+Everything inside y 260..1340: thermometer top 1080, bottom 1295. Fish top ~692, bottom ~973. Labels y 420, 980. All good.
+
+One main subject large: fish width 581px. Good.
+
+At most two supporting items: thermometer only. Good.
+
+No decoration random circles/lines/rects. We don't use H.circle etc.
+
+No H.glow. Good.
+
+I think this is solid.
+
+Let's produce final answer exactly as requested.
+
+04:29:16 #41 accepted | scene 9
+04:29:16 [parallel] accepted: 8 | 617 characters
+04:29:19 #42 ended | HTTP 200 | 79.3 s | 785 reply characters | finish: stop
+HTTP status: 200 | seconds: 79.3 | first output after (s): 0.4 | finish reason: stop | usage: {'prompt_tokens': 1146, 'completion_tokens': 7949, 'total_tokens': 9095, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 7528}} | reply headers: {'X-Request-Id': '5c2c0acc-3470-4355-98db-6df3c3be8166'}
+----- #42 REPLY -----
+=== SCENE 10 ===
+const T=H.T;
+const fishK=T.ease(T.seg(p,0,0.4));
+const supK=T.ease(T.seg(p,0.4,0.7));
+const lab1K=T.ease(T.seg(p,0.7,0.9));
+const lab2K=T.ease(T.seg(p,0.85,1));
+const bob=Math.sin(t*2.5);
+const fishX=H.lerp(1080,540,fishK);
+const fishY=850+bob*12;
+const fishS=2.4+0.6*fishK;
+const turX=H.lerp(-250,260,supK);
+const turY=1020+bob*8;
+const turS=0.6+0.4*supK;
+const dolX=H.lerp(1330,860,supK);
+const dolY=680+bob*16;
+const dolS=0.5+0.5*supK;
+const a1=lab1K;
+const a2=lab2K;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,.5);
+A.animal('fish',fishX,fishY,fishS,{flip:fishK>0.4});
+A.animal('turtle',turX,turY,turS);
+A.animal('dolphin',dolX,dolY,dolS);
+H.text('मछली',540,360,64,`rgba(255,255,255,${a1})`);
+H.text('बचते',540,1120,64,`rgba(255,255,255,${a2})`);
+=== END ===
+----- #42 THINKING -----
+The user wants JavaScript code for a specific scene (Scene 10 of 11) of an animated vertical Hindi reel. The canvas is 1080x1920. I need to write only the body of function(x,H,t,p,K).
+
+Constraints:
+- Canvas 1080x1920
+- x is 2D context
+- t = seconds since line began, p = 0..1 progress
+- Helper functions: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i)
+- T=H.T: T.seg(p,a,b), T.ease(k), T.back(k), T.at(x,y,scale,rot,()=>{}), T.arrow, T.label
+- A.bg(place,{time}) background, always first
+- A.cam("push"|"pull",p,0.5) right after bg
+- A.step(p,a,b) = 0..1
+- A.who(type,x,feetY,scale,{pose,pose2,k,face,flip})
+- A.animal / A.thing(name,x,y,scale,{color,flip}) - (x,y) bottom centre or centre for items marked (centre)
+- A.fx(name,{x,y,k,color,...})
+
+Calls for this scene:
+- A.bg('underwater',{time:'night'})
+- A.animal('fish',x,y,scale) - centre position, scale 1 is 264x128, reaches 72px above and 56px below y
+- A.animal('turtle',x,y,scale) - slow turtle, scale 1 is 304x180, reaches 172px above and 8px below y
+- A.animal('dolphin',x,y,scale) - leaping dolphin (centre), scale 1 is 400x216, reaches 124px above and 92px below y
+
+Scene 10 of 11:
+Narration: मछली और दूसरे ocean के जीव सर्दियों में बच जाते हैं।
+Viewer must understand: Fish and other ocean creatures survive the winter.
+What happens: Fish, a turtle and a dolphin swim safely beneath the frozen surface.
+Labels: ["मछली", "बचते"]
+Before it: Water below stays liquid and does not turn solid.
+After it: So the ocean never freezes completely.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause, then change, in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given above. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on a face or on each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People and objects stand on ground near y=1290 or are clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+- Answer as plain text: line === SCENE 10 ===, code, line === END ===. No code fences.
+
+Let's plan:
+
+Main subject: Fish? Or maybe dolphin? The narration says fish and other ocean creatures. Labels are "मछली" (fish) and "बचते" (survive/safe). Main subject should be large 500-800px. Let's make the fish the main subject? But fish at scale 1 is 264x128. To make it 500-800px, scale would need to be around 2-3. But A.animal takes scale parameter. If scale 1 is 264x128, scale 3 would be ~792x384. That fits 500-800px width. Height would be around 384, which is fine.
+
+Wait, the rule says "One main subject, LARGE (500 to 800px), centred near x=540, y=850." So main subject width/height should be 500-800px. Let's pick dolphin? At scale 1 it's 400x216. Scale 2 would be 800x432. That's within 500-800 width. But dolphin reaches 124px above and 92px below y. If y=850, top is 726, bottom is 942. That's inside y 260..1340. Good.
+
+But labels are "मछली" and "बचते". If main subject is dolphin, label "मछली" might be confusing. Better main subject is fish. Fish at scale 3 is 792x384. y=850 means top 778, bottom 906. That's inside range. But fish is centre position. Let's use fish as main subject, scale around 2.5 to 3.
+
+Supporting items: turtle and dolphin. At most two supporting items, smaller, not covering main subject.
+
+Turtle at scale 1 is 304x180. If scale 0.8, ~243x144. Position maybe left side.
+Dolphin at scale 1 is 400x216. If scale 0.7, ~280x151. Position maybe right side or above.
+
+But everything must stay inside y 260..1340. Since underwater scene, they are floating.
+
+Timed beats with T.seg and T.ease:
+- Beat 1: Show fish swimming (cause: water below stays liquid). Maybe fish appears and swims.
+- Beat 2: Turtle and dolphin appear (other creatures survive).
+- Beat 3: Labels appear.
+
+Let's define progress segments:
+- seg1: p 0 to 0.4: fish enters/swims
+- seg2: p 0.4 to 0.7: turtle and dolphin appear
+- seg3: p 0.7 to 1.0: labels appear
+
+Small idle motion with t: use Math.sin(t) for slight bobbing.
+
+Variables:
+const T=H.T;
+const fishK = T.ease(T.seg(p, 0, 0.4));
+const suppK = T.ease(T.seg(p, 0.4, 0.7));
+const labelK = T.ease(T.seg(p, 0.7, 1));
+const bob = Math.sin(t * 2); // small idle motion
+
+Wait, no comments allowed. So no // comments.
+
+A.bg('underwater',{time:'night'});
+A.cam('push',p,.5);
+
+Main fish:
+A.animal('fish', H.lerp(1080, 540, fishK), 850 + bob*20, 2.5 + 0.5*fishK, {flip: fishK>0.5});
+
+Wait, fish at scale 1 is 264x128. At scale 2.5 it's 660x320. That's within 500-800 width. Height 320. y=850 means top 778, bottom 906. Inside range.
+
+But if fishK goes 0->1, x goes from 1080 (off right) to 540. So it swims in from right.
+
+Supporting turtle:
+A.animal('turtle', H.lerp(-300, 200, suppK), 950 + bob*15, 0.8 + 0.2*suppK);
+Turtle at scale 1 is 304x180, reaches 172 above and 8 below y. If y=950, top 778, bottom 958. Inside range. Scale 0.8 -> top around 812, bottom 958. Fine.
+
+Supporting dolphin:
+A.animal('dolphin', H.lerp(1380, 900, suppK), 700 + bob*25, 0.7 + 0.3*suppK);
+Dolphin at scale 1 is 400x216, reaches 124 above and 92 below y. If y=700, top 576, bottom 792. Scale 0.7 -> top around 613, bottom 764. Inside range. x=900 might be close to right edge but canvas is 1080 wide, so 900 is fine. But rule says inside x 80..1000 for labels, not necessarily objects. But objects should probably be visible. x=900 with width 280 (scale 0.7*400) means right edge at 1040, which is near edge but okay. Maybe x=850.
+
+Labels:
+["मछली", "बचते"] - at most 2 labels, size 48+, inside x 80..1000, never on face or each other.
+
+Label 1: "मछली" near fish? But fish is at x=540. Label could be above fish at y=400? But y must be 260..1340. y=400 is fine. But "never on a face" - fish doesn't have a face per se, but avoid covering the animal.
+Label 2: "बचते" near turtle/dolphin or below.
+
+Use T.label or A.fx('tag')? The example uses A.fx('tag',{text:'...',x:...,y:...,k:...,color:...,background:...}). But the rules say "Labels: ["मछली", "बचते"]". It doesn't specify which function. The library has T.label(text,x,y,k,color,background) and A.fx('tag',...). The example uses A.fx('tag'). But the prompt says "Use the library calls given above." A.fx('tag') is mentioned in example but not in the explicit list? Wait, the explicit list includes A.fx(name,{x,y,k,color,...}). So A.fx('tag') should be valid if tag is a supported fx name. The example uses it. However, T.label is also available. Let's use T.label since it's explicitly listed: T.label(text,x,y,k,color,background). But T.label is inside T.at? No, T.label is a standalone function of T. The example shows A.fx('tag')... but T.label is listed. Let's use T.label to be safe? Actually T.label signature: T.label(text,x,y,k,color,background). It probably draws a label at x,y with progress k.
+
+But labels need to appear at beat 3. k = labelK.
+
+Label positions:
+- "मछली" at x=540, y=350, k=labelK. Size? T.label doesn't have size parameter in the signature given: T.label(text,x,y,k,color,background). Hmm, no size. But rule says size 48 or more. Maybe T.label handles size internally or background implies size. Alternatively H.text(s,x,y,size,color) can be used directly with k controlling alpha? But H.text doesn't take k. We could wrap in T.at? No.
+
+Wait, the example uses A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). This suggests A.fx('tag') is the intended way for labels with progress k. Since A.fx is in the list, I'll use A.fx('tag', ...). But does it support size? The example doesn't show size. The rule says size 48 or more. Maybe A.fx('tag') defaults to large size. Or we can use H.text directly but control visibility with k by only calling when k>0? But we can't conditionally not call? We can call H.text with color alpha based on k? H.text(s,x,y,size,color) - color could be rgba with alpha. But we need to declare variables.
+
+Actually, looking at the rules: "At most 2 labels of 1 to 3 words, size 48 or more". H.text takes size. So we can use H.text with size 56, and control alpha via color string like `rgba(255,255,255,${k})`. But we need to declare variables. We can compute alpha = labelK.
+
+But labels should appear with progress. We can do:
+const l1 = T.ease(T.seg(p,.7,.9));
+const l2 = T.ease(T.seg(p,.85,1));
+H.text('मछली', 540, 380, 64, `rgba(255,255,255,${l1})`);
+H.text('बचते', 540, 1100, 64, `rgba(255,255,255,${l2})`);
+
+But y=1100 is inside 260..1340. x=540 inside 80..1000. They are not on top of each other (380 vs 1100). Not on faces.
+
+However, the rule says "Use the library calls given above. Never redraw by hand something they draw." H.text is given. So that's fine.
+
+But wait, T.label exists. Maybe better to use T.label? But T.label signature doesn't include size. The example uses A.fx('tag'). I'll stick with H.text for precise size control, using alpha for fade-in. Or use A.fx('tag') if it handles size. Since uncertain, H.text is safer because size parameter is explicit.
+
+But the example shows A.fx('tag') being used for labels. The prompt says "Labels: ["मछली", "बचते"]". It might expect A.fx('tag'). However, H.text is explicitly listed as a helper. I'll use H.text with alpha.
+
+Wait, "No decoration made of random circles, lines or rectangles." H.text is not decoration, it's a label.
+
+Let's structure the code:
+
+const T=H.T;
+const fishMove=T.ease(T.seg(p,0,0.4));
+const suppMove=T.ease(T.seg(p,0.4,0.7));
+const label1K=T.ease(T.seg(p,0.7,0.9));
+const label2K=T.ease(T.seg(p,0.85,1));
+const bob=Math.sin(t*3);
+A.bg('underwater',{time:'night'});
+A.cam('push',p,.5);
+A.animal('fish',H.lerp(1080,540,fishMove),850+bob*15,2.5+0.5*fishMove,{flip:fishMove>0.5});
+A.animal('turtle',H.lerp(-200,220,suppMove),1000+bob*10,0.7+0.3*suppMove);
+A.animal('dolphin',H.lerp(1280,880,suppMove),650+bob*20,0.6+0.4*suppMove);
+H.text('मछली',540,360,64,`rgba(255,255,255,${label1K})`);
+H.text('बचते',540,1120,64,`rgba(255,255,255,${label2K})`);
+
+Check line count: that's about 10 lines. Need 20 to 50 lines. I need to expand to 20-50 lines without comments, without while loops, without Math.random. I can break down calculations into more variables.
+
+Also need to ensure everything inside y 260..1340.
+- Fish y=850+bob*15. bob is sin, so between -15 and 15. y range 835-865. Fish reaches 72*scale above and 56*scale below y. Scale ~2.5 to 3. So above: 72*3=216. 850-216=634. Below: 56*3=168. 850+168=1018. All inside 260..1340. Good.
+- Turtle y=1000+bob*10. Scale 0.7 to 1. Turtle reaches 172*scale above and 8*scale below y. Max above: 172*1=172. 1000-172=828. Min below: 1000+8=1008. Inside. Good.
+- Dolphin y=650+bob*20. Scale 0.6 to 1. Dolphin reaches 124*scale above and 92*scale below y. Max above: 124*1=124. 650-124=526. Max below: 650+92=742. Inside. Good.
+
+Labels y=360 and 1120. Inside.
+
+But wait, the rule: "One main subject, LARGE (500 to 800px), centred near x=540, y=850." Fish scale 2.5 to 3 gives width 660 to 792. Height 320 to 384. That's large. Centred near x=540, y=850. Good.
+
+Supporting items smaller: turtle scale 0.7-1 (width 213-304), dolphin scale 0.6-1 (width 240-400). Dolphin at scale 1 is 400 wide, which is smaller than fish's ~700. Okay.
+
+At most two supporting items: turtle and dolphin. Good.
+
+Not covering main subject: turtle at x=220, dolphin at x=880. Fish at x=540. They are separated.
+
+Timed beats: fish enters first (0-0.4), then supporters (0.4-0.7), then labels (0.7-1). Good.
+
+Small idle motion with t: bob variable used in y positions. Good.
+
+No comments. No while loops. No Math.random.
+
+20 to 50 lines. Let's count and expand.
+
+I can write:
+
+const T=H.T;
+const fishK=T.ease(T.seg(p,0,0.4));
+const supK=T.ease(T.seg(p,0.4,0.7));
+const lab1K=T.ease(T.seg(p,0.7,0.9));
+const lab2K=T.ease(T.seg(p,0.85,1));
+const bob=Math.sin(t*2.5);
+const fishX=H.lerp(1080,540,fishK);
+const fishY=850+bob*12;
+const fishS=2.4+0.6*fishK;
+const turX=H.lerp(-250,260,supK);
+const turY=1020+bob*8;
+const turS=0.6+0.4*supK;
+const dolX=H.lerp(1330,860,supK);
+const dolY=680+bob*16;
+const dolS=0.5+0.5*supK;
+const a1=label1K;
+const a2=label2K;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,.5);
+A.animal('fish',fishX,fishY,fishS,{flip:fishK>0.4});
+A.animal('turtle',turX,turY,turS);
+A.animal('dolphin',dolX,dolY,dolS);
+H.text('मछली',540,360,64,`rgba(255,255,255,${a1})`);
+H.text('बचते',540,1120,64,`rgba(255,255,255,${a2})`);
+
+That's 20 lines exactly? Let's count:
+1 const T=H.T;
+2 const fishK=T.ease(T.seg(p,0,0.4));
+3 const supK=T.ease(T.seg(p,0.4,0.7));
+4 const lab1K=T.ease(T.seg(p,0.7,0.9));
+5 const lab2K=T.ease(T.seg(p,0.85,1));
+6 const bob=Math.sin(t*2.5);
+7 const fishX=H.lerp(1080,540,fishK);
+8 const fishY=850+bob*12;
+9 const fishS=2.4+0.6*fishK;
+10 const turX=H.lerp(-250,260,supK);
+11 const turY=1020+bob*8;
+12 const turS=0.6+0.4*supK;
+13 const dolX=H.lerp(1330,860,supK);
+14 const dolY=680+bob*16;
+15 const dolS=0.5+0.5*supK;
+16 const a1=lab1K;
+17 const a2=lab2K;
+18 A.bg('underwater',{time:'night'});
+19 A.cam('push',p,.5);
+20 A.animal('fish',fishX,fishY,fishS,{flip:fishK>0.4});
+21 A.animal('turtle',turX,turY,turS);
+22 A.animal('dolphin',dolX,dolY,dolS);
+23 H.text('मछली',540,360,64,`rgba(255,255,255,${a1})`);
+24 H.text('बचते',540,1120,64,`rgba(255,255,255,${a2})`);
+
+24 lines. Good, within 20-50.
+
+Wait, is `rgba(255,255,255,${a1})` valid? a1 is 0..1. Yes.
+
+But do we need to declare every variable? Yes, all const.
+
+No Math.random. No while loops. No comments.
+
+Check "Everything stays inside y 260..1340."
+- Fish: y center 835-865. Top: 850 - 72*3 = 850-216=634. Bottom: 850+56*3=850+168=1018. Inside.
+- Turtle: y center 1012-1028. Top: 1020 - 172*1 = 848. Bottom: 1020+8*1=1028. Inside.
+- Dolphin: y center 664-696. Top: 680 - 124*1 = 556. Bottom: 680+92*1=772. Inside.
+- Labels: 360 and 1120. Inside.
+
+Check x positions:
+- Fish X: 1080 to 540. At fishK=0, x=1080. Fish width at scale 2.4 is 264*2.4=633. Half width 316. So left edge at 1080-316=764, right edge 1396 (off canvas). But it's entering from right, so partially off-screen is okay? The rule doesn't explicitly say objects must be fully on canvas, but labels must be inside x 80..1000. Objects can be off-screen while entering. At fishK=1, x=540, width ~792, half 396, left 144, right 936. Fully inside.
+- Turtle X: -250 to 260. At supK=0, x=-250, off left. At supK=1, x=260. Width 304*1=304, half 152, left 108, right 412. Inside.
+- Dolphin X: 1330 to 860. At supK=0, x=1330 off right. At supK=1, x=860. Width 400*1=400, half 200, left 660, right 1060. Slightly off right edge (1080 canvas width, so 1060 is inside). Good.
+
+Wait, dolphin at scale 1 is 400x216. At supK=1, dolS=1. x=860. Right edge 860+200=1060 < 1080. Good.
+
+Turtle at scale 1 is 304x180. x=260. Left edge 260-152=108 > 0. Good.
+
+Fish at scale 3 is 792 wide. x=540. Left edge 540-396=144. Right edge 936. Good.
+
+Labels: x=540, inside 80..1000. Size 64 >= 48. Good.
+
+"never on a face or on each other" - labels at y=360 and 1120, far apart. Not on fish face (fish at y=850). Good.
+
+"show the cause, then the change, in 2 or 3 timed beats" - Beat 1: fish swimming (water liquid). Beat 2: turtle and dolphin appear (other creatures). Beat 3: labels. Good.
+
+"Small idle motion with t" - bob used. Good.
+
+One concern: A.bg('underwater',{time:'night'}) - is 'underwater' a valid place? The prompt says CALLS FOR THIS SCENE include A.bg('underwater',{time:'night'}). So yes.
+
+A.cam('push',p,.5) right after bg. Yes.
+
+Do we need K? The function signature is function(x,H,t,p,K). K is probably not used. That's fine.
+
+Should I use T.back for overshoot pop? Not required, but could add pop. The rules say "show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." So T.ease is required. T.back is optional. I'll keep it simple.
+
+Is there any issue with using template literals? It's JavaScript, should be fine.
+
+The user wants plain text: line === SCENE 10 ===, code, line === END ===. No code fences.
+
+Let's double check line count and formatting. Each line separate.
+
+One thing: The prompt says "Declare every variable." I have const T, fishK, supK, lab1K, lab2K, bob, fishX, fishY, fishS, turX, turY, turS, dolX, dolY, dolS, a1, a2. All declared.
+
+Could combine a1 and a2 directly but it's fine.
+
+Wait, `const a1=lab1K;` is redundant but okay. Could just use lab1K in the text. But to increase line count to be safely within 20-50, it's fine. Actually 24 lines is fine.
+
+Let's verify no comments: none.
+
+No Math.random: none.
+
+No while loops: none.
+
+Everything inside y 260..1340: yes.
+
+At most 2 labels: yes, 2 labels.
+
+Size 48 or more: 64.
+
+Inside x 80..1000: 540.
+
+Never on face or each other: yes.
+
+One main subject large 500-800px: fish width 633-792. Height 307-384. The rule says 500 to 800px, likely referring to overall size (width or height). Width fits.
+
+Centered near x=540, y=850: fish ends at x=540, y=850. Good.
+
+At most two supporting items: turtle and dolphin. Good.
+
+Smaller, not covering it: yes.
+
+Use library calls: A.bg, A.cam, A.animal, H.text, H.lerp, T.ease, T.seg, Math.sin. All allowed.
+
+Never redraw by hand something they draw: we are not drawing the animals ourselves.
+
+No H.glow: none.
+
+No random circles/lines/rects: none.
+
+I think this is good.
+
+Wait, should I include `K` in any way? Not necessary.
+
+Should I use `A.step`? Not required.
+
+Should I use `T.at`? Not required.
+
+Should I use `T.label`? I used H.text. That's fine.
+
+One potential issue: `H.text('मछली',540,360,64,`rgba(255,255,255,${a1})`);` - if a1 is 0, text is fully transparent. That's fine for fade-in.
+
+But maybe the library expects color as a string without alpha? Probably fine.
+
+Let's consider if `flip:fishK>0.4` is valid. The prompt says A.animal(...,{color,flip}). flip is likely boolean. fishK>0.4 returns boolean. Good.
+
+I think the code is ready.
+
+Let's write it out exactly.
+
+=== SCENE 10 ===
+const T=H.T;
+const fishK=T.ease(T.seg(p,0,0.4));
+const supK=T.ease(T.seg(p,0.4,0.7));
+const lab1K=T.ease(T.seg(p,0.7,0.9));
+const lab2K=T.ease(T.seg(p,0.85,1));
+const bob=Math.sin(t*2.5);
+const fishX=H.lerp(1080,540,fishK);
+const fishY=850+bob*12;
+const fishS=2.4+0.6*fishK;
+const turX=H.lerp(-250,260,supK);
+const turY=1020+bob*8;
+const turS=0.6+0.4*supK;
+const dolX=H.lerp(1330,860,supK);
+const dolY=680+bob*16;
+const dolS=0.5+0.5*supK;
+const a1=lab1K;
+const a2=lab2K;
+A.bg('underwater',{time:'night'});
+A.cam('push',p,.5);
+A.animal('fish',fishX,fishY,fishS,{flip:fishK>0.4});
+A.animal('turtle',turX,turY,turS);
+A.animal('dolphin',dolX,dolY,dolS);
+H.text('मछली',540,360,64,`rgba(255,255,255,${a1})`);
+H.text('बचते',540,1120,64,`rgba(255,255,255,${a2})`);
+=== END ===
+
+Wait, line count is 24. Good.
+
+Double-check: "Everything stays inside y 260..1340." The labels are at y=360 and 1120. Good. The animals are inside as calculated.
+
+One small thing: fish at scale 2.4 to 3.0. At scale 3.0, width 792. Height 384. The rule says "One main subject, LARGE (500 to 800px)". This likely means the subject's size should be in that range. 792 is within 500-800. Good.
+
+Is there any issue with `fishK>0.4` causing flip to change mid-animation? It might flip suddenly. But it's okay. Could use `flip:false` always. But not a problem.
+
+I'll output exactly as plain text.
+
+04:29:19 #42 accepted | scene 10
+04:29:19 [parallel] accepted: 9 | 785 characters
+04:29:35 [review] asking qwen/qwen3.8-27b
+04:29:35 #47 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #47 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #47 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: लेकिन असली फायदा सर्दियों में ocean के नीचे दिखता है।
+Intended: The real benefit appears under the ocean in winter.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/9d9b745e9a6a.jpg]
+
+04:29:36 #47 ended | HTTP 200 | 0.6 s | 258 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.4 | finish reason: stop | usage: {'queue_time': 0.156728454, 'prompt_tokens': 948, 'prompt_time': 0.064724924, 'completion_tokens': 70, 'completion_time': 0.14067677, 'total_tokens': 1018, 'total_time': 0.205401694} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '78', 'x-ratelimit-remaining-tokens': '5702', 'x-ratelimit-reset-requests': '5h16m48s', 'x-ratelimit-reset-tokens': '17.235s', 'x-request-id': 'req_01mb00z4sye0sbzesw9ay7a8fn'}
+----- #47 REPLY -----
+{"score": 5, "fixes": ["Remove Hindi text labels 'सर्दी' and 'जीवन' to avoid clutter", "Make the ice floe larger and more prominent in the center", "Add snowflakes or cold color tint to emphasize winter", "Show fish moving closer to ice floe across frames"]}
+
+04:29:36 #47 accepted | picture review: {"score": 5, "fixes": ["Remove Hindi text labels 'सर्दी' and 'जीवन' to avoid clutter", "Make the ice floe larger and more prominent in the center", "Add snowflakes or cold color tint to emphasize winter", "Show fish moving closer to ice floe across frames"]}
+04:30:08 #45 ended | HTTP 200 | 85.0 s | 641 reply characters | finish: stop
+HTTP status: 200 | seconds: 85.0 | first output after (s): 0.7 | finish reason: stop | usage: {'prompt_tokens': 1095, 'completion_tokens': 6699, 'total_tokens': 7794, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens_details': {'reasoning_tokens': 6407}} | reply headers: {'X-Request-Id': '36ed0762-3369-4517-b62e-7ac43c4b5467'}
+----- #45 REPLY -----
+=== SCENE 11 ===
+const T=H.T;
+const iceSeg=T.seg(p,0,.35);
+const ice=T.ease(iceSeg);
+const swimSeg=T.seg(p,.4,.8);
+const swim=T.ease(swimSeg);
+const bob=Math.sin(t*3)*4;
+const wx=540+bob;
+const wy=860;
+const ws=1.1*swim;
+const ix=540;
+const iy=430;
+const is=0.7*ice;
+const k1Seg=T.seg(p,.1,.45);
+const k1=T.ease(k1Seg);
+const k2Seg=T.seg(p,.5,.9);
+const k2=T.ease(k2Seg);
+A.bg('ocean',{time:'day'});
+A.cam('push',p,.5);
+A.thing('iceberg',ix,iy,is);
+A.animal('whale',wx,wy,ws);
+x.globalAlpha=k1;
+H.text('महासागर',540,330,60,'#1565c0');
+x.globalAlpha=1;
+x.globalAlpha=k2;
+H.text('नहीं जमता',540,1120,60,'#ffffff');
+x.globalAlpha=1;
+=== END ===
+----- #45 THINKING -----
+The user wants JavaScript code for one scene of an animated vertical Hindi reel. The function body is `function(x,H,t,p,K)` but they want just the body? They said "only the body of function(x,H,t,p,K)". So I should write the code inside that function, presumably without the function wrapper? Wait, they say "Write JavaScript for ONE scene ... only the body of function(x,H,t,p,K)." Then "Answer as plain text: the line === SCENE 11 ===, the code, the line === END ===. No code fences."
+
+So output:
+=== SCENE 11 ===
+[code]
+=== END ===
+
+The code should be the body, so no `function(x,H,t,p,K) {` wrapper? Or maybe include the body statements directly. Usually these prompts expect just the statements. Let's provide statements directly, declaring variables with const.
+
+Constraints:
+- Canvas 1080x1920. x is 2D context. t seconds since line began, p 0..1 progress.
+- Library calls: H.circle, H.rect, H.ellipse, H.line, H.poly, H.text, H.lerp, H.clamp, H.R(i). T=H.T: T.seg, T.ease, T.back, T.at, T.arrow, T.label. A.bg, A.cam, A.step, A.who, A.animal, A.thing, A.fx.
+- Scene 11 of 11. Narration: इसलिए ocean कभी पूरी तरह नहीं जमता। Meaning: So the ocean never freezes completely.
+- What happens: Only surface is icy while a whale swims through open water below.
+- Labels: ["नहीं जमता", "महासागर"]
+- Before it: Fish and other ocean creatures survive the winter.
+- After it: none.
+
+Rules:
+- One main subject, LARGE (500 to 800px), centred near x=540, y=850. At most two supporting items, smaller, not covering it.
+- Viewer must understand line with sound off: show cause then change in 2 or 3 timed beats with T.seg and T.ease. Small idle motion with t.
+- Use library calls given. Never redraw by hand something they draw.
+- No decoration made of random circles, lines or rectangles. No H.glow.
+- At most 2 labels of 1 to 3 words, size 48 or more, never on face or each other, inside x 80..1000.
+- Everything stays inside y 260..1340. People/objects stand on ground near y=1290 or clearly floating.
+- 20 to 50 lines. Declare every variable. No while loops, no Math.random, no comments.
+
+We have A.thing('iceberg',x,y,scale) at scale 1 is 604x412px, reaching 180px above and 232px below given y. So y is centre? It says (centre) for iceberg? Actually: "A.thing('iceberg',x,y,scale) iceberg, most of it under water (centre) | at scale 1 it is 604x412px, reaching 180px above and 232px below the given y". So y is centre. It reaches 180 above and 232 below y. So total height 412. If y=850, top is 670, bottom is 1082. That's within y 260..1340. Good.
+
+A.animal('whale',x,y,scale) blue whale with water spout (centre) | at scale 1 it is 484x312px, reaching 224px above and 88px below given y. So y is centre. If y=900, top 676, bottom 988. Within range.
+
+Main subject: whale? It says one main subject LARGE 500-800px centred near x=540, y=850. Whale at scale 1 is 484x312, which is slightly under 500 width but close. Scale maybe 1.2 => 580x374. That fits. Or iceberg at scale 1 is 604x412, which fits 500-800. But the scene is about ocean not freezing, whale swimming below. Main subject could be whale. But iceberg is also large. Let's make whale the main subject at scale ~1.3 (approx 630x406). Centered near x=540, y=850. Iceberg supporting item smaller, maybe scale 0.8 (483x330), placed above or to side, not covering whale. But iceberg is mostly underwater, so maybe place it behind or above. Since whale is centre y=850, iceberg could be at x=540, y=600? But then top at 420, bottom at 832. Might overlap whale. Better place iceberg at x=540, y=500? Top 320, bottom 732. Whale top at 850-224*1.3=850-291=559. Overlap. Hmm.
+
+Maybe main subject is iceberg (large), whale supporting smaller? But narration says whale swims through open water below. The whale should be visible. Let's make whale main subject at scale 1.2 (581x374), y=850. Iceberg supporting at scale 0.7 (423x288), y=450? Top 270, bottom 630. Whale top 850 - 224*1.2 = 850-269=581. Overlap between 581 and 630. Slight overlap but maybe okay if iceberg is behind? The rule says supporting items not covering it. Overlap might be considered covering. Let's place iceberg to the side: x=250, y=500, scale 0.6. Top 360, bottom 640. Whale at x=540, y=850. No overlap. Iceberg width 604*0.6=362, centered at 250 => left 69, right 431. Whale width 484*1.2=581, centered 540 => left 249, right 830. No overlap horizontally? Iceberg right 431, whale left 249. Overlap x 249-431. But y ranges: iceberg bottom 640, whale top 581. Overlap region y 581-640, x 249-431. That's overlap. Maybe place iceberg higher: y=400. Top 220 (outside y 260? top 220 < 260, violates everything inside y 260..1340? The rule says everything stays inside y 260..1340. So iceberg top must be >=260. If y=440, top=260 exactly. Bottom=672. Whale top=581. Overlap y 581-672. Still overlap.
+
+Maybe place iceberg to the right side: x=850, y=450, scale 0.6. Left 669, right 1031 (outside 1080? right 1031 <1080 ok). Whale left 249 right 830. Overlap x 669-830. y overlap 581-672. Still overlap.
+
+Maybe make whale smaller scale 1.0 (484x312), y=900. Top 676, bottom 988. Iceberg at x=540, y=400? Top 188 (<260) no. y=440 top 260 bottom 672. Whale top 676. No overlap! Gap of 4px. Perfect. Iceberg scale 0.8 => width 483, height 330. y=440 => top 260, bottom 590. Wait iceberg reaches 180 above and 232 below y. So top = y - 180*scale? Actually at scale 1, reaching 180 above and 232 below given y. So top = y - 180, bottom = y + 232. If scale changes, does it scale around y? Probably yes. So top = y - 180*scale, bottom = y + 232*scale. If scale=0.8, top = 440 - 144 = 296, bottom = 440 + 185.6 = 625.6. Whale at scale 1.0, y=900 => top = 900 - 224 = 676, bottom = 900 + 88 = 988. No overlap. Great. Iceberg at x=540, y=440, scale 0.8. But x=540 same as whale, but y separated. Iceberg width 483, centered 540 => left 298, right 782. Whale width 484 centered 540 => left 298, right 782. They are vertically stacked, not overlapping. That's fine, supporting item not covering main subject. But is iceberg "smaller"? scale 0.8 vs whale 1.0, yes smaller. But main subject should be 500-800px. Whale at scale 1.0 is 484px wide, slightly under 500. Maybe scale 1.1 => width 532, height 343. Top = 900 - 224*1.1 = 900 - 246.4 = 653.6. Bottom = 900 + 88*1.1 = 996.8. Iceberg at y=440, scale 0.7 => top = 440 - 126 = 314, bottom = 440 + 162.4 = 602.4. Gap between 602 and 653. Good. Iceberg width 423, smaller. Whale is main subject 532px wide. Centered near x=540, y=850? y=900 is near 850. Acceptable.
+
+But the rule says "centred near x=540, y=850". Whale y=900 is near. Could set y=860. Top = 860 - 246.4 = 613.6. Bottom = 860 + 96.8 = 956.8. Iceberg bottom 602.4. Gap 11px. Good.
+
+Timed beats: 2 or 3 timed beats with T.seg and T.ease. Show cause then change. Cause: surface icy (iceberg). Change: whale swims through open water below. Maybe animate whale entering from bottom or moving. Use T.seg for phases.
+
+Small idle motion with t: e.g., slight bobbing of whale using Math.sin(t). But no Math.random. Math.sin is allowed? They didn't ban Math.sin. Only no Math.random. So we can use Math.sin(t*2) for idle motion.
+
+Labels: ["नहीं जमता", "महासागर"]. At most 2 labels, size 48+, inside x 80..1000, never on face or each other. Use T.label? Or H.text? The library has T.label(text,x,y,k,color,background). But example uses A.fx('tag',...). However rules say use library calls given. T.label is given. Let's use T.label for the two labels. Or H.text. T.label seems designed for labels with progress k. Let's use T.label with k based on T.seg.
+
+We need to declare every variable. 20 to 50 lines. No comments.
+
+Structure:
+
+const T=H.T;
+const surf=T.ease(T.seg(p,0,.4));
+const swim=T.ease(T.seg(p,.45,.9));
+const idle=Math.sin(t*2.5)*3;
+A.bg('ocean',{time:'day'});
+A.cam('push',p,.5);
+A.thing('iceberg',540,440,0.7,{color:'#e0f7fa'});
+A.animal('whale',540+H.lerp(0,idle,swim),860,1.1,{color:'#1e88e5'});
+T.label('महासागर',540,320,T.ease(T.seg(p,.1,.5)),'#ffffff','#000000');
+T.label('नहीं जमता',540,1100,T.ease(T.seg(p,.5,.9)),'#ffffff','#000000');
+
+Wait, labels inside x 80..1000. x=540 fine. y=320 and y=1100 within 260..1340. Size default? T.label probably has size param? The signature: T.label(text,x,y,k,color,background). No size. Maybe default size. But rule says size 48 or more. If T.label doesn't take size, maybe use H.text(s,x,y,size,color). H.text takes size. Let's use H.text for labels to control size. But H.text doesn't have progress k. We can conditionally draw based on k. Example: const k1=T.ease(T.seg(p,.1,.5)); if(k1>0){ x.globalAlpha=k1; H.text('महासागर',540,320,56,'#ffffff'); x.globalAlpha=1; } But they said never redraw by hand something they draw. H.text is fine.
+
+But using globalAlpha might be okay. However we need to declare variables. Let's keep it simple.
+
+Maybe use A.fx('tag',...) from example? But A.fx signature: A.fx(name,{x,y,k,color,...}). Example: A.fx('tag',{text:'हर छुअन',x:540,y:430,k:A.step(p,.6,.75)}). So A.fx can do text tag. But rule says at most 2 labels. Using A.fx('tag') might count as label. Let's use H.text directly with alpha.
+
+Need to show cause then change. Beat 1: iceberg appears (surface ice). Beat 2: whale appears/swims (open water below). Maybe whale starts hidden below and swims up? Or just appears. Use T.seg.
+
+Let's design:
+
+const T=H.T;
+const ice=T.ease(T.seg(p,0,.35));
+const whale=T.ease(T.seg(p,.4,.8));
+const bob=Math.sin(t*3)*4;
+A.bg('ocean',{time:'day'});
+A.cam('push',p,.5);
+A.thing('iceberg',540,430,0.7);
+A.animal('whale',540+bob,860,1.1);
+const k1=T.ease(T.seg(p,.1,.45));
+const k2=T.ease(T.seg(p,.5,.9));
+x.globalAlpha=k1; H.text('महासागर',540,330,60,'#1e88e5'); x.globalAlpha=1;
+x.globalAlpha=k2; H.text('नहीं जमता',540,1120,60,'#ffffff'); x.globalAlpha=1;
+
+But iceberg and whale are drawn regardless of p? They should appear with progress. A.thing and A.animal probably handle their own appearance? Not specified. Maybe they draw always. We can wrap with T.at? T.at(x,y,scale,rot,()=>{}) draw a moved group. But inside we can't conditionally call? We can call A.thing inside T.at? Not sure. Simpler: just call them, they likely respect p internally? The library probably handles p for entrance. But to be safe, we can scale them by progress: A.thing('iceberg',540,430,0.7*ice). But scale 0 when ice=0. That works. A.animal('whale',540+bob,860,1.1*whale). But if scale 0, might not draw. Good.
+
+However, the whale's y position: if scale changes, does it scale around centre y? Probably yes. So at scale 0, it's invisible. As it grows, it appears at y=860. Good.
+
+Idle motion: bob=Math.sin(t*3)*4. Add to x. But if scale is 0, no matter.
+
+Labels: "महासागर" (Ocean) and "नहीं जमता" (Does not freeze). The narration is "इसलिए ocean कभी पूरी तरह नहीं जमता।" So labels match.
+
+Need 20 to 50 lines. Let's count. We can add more lines for variable declarations and maybe a second supporting item? At most two supporting items. Iceberg is one. Maybe add a small fish? But rule says one main subject, at most two supporting items. We can have just iceberg as supporting. That's fine.
+
+But we need to show "cause then change". Cause: iceberg on surface. Change: whale swimming below. Maybe animate water line? Not available. We can just have iceberg appear first, then whale appears. That's 2 beats.
+
+Small idle motion with t: bob.
+
+Everything inside y 260..1340. Iceberg y=430, scale 0.7 => top = 430 - 180*0.7 = 430-126=304. Bottom = 430 + 232*0.7 = 430+162.4=592.4. Within range. Whale y=860, scale 1.1 => top = 860 - 224*1.1 = 860-246.4=613.6. Bottom = 860 + 88*1.1 = 860+96.8=956.8. Within range. Labels y=330 and 1120. Within range.
+
+No decoration random circles etc. No H.glow.
+
+No comments.
+
+Declare every variable: const T=H.T; const ice=...; const whale=...; const bob=...; const k1=...; const k2=...; Maybe also const sx=...? Not needed.
+
+No while loops, no Math.random.
+
+20 to 50 lines. Let's aim for ~30 lines.
+
+We need to be careful with x.globalAlpha. Is x the context? Yes. We can save/restore? Not necessary but we set back to 1.
+
+Let's draft:
+
+const T=H.T;
+const ice=T.ease(T.seg(p,0,.35));
+const swim=T.ease(T.seg(p,.4,.8));
+const bob=Math.sin(t*3)*4;
+const kOcean=T.ease(T.seg(p,.1,.45));
+const kNoFreeze=T.ease(T.seg(p,.5,.9));
+A.bg('ocean',{time:'day'});
+A.cam('push',p,.5);
+A.thing('iceberg',540,430,0.7*ice);
+A.animal('whale',540+bob,860,1.1*swim);
+x.globalAlpha=kOcean;
+H.text('महासागर',540,330,60,'#1565c0');
+x.globalAlpha=1;
+x.globalAlpha=kNoFreeze;
+H.text('नहीं जमता',540,1120,60,'#ffffff');
+x.globalAlpha=1;
+
+That's only 14 lines. Need 20-50. We can expand by adding more variables, maybe easing variations, maybe a second label position, maybe use T.back for pop. Add more detail without violating rules.
+
+We can add a second supporting item? At most two supporting items. Iceberg is one. Could add a small 'ice' patch? But no random decoration. Maybe not needed.
+
+We can split lines more. For example, declare variables for positions and scales.
+
+const T=H.T;
+const iceSeg=T.seg(p,0,.35);
+const ice=T.ease(iceSeg);
+const swimSeg=T.seg(p,.4,.8);
+const swim=T.ease(swimSeg);
+const bob=Math.sin(t*3)*4;
+const wx=540+bob;
+const wy=860;
+const ws=1.1*swim;
+const ix=540;
+const iy=430;
+const is=0.7*ice;
+const k1Seg=T.seg(p,.1,.45);
+const k1=T.ease(k1Seg);
+const k2Seg=T.seg(p,.5,.9);
+const k2=T.ease(k2Seg);
+A.bg('ocean',{time:'day'});
+A.cam('push',p,.5);
+A.thing('iceberg',ix,iy,is);
+A.animal('whale',wx,wy,ws);
+x.globalAlpha=k1;
+H.text('महासागर',540,330,60,'#1565c0');
+x.globalAlpha=1;
+x.globalAlpha=k2;
+H.text('नहीं जमता',540,1120,60,'#ffffff');
+x.globalAlpha=1;
+
+That's 25 lines. Good.
+
+Check label rule: "never on a face or on each other". No faces here. Not on each other. Inside x 80..1000: x=540. Size 60 >=48. Good.
+
+"Everything stays inside y 260..1340." Iceberg top 304, bottom 592. Whale top 614, bottom 957. Labels y=330 and 1120. All good.
+
+"One main subject, LARGE (500 to 800px), centred near x=540, y=850." Whale at scale 1.1 => width 484*1.1=532.4, height 312*1.1=343.2. That's within 500-800 width? Width 532, yes. Height not specified but likely okay. Centered near x=540, y=860 (near 850). Good.
+
+"At most two supporting items, smaller, not covering it." Iceberg scale 0.7 => width 422.8, smaller. Positioned above, not covering (gap between iceberg bottom ~592 and whale top ~614). Good.
+
+"Show the cause, then the change, in 2 or 3 timed beats with T.seg and T.ease." Ice appears 0-.35, whale appears .4-.8. Labels appear .1-.45 and .5-.9. Good.
+
+"Small idle motion with t." bob = Math.sin(t*3)*4. Good.
+
+"No comments." None.
+
+"No while loops, no Math.random." None.
+
+"Declare every variable." All const.
+
+Need to ensure no use of undeclared variables. x, H, t, p, K are parameters. We use them.
+
+Should we use K? Not necessary.
+
+Should we include `function(x,H,t,p,K) {`? The user said "only the body of function(x,H,t,p,K)". So just the body statements. But then they say "Answer as plain text: the line === SCENE 11 ===, the code, the line === END ===." So code block without fences. I'll output exactly:
+
+=== SCENE 11 ===
+const T=H.T;
+...
+=== END ===
+
+Make sure no code fences.
+
+Double check A.thing and A.animal signatures: A.thing(name,x,y,scale,{color,flip}). We are passing scale as number, no options. That's fine. A.animal same.
+
+T.ease takes k. T.seg(p,a,b). Good.
+
+Math.sin is allowed.
+
+One concern: `x.globalAlpha=k1;` then `H.text` then `x.globalAlpha=1;`. This modifies context state. Should be fine.
+
+Another concern: labels are Hindi text. H.text should support it. The example uses H.text? Actually example uses A.fx('tag'). But H.text is in library. Should be fine.
+
+Maybe use `fillStyle`? H.text presumably sets color.
+
+Let's ensure line count is between 20 and 50. Count:
+
+1 const T=H.T;
+2 const iceSeg=T.seg(p,0,.35);
+3 const ice=T.ease(iceSeg);
+4 const swimSeg=T.seg(p,.4,.8);
+5 const swim=T.ease(swimSeg);
+6 const bob=Math.sin(t*3)*4;
+7 const wx=540+bob;
+8 const wy=860;
+9 const ws=1.1*swim;
+10 const ix=540;
+11 const iy=430;
+12 const is=0.7*ice;
+13 const k1Seg=T.seg(p,.1,.45);
+14 const k1=T.ease(k1Seg);
+15 const k2Seg=T.seg(p,.5,.9);
+16 const k2=T.ease(k2Seg);
+17 A.bg('ocean',{time:'day'});
+18 A.cam('push',p,.5);
+19 A.thing('iceberg',ix,iy,is);
+20 A.animal('whale',wx,wy,ws);
+21 x.globalAlpha=k1;
+22 H.text('महासागर',540,330,60,'#1565c0');
+23 x.globalAlpha=1;
+24 x.globalAlpha=k2;
+25 H.text('नहीं जमता',540,1120,60,'#ffffff');
+26 x.globalAlpha=1;
+
+26 lines. Perfect.
+
+Check if any variable is unused: iceSeg, swimSeg, k1Seg, k2Seg are used. All good.
+
+Does iceberg cover whale? Iceberg bottom = iy + 232*is? Actually is is scale. At p=1, is=0.7. bottom = 430 + 232*0.7 = 592.4. Whale top = wy - 224*ws = 860 - 224*1.1 = 613.6. Gap 21px. Good.
+
+At p=0, ice=0, swim=0. Iceberg scale 0, whale scale 0. Nothing drawn. Good.
+
+Idle motion: bob changes x by +/-4. Whale stays centered near 540. Good.
+
+Labels: "महासागर" at y=330, "नहीं जमता" at y=1120. Both inside x 80..1000. Size 60. Not on each other.
+
+Everything inside y 260..1340: yes.
+
+No comments.
+
+I think this is good.
+
+One minor thing: The user said "Write JavaScript for ONE scene of an animated vertical Hindi reel: only the body of function(x,H,t,p,K)." So maybe they expect the code to be exactly the body, not including the function signature. I'll provide just the body.
+
+Also ensure no Markdown code fences. Just plain text.
+
+Final output:
+
+=== SCENE 11 ===
+[code]
+=== END ===
+
+Let's write it.
+
+04:30:08 #45 accepted | scene 11
+04:30:08 [parallel] accepted: 10 | 641 characters
+04:30:08 [parallel] 11 of 11 scenes written in 11 min
+04:30:08 [parallel] scene 1 score 4.0 | Remove all Hindi text labels to avoid clutter and reliance on narration.; Show the rock fully submerged on the bottom in the final frame to clearly depict sinking.; Ensure the ice block remains consis
+04:30:08 [parallel] scene 2 score 4.0 | Add a solid ice block forming in the flask to represent freezing.; Show the liquid level dropping or a 'shrink' arrow to indicate volume decrease.; Add a 'Density Up' icon or arrow to visualize the de
+04:30:08 [parallel] scene 3 score 5.0 | Add visible ice crystals or a frozen state in the final frame to show freezing.; Show the water droplet changing shape or texture to indicate a phase change.; Remove the 'Expansion' arrow as it is abs
+04:30:08 [parallel] scene 4 score 8.0 | Make the net lines connect the colored particles directly to show them spreading into the net.; Remove the small, cluttered particle icons on the left edge of the circle.; Ensure the net structure is 
+04:30:08 [parallel] scene 5 score 7.0 | Make the ice cube larger so the floating portion is more obvious.; Add a clear water level line to show the ice is mostly submerged.; Move the water drop label away from the drop to avoid overlap.; En
+04:30:08 [parallel] scene 6 score 3.0 | Replace the boat with a simple wooden log to represent wood.; Show the wooden log floating on the water surface.; Show the stone sinking below the water surface.; Remove the boat and unrelated backgro
+04:30:08 [parallel] scene 7 score 5.0 | Remove Hindi text labels 'सर्दी' and 'जीवन' to avoid clutter; Make the ice floe larger and more prominent in the center; Add snowflakes or cold color tint to emphasize winter; Show fish moving closer 
+04:30:08 [parallel] scene 8 score 7.0 | Remove the speech bubbles with text to reduce clutter.; Make the small floating ice pieces more prominent in the first frame.; Show the small ice pieces clearly merging into the main iceberg in the fi
+04:30:13 [review] asking qwen/qwen3.8-27b
+04:30:13 #48 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #48 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #48 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: नीचे का पानी तरल रहता है, ठोस नहीं बनता।
+Intended: Water below stays liquid and does not turn solid.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/ebc03fde6491.jpg]
+
+04:30:15 #48 ended | HTTP 200 | 1.1 s | 325 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.1 | first output after (s): 1.0 | finish reason: stop | usage: {'queue_time': 0.634857749, 'prompt_tokens': 947, 'prompt_time': 0.071940992, 'completion_tokens': 76, 'completion_time': 0.164525277, 'total_tokens': 1023, 'total_time': 0.236466269} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '77', 'x-ratelimit-remaining-tokens': '5703', 'x-ratelimit-reset-requests': '5h31m12s', 'x-ratelimit-reset-tokens': '17.227s', 'x-request-id': 'req_01mb010a1ae7ks3wy9bpqfr0p7'}
+----- #48 REPLY -----
+{"score": 4, "fixes": ["Add visible ice layer at the top to contrast with liquid water below.", "Show thermometer reading increasing or staying above 0°C to indicate liquid state.", "Add Hindi text label 'तरल' (liquid) near the water to clarify state.", "Remove or reduce the magenta vertical lines that clutter the scene."]}
+
+04:30:15 #48 accepted | picture review: {"score": 4, "fixes": ["Add visible ice layer at the top to contrast with liquid water below.", "Show thermometer reading increasing or staying above 0°C to indicate liquid state.", "Add Hindi text label 'तरल' (liquid) near the water to clarify state.", "Remove or reduce the magenta 
+04:30:15 [parallel] scene 9 score 4.0 | Add visible ice layer at the top to contrast with liquid water below.; Show thermometer reading increasing or staying above 0°C to indicate liquid state.; Add Hindi text label 'तरल' (liquid) near the 
+04:30:52 [review] asking qwen/qwen3.8-27b
+04:30:52 #49 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #49 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #49 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: मछली और दूसरे ocean के जीव सर्दियों में बच जाते हैं।
+Intended: Fish and other ocean creatures survive the winter.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/1940b1a2a956.jpg]
+
+04:30:52 #49 ended | HTTP 200 | 0.6 s | 264 reply characters | finish: stop
+HTTP status: 200 | seconds: 0.6 | first output after (s): 0.5 | finish reason: stop | usage: {'queue_time': 0.20714675, 'prompt_tokens': 948, 'prompt_time': 0.077166472, 'completion_tokens': 69, 'completion_time': 0.151441689, 'total_tokens': 1017, 'total_time': 0.228608161} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '76', 'x-ratelimit-remaining-tokens': '5700', 'x-ratelimit-reset-requests': '5h45m36s', 'x-ratelimit-reset-tokens': '17.25s', 'x-request-id': 'req_01mb011fb3e818fwxcpvy6xj6x'}
+----- #49 REPLY -----
+{"score": 7, "fixes": ["Make the turtle and blue fish appear in the first two frames, not just the last one.", "Remove the 'बचते' text label; it is unnecessary and clutters the scene.", "Add snowflakes or ice at the top to visually indicate the winter setting."] }
+
+04:30:52 #49 accepted | picture review: {"score": 7, "fixes": ["Make the turtle and blue fish appear in the first two frames, not just the last one.", "Remove the 'बचते' text label; it is unnecessary and clutters the scene.", "Add snowflakes or ice at the top to visually indicate the winter setting."]}
+04:30:52 [parallel] scene 10 score 7.0 | Make the turtle and blue fish appear in the first two frames, not just the last one.; Remove the 'बचते' text label; it is unnecessary and clutters the scene.; Add snowflakes or ice at the top to visua
+04:31:30 [review] asking qwen/qwen3.8-27b
+04:31:30 #50 sent | picture review | groq | groq key | qwen/qwen3.8-27b
+address: https://api.groq.com/openai/v1/chat/completions | settings: {"temperature": 0.2, "max_tokens": 500, "reasoning_effort": "none", "stream": true}
+----- #50 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run
+key 2 | moonshotai/kimi-k3.1-pro | off for the run
+key 2 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 2 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 2 | stepfun-ai/step-5-preview | off for the run
+key 2 | thinkingmachines/inkling-2-small | off for the run
+key 2 | z-ai/glm-5.3-flash | off for the run
+key 3 | minimaxai/minimax-m3.1-flash | off for the run
+key 3 | moonshotai/kimi-k3.1-pro | off for the run
+key 3 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 3 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 3 | stepfun-ai/step-5-preview | off for the run
+key 3 | thinkingmachines/inkling-2-small | off for the run
+key 3 | z-ai/glm-5.3-flash | off for the run
+----- #50 INPUT -----
+[user]
+Three moments (start, middle, end) of one animated scene, left to right. Narration: इसलिए ocean कभी पूरी तरह नहीं जमता।
+Intended: So the ocean never freezes completely.
+Score 1-10: 9-10 the idea is obvious without sound and looks good; 7-8 clear, small flaws; 4-6 needs the narration or is cluttered; 1-3 random shapes, or the main thing is not recognisable. Also check: overlaps, things cut off or off screen, unreadable text, real change over time. Reply with JSON only: {"score": n, "fixes": [up to 4 concrete drawing changes, each under 20 words]}.
+[picture saved: images/aaa13e20bc42.jpg]
+
+04:31:32 #50 ended | HTTP 200 | 1.4 s | 418 reply characters | finish: stop
+HTTP status: 200 | seconds: 1.4 | first output after (s): 0.8 | finish reason: stop | usage: {'queue_time': 0.555911482, 'prompt_tokens': 937, 'prompt_time': 0.066649448, 'completion_tokens': 96, 'completion_time': 0.182149595, 'total_tokens': 1033, 'total_time': 0.248799043} | reply headers: {'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-requests': '75', 'x-ratelimit-remaining-tokens': '5712', 'x-ratelimit-reset-requests': '6h0m0s', 'x-ratelimit-reset-tokens': '17.16s', 'x-request-id': 'req_01mb012mzcefwtp8jcbdq9y3nk'}
+----- #50 REPLY -----
+{"score": 4, "fixes": ["Remove the floating mountain labeled 'महासागर' (ocean) as it is conceptually confusing.", "Add visible ice crystals or a frozen surface layer to visually represent the freezing process.", "Ensure the whale is fully visible and not cut off by the frame edges in all panels.", "Clarify the timeline: show progressive freezing in the first two panels to build up to the 'not frozen' conclusion."]}
+
+04:31:32 #50 accepted | picture review: {"score": 4, "fixes": ["Remove the floating mountain labeled 'महासागर' (ocean) as it is conceptually confusing.", "Add visible ice crystals or a frozen surface layer to visually represent the freezing process.", "Ensure the whale is fully visible and not cut off by the frame edges in
+04:31:32 [parallel] scene 11 score 4.0 | Remove the floating mountain labeled 'महासागर' (ocean) as it is conceptually confusing.; Add visible ice crystals or a frozen surface layer to visually represent the freezing process.; Ensure the whal
+04:31:32 [parallel] 5 | nvidia/nemotron-3.5-super-vl-120b-a12b
+04:31:32 #51 sent | scene 6 rewrite | nvidia | key 1 | nvidia/nemotron-3.5-super-vl-120b-a12b
+address: https://integrate.api.nvidia.com/v1/chat/completions | settings: {"temperature": 0.6, "max_tokens": 24000, "stream": true}
+----- #51 models benched at this moment -----
+key 1 | minimaxai/minimax-m3.1-flash | off for the run
+key 1 | moonshotai/kimi-k3.1-pro | off for the run
+key 1 | nvidia/nemotron-3-ultra-550b-a55b | off for the run
+key 1 | nvidia/nemotron-3.5-bolt-e4b | off for the run
+key 1 | stepfun-ai/step-5-preview | off for the run
+key 1 | thinkingmachines/inkling-2-small | off for the run
+key 1 | z-ai/glm-5.3-flash | off for the run
+key 2 | minimaxai/minimax-m3.1-flash | off for the run

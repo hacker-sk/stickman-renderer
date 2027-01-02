@@ -1,7 +1,7 @@
 name: Stock Video
 
-# Package (jobs/stock.json) -> voice -> assets from many libraries -> directed video in Releases. Nothing is posted.
-# Start: push jobs/stock.json or jobs/stock_run.txt, or Actions > Stock Video > Run workflow. Package fields: jobs/stock_guide.md, jobs/stock_timing.md, jobs/stock_control.md and jobs/stock_preset.md.
+# Package (jobs/stock.json) -> voice -> assets from many libraries (and generated pictures) -> directed video in Releases. Nothing is posted.
+# Start: push jobs/stock.json or jobs/stock_run.txt, or Actions > Stock Video > Run workflow. Package fields: jobs/stock_guide.md, jobs/stock_timing.md, jobs/stock_control.md, jobs/stock_preset.md and jobs/stock_images.md.
 # Every key is optional; a missing one only skips that library.
 
 on:
@@ -24,7 +24,196 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      flow: ${{ steps.plan.outputs.flow }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the pictures for Flow Cloud
+        id: plan
+        env:
+          PACKAGE_INPUT: ${{ inputs.package }}
+        run: |
+          if [ -n "$PACKAGE_INPUT" ]; then printf '%s' "$PACKAGE_INPUT" > /tmp/stock.json; else cp jobs/stock.json /tmp/stock.json; fi
+          python3 pipeline/stock_images.py plan /tmp/stock.json
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.flow == 'true'
+        with:
+          name: flow-prep
+          path: flow-batch/prompts/shorts_flow.json
+
+  # Same Flow Cloud system as shorts.yml (direct engine, two passes). Runs only when the package needs Flow pictures.
+  flow:
+    name: Flow Cloud (GitHub VM)
+    needs: prepare
+    if: needs.prepare.outputs.flow == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/flow-batch/pw-browsers
+      FLOW_ENGINE: direct
+      FLOW_WINDOW: visible
+      FLOW_URL: https://flow.google.com/
+      FLOW_COUNT: "1"
+      SHORTS_NET_WAIT_MIN: ${{ vars.SHORTS_NET_WAIT_MIN || '600' }}
+      SHORTS_BATCH_LIMIT_MIN: ${{ vars.SHORTS_BATCH_LIMIT_MIN || '60' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: flow-prep
+          path: flow-batch/prompts
+      - name: Flow settings from the package (key flow_cloud)
+        env:
+          PACKAGE_INPUT: ${{ inputs.package }}
+          VAR_FLOW_MODEL: ${{ vars.FLOW_MODEL }}
+        run: |
+          if [ -n "$PACKAGE_INPUT" ]; then printf '%s' "$PACKAGE_INPUT" > /tmp/stock.json; else cp jobs/stock.json /tmp/stock.json; fi
+          python3 pipeline/stock_images.py flowenv /tmp/stock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/cache@v4
+        if: env.FLOW_BROWSER != 'chromium'
+        with:
+          path: flow-batch/home/.cache/camoufox
+          key: camoufox-browser-v1
+      - name: Install Flow dependencies
+        working-directory: flow-batch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          npm install --no-audit --no-fund
+          sudo apt-get install -y xvfb
+          if [ "$FLOW_BROWSER" = "chromium" ]; then
+            npx playwright install --with-deps chromium
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          else
+            export HOME="$GITHUB_WORKSPACE/flow-batch/home"
+            mkdir -p "$HOME"
+            npm install --no-save --no-audit --no-fund camoufox-js
+            sudo -E env "PATH=$PATH" npx playwright install-deps firefox
+            bash camoufox_fetch.sh
+          fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: flow-batch/session
+          key: flow-cloud-session-${{ github.run_id }}
+          restore-keys: |
+            flow-cloud-session-
+            flow-session-
+      - name: Check that a saved Flow Cloud login session exists
+        run: |
+          if [ ! -s flow-batch/session/cookies.json ]; then
+            echo "::error::No saved Flow Cloud login session. Run the 'Flow Cloud Login Refresh' workflow once. Cloudflare makes the pictures meanwhile."
+            exit 1
+          fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            flow-batch/profile/Default/History
+            flow-batch/profile/Default/History-journal
+            flow-batch/profile/Default/Favicons
+            flow-batch/profile/Default/Top Sites
+            flow-batch/profile/Default/Shortcuts
+            flow-batch/profile/Default/Visited Links
+          key: flow-cloud-history-${{ github.run_id }}
+          restore-keys: |
+            flow-cloud-history-
+            flow-history-
+      - run: mkdir -p flow-batch/profile/Default flow-batch/home flow-batch/camoufox-profile
+      - name: Route the browser through my phone (Tailscale exit node)
+        if: env.FLOW_BROWSER != 'chromium' && env.FLOW_NET != 'direct'
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+          TS_EXIT_NODE: ${{ vars.TS_EXIT_NODE }}
+        run: bash flow-batch/phone_exit.sh
+      - name: Flow Cloud, pass 1
+        id: pass1
+        continue-on-error: true
+        timeout-minutes: 215
+        working-directory: flow-batch
+        env:
+          PROMPTS_FILE: prompts/shorts_flow.json
+          SHORTS_BUDGET_MIN: "205"
+          HOME: ${{ github.workspace }}/flow-batch/home
+          USERPROFILE: ${{ github.workspace }}/flow-batch/home
+        run: |
+          xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c 'mkdir -p "$HOME"; if [ "$FLOW_BROWSER" = chromium ]; then node ensure_browser.js || exit 1; fi; node run_shorts_cloud.js'
+      - name: Put the batch images together
+        if: always()
+        continue-on-error: true
+        working-directory: flow-batch
+        run: node run_shorts_laptop.js finalize
+      - name: Check which pictures are still missing
+        id: plan
+        if: always() && steps.pass1.outcome != 'skipped' && steps.pass1.outputs.flow_aborted != 'true'
+        continue-on-error: true
+        working-directory: flow-batch
+        run: node shorts_retry.js plan
+      - name: Flow Cloud, pass 2 (fresh browser, only the missing pictures)
+        if: always() && steps.plan.outputs.missing != '' && steps.plan.outputs.missing != '0'
+        continue-on-error: true
+        timeout-minutes: 125
+        working-directory: flow-batch
+        env:
+          PROMPTS_FILE: prompts/shorts_flow_retry.json
+          SHORTS_BUDGET_MIN: "115"
+          HOME: ${{ github.workspace }}/flow-batch/home
+          USERPROFILE: ${{ github.workspace }}/flow-batch/home
+        run: |
+          rm -rf shorts_keep_pass1
+          mv shorts_keep shorts_keep_pass1
+          xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c 'mkdir -p "$HOME"; if [ "$FLOW_BROWSER" = chromium ]; then node ensure_browser.js || exit 1; fi; node run_shorts_cloud.js'
+          node run_shorts_laptop.js finalize
+      - name: Put the pass 2 pictures together with pass 1
+        if: always() && steps.plan.outputs.missing != '' && steps.plan.outputs.missing != '0'
+        continue-on-error: true
+        working-directory: flow-batch
+        run: |
+          if [ -d shorts_keep_pass1 ]; then
+            rm -rf shorts_keep
+            mv shorts_keep_pass1 shorts_keep
+          fi
+          node shorts_retry.js merge
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('flow-batch/session/cookies.json') != ''
+        with:
+          path: flow-batch/session
+          key: flow-cloud-session-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('flow-batch/profile/Default/History') != ''
+        continue-on-error: true
+        with:
+          path: |
+            flow-batch/profile/Default/History
+            flow-batch/profile/Default/History-journal
+            flow-batch/profile/Default/Favicons
+            flow-batch/profile/Default/Top Sites
+            flow-batch/profile/Default/Shortcuts
+            flow-batch/profile/Default/Visited Links
+          key: flow-cloud-history-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flow-images
+          path: flow-batch/downloads/final
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flow-debug
+          path: |
+            flow-batch/downloads/rejected
+            flow-batch/debug
+          if-no-files-found: ignore
+          retention-days: 3
+
   make:
+    needs: [prepare, flow]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -64,9 +253,31 @@ jobs:
             ~/.cache/torch
           key: whisperx-large-v3-turbo-hi-v2
 
+      - name: Get the Flow Cloud pictures
+        if: needs.prepare.outputs.flow == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: flow-images
+          path: flow_in
+
       - name: Make the video
         env:
           PACKAGE_INPUT: ${{ inputs.package }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID_2: ${{ secrets.CF_ACCOUNT_ID_2 }}
+          CF_API_TOKEN_2: ${{ secrets.CF_API_TOKEN_2 }}
+          CF_ACCOUNT_ID_3: ${{ secrets.CF_ACCOUNT_ID_3 }}
+          CF_API_TOKEN_3: ${{ secrets.CF_API_TOKEN_3 }}
+          CF_ACCOUNT_ID_4: ${{ secrets.CF_ACCOUNT_ID_4 }}
+          CF_API_TOKEN_4: ${{ secrets.CF_API_TOKEN_4 }}
+          CF_ACCOUNT_ID_5: ${{ secrets.CF_ACCOUNT_ID_5 }}
+          CF_API_TOKEN_5: ${{ secrets.CF_API_TOKEN_5 }}
+          CF_ACCOUNT_ID_6: ${{ secrets.CF_ACCOUNT_ID_6 }}
+          CF_API_TOKEN_6: ${{ secrets.CF_API_TOKEN_6 }}
+          GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+          GEMINI_MAX_SHEETS: ${{ vars.GEMINI_MAX_SHEETS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
@@ -90,13 +301,15 @@ jobs:
           POLY_PIZZA_KEY: ${{ secrets.POLY_PIZZA_KEY }}
         run: |
           if [ -n "$PACKAGE_INPUT" ]; then printf '%s' "$PACKAGE_INPUT" > /tmp/stock.json; else cp jobs/stock.json /tmp/stock.json; fi
-          python pipeline/stock_repair.py /tmp/stock.json
+          python pipeline/stock_images.py run /tmp/stock.json
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: stock-video
-          path: output
+          path: |
+            output
+            gen_images
           if-no-files-found: ignore
           retention-days: 14
 

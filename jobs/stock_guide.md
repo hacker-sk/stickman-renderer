@@ -10,6 +10,8 @@ jobs/stock_run_log.txt (every step).
   effects, meme sounds, and short background sounds (`ambience`).
 - A background sound is NOT needed on every line. Use one only to raise the impact of a particular line or phrase,
   timed to that moment. Most lines have none. It must suit the mood: comic for a roast, not documentary music.
+- The package decides the timing of sound: along the narration on the punch word, or in silence (narration off, only
+  a background sound or effect playing) when the script or punchline calls for it. Silent pauses are intentional.
 - No glitch effect. No effect or transition without a reason; the default is a hard cut on a still frame, with a
   zoom only on a trigger word.
 - Footage must be the most relevant option. If nothing fits, rewrite the search or the visual idea first; a big-words
@@ -36,7 +38,7 @@ question marks popping around a confused face, a headline card over a clip, big 
 6. Movement goes somewhere: zoom toward a face or detail, slow pan or zoom on still art. No random shake.
 7. VFX: prefer green-screen clips (Pixabay videos among them), placed where the action happens.
 8. 3D: prefer a 3D-render video clip. Use a floating model only when the object is the point and no footage shows it.
-9. Sound: the voice is always on top. An effect needs a visible event or a joke and starts on it; usually one per
+9. Sound: over narration the voice is always on top. An effect needs a visible event or a joke; usually one per
    scene at most. A background sound (suspense, curiosity, adventure, fear, awkward crickets) starts on the phrase
    it lifts (`on`) and stops when that moment ends (`until` or `dur`). A meme sound with talking in it goes in a
    pause (`pause_after` on the scene, `at: pause` on the sound), never over the narration.
@@ -46,7 +48,7 @@ question marks popping around a confused face, a headline card over a clip, big 
 ## Top level
 `title`, `genre` (general, history, science, comedy, roast, thriller, crime, education, what_if, compilation),
 `format` (landscape, vertical),
-`captions`, `voice_style`, `audience`, `selftest`, `scenes`.
+`captions`, `voice_style`, `audience`, `selftest`, `timing` (see Timing), `scenes`.
 
 ## Scene
 - `narration`: the spoken line.
@@ -61,16 +63,15 @@ question marks popping around a confused face, a headline card over a clip, big 
 - `frame` (scene or cut): tv, phone, laptop, polaroid, cinema, post (drawn), or green:tv, green:phone,
   green:billboard (green-screen clips found online). Stills, repeated clips and plain backgrounds get a frame or a
   moving overlay automatically.
-- `pause_after`: room after the line (up to 3 s) for a sound with `at: pause`. With no such sound there is no pause.
-  The pause is as long as the sound; the closing one may run 4.5 s.
+- `pause_after`, `pause_before`, `pauses`: silences (see Timing).
 - `sfx`: names or objects. Object fields: `name`, `search` (up to 3 queries), `want` (what it should do), `on`
-  (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`, `land`.
-  A sound starts as its word ends and drops while the voice speaks. pop, ding, boom, whoosh, static and heartbeat
-  sit on the word; riser leads up to it. `land`: start, end or before overrides this.
+  (trigger word), `volume` (0.4 is normal), `kind: meme`, `land`, `at: pause`, `after`, `offset`, `dur`.
+  Along the narration, a sound starts as its word ends and drops while the voice speaks. pop, ding, boom, whoosh,
+  static and heartbeat sit on the word; riser leads up to it. `land`: start, end or before overrides this.
   Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched and scored.
 - `ambience`: a background sound for a moment in this scene: {name, search, want, volume, on (word it starts on),
-  until (word it ends on) or dur (seconds), scenes (if the moment runs on)}. Up to 20 seconds. Without `on` it starts with the
-  scene, more quietly. It always stops with the speech, and before a pause.
+  until (word it ends on) or dur (seconds), scenes (if the moment runs on), pause, after, lead, tail, fade_in,
+  fade_out}. Without `on` it starts with the scene, more quietly. It plays once and is never looped.
 - `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
   - card: `title`, optional `label`, optional `search` (picture).
   - text: `text`, or `symbol` ("?") to pop it around the subject.
@@ -79,13 +80,48 @@ question marks popping around a confused face, a headline card over a clip, big 
   - model: a turning 3D model (`search`, a simple object name such as chair, clock, camera).
   - meme, reddit, memegen, emoji, icon, image, greenscreen, overlay, arrow, circle.
 
+## Timing
+Every field is optional; leave it out to keep the preset.
+
+Pauses (silence = narration off; only a background sound or effect may play):
+- `pause_after`: exact seconds of silence after the line, with or without a sound. `"auto"` = length of its pause
+  sound. Without `pause_after` there is no silence after the line.
+- `pause_before`: silence before the line (the previous scene's picture is still showing, except in scene 1).
+- `pauses`: silences inside the line, e.g. `[{"after": "word", "seconds": 0.8}]` (`seconds` may be `"auto"`). Where two
+  words run together this may clip a word: the report flags it, so listen.
+
+Sounds in a pause:
+- `sfx` with `"at": "pause"` plays in the silence after the line. Add `"after": "word"` or `"after": "start"` for the
+  other pauses. `offset`: seconds into the pause before it starts. `dur`: how long it plays. The scene must have that
+  pause, or the sound plays along the narration.
+- `ambience` `pause`: `"stop"` (preset: ends at a silence), `"through"` (continues across it), `"only"` (plays only
+  in the silence; `after` picks which).
+- `ambience` `lead` 0.15 and `tail` 0.35: seconds before the first word and after the last. `fade_in` (0.05 with
+  `on`, else 0.5), `fade_out` 0.5.
+
+Whole video, `"timing": {...}`:
+
+| name | preset | meaning |
+|---|---|---|
+| max_gap | 0.45 | natural voice gaps longer than this are shortened |
+| keep_gap | 0.3 | what they are shortened to |
+| tail | 0.6 | seconds after the voice at the end of the video |
+| bed_lead, bed_tail, fade_in, fade_out | as above | background sound timing |
+| bed_seconds | 20 | longest background sound |
+| sound_seconds | 3 | longest effect |
+| meme_seconds | 4.5 | longest meme sound or "auto" pause |
+| sound_db | -4 | effect level against the voice |
+| duck | 0.45 | effect level while the voice speaks |
+| bed_db, phrase_bed_db | -18, -12 | background level, without and with `on` |
+| shot_max, shot_min, still_max | 2.8, 0.8, 2.0 | picture lengths in scenes without `cuts` |
+
 ## Directing a scene yourself
 The engine renders these as written.
 - `cuts`: list of visuals in order. Each: `on` (word it starts on; the first starts with the scene), `search`,
   `visual`, `type`, `source`, `focus_on`, `move` (none = still), `hit` (word the move and `fx` fire on), `look`, `fx`,
   `frame`, `transition`, `fallback`. Any number; no automatic re-cutting. A short clip is followed by the next best
   clip found for the scene; if none is left and over 1.5 s remain, a `fallback` visual fills it.
-- `on`, `until` and `hit` are ONE word of the narration.
+- `on`, `until`, `hit` and `after` are ONE word of the narration.
 - `fallback` (on a cut or a scene): what to show if the search finds nothing, tried in order. Each is a metaphor or
   meme search (`search`, `visual`, `type`), a 3D object (`type: model`, `search`) or `text` to put on screen (a fact
   goes here, checked by you). Without it, or if it fails too, Gemini suggests a metaphor, meme or object, and the
@@ -95,7 +131,7 @@ The engine renders these as written.
   `until` (end word) instead of `dur`; `pos` may be [x, y] from 0 to 1. Give each a `pos` when several show at once.
   A clip leaves when it ends unless `loop: true`. A layer stays inside its own scene, so make the scene longer
   (with `cuts`) for a layer that must last across several visuals.
-- `ambience` may be a list. `sfx` objects take `dur` (seconds, up to 12).
+- `ambience` may be a list.
 
 ## How sounds are chosen
 Freesound, Openverse, MyInstants and the sound sites are searched; their titles, tags, length and popularity make a

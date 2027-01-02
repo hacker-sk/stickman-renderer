@@ -173,6 +173,23 @@ def make_pictures(pkg, sv):
         else:
             node.setdefault('search', job[1][:80])
             sv.note('picture not made, searched instead', job[1][:80])
+    return {str(p) for p in made.values()}
+
+
+def hold(sync, pictures):
+    """A generated picture stays as long as the package gives it: nothing is searched or drawn to fill in for it."""
+    length_of, clips_for = sync.length_of, sync.clips_for
+
+    def whole_cut(entry, spare, taken, need):
+        pick = (entry.get('picks') or [{}])[0]
+        path = sync.download(pick) if pick.get('url') in pictures else None
+        if not path:
+            return clips_for(entry, spare, taken, need)
+        sync.SEEN[0].add(pick['url'])
+        return [(path, need, True, pick.get('focus') or (.5, .5), pick['kind'])], 0.0
+
+    sync.length_of = lambda path: (999.0, True) if str(path) in pictures else length_of(path)
+    sync.clips_for = whole_cut
 
 
 def run(path):
@@ -181,7 +198,7 @@ def run(path):
     try:
         pkg = json.loads(Path(path).read_text(encoding='utf-8'))
         if requests_of(pkg)[0]:
-            make_pictures(pkg, sv)
+            hold(stock_repair.sync, make_pictures(pkg, sv))
             Path(path).write_text(json.dumps(pkg, ensure_ascii=False), encoding='utf-8')
     except Exception as e:  # noqa
         sv.note('generated pictures', e)

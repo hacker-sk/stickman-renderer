@@ -178,7 +178,7 @@ def make_pictures(pkg, sv):
 
 def hold(sync, pictures):
     """A generated picture stays as long as the package gives it: nothing is searched or drawn to fill in for it."""
-    length_of, clips_for = sync.length_of, sync.clips_for
+    length_of, clips_for, stand_in = sync.length_of, sync.clips_for, sync.stand_in
 
     def whole_cut(entry, spare, taken, need):
         pick = (entry.get('picks') or [{}])[0]
@@ -190,15 +190,16 @@ def hold(sync, pictures):
 
     sync.length_of = lambda path: (999.0, True) if str(path) in pictures else length_of(path)
     sync.clips_for = whole_cut
+    sync.stand_in = lambda cfg, *a: {} if str(cfg.get('url')) in pictures else stand_in(cfg, *a)
 
 
 def run(path):
-    from pipeline import stock_repair  # installs every layer of the engine
-    sv = stock_repair.sv
+    from pipeline import stock_last  # installs every layer of the engine
+    sv = stock_last.sv
     try:
         pkg = json.loads(Path(path).read_text(encoding='utf-8'))
         if requests_of(pkg)[0]:
-            hold(stock_repair.sync, make_pictures(pkg, sv))
+            hold(stock_last.sync, make_pictures(pkg, sv))
             Path(path).write_text(json.dumps(pkg, ensure_ascii=False), encoding='utf-8')
     except Exception as e:  # noqa
         sv.note('generated pictures', e)

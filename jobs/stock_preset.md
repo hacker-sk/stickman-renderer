@@ -3,10 +3,11 @@
 These add to jobs/stock_guide.md, jobs/stock_timing.md and jobs/stock_control.md. Where they differ, this file is right.
 
 ## Frames and overlays
-Default: automatic for `comedy`, `roast` and `compilation`; off for every other genre and when no genre is given.
-Automatic means stills, repeated clips and plain backgrounds get one. Top-level `"auto_frames": true/false` changes it.
+Default: off for every genre. Frames and overlays appear only when the package asks for them.
+Pictures are generated only where the package has `"gen"` (jobs/stock_images.md).
+Top-level `"auto_frames": true` turns on automatic ones for stills, repeated clips and plain backgrounds.
 
-Any scene or cut can decide for itself. A cut beats its scene; with nothing said, the default applies.
+Any scene or cut can decide for itself. A cut beats its scene.
 
 | On a scene or cut | Result |
 |---|---|
@@ -14,6 +15,10 @@ Any scene or cut can decide for itself. A cut beats its scene; with nothing said
 | `"auto_frames": false` or `"frame": "none"` | bare |
 | `"frame": "tv"` (phone, laptop, polaroid, cinema, post, green:tv, green:phone, green:billboard) | that frame |
 | `"frame": "overlay:light"` (overlay:dust, overlay:bokeh) | that overlay, bare if none is found |
+
+## When no footage matches well
+The best scored option from that line's own searches is used, or an unscored one if Gemini could not judge.
+A stand-in or words on screen come only when the searches gave nothing usable, or from the package's own `fallback`.
 
 ## Genre presets
 | `genre` | Colour | Between scenes | Longest shot | Footage audience |

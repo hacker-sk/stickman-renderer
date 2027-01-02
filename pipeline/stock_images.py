@@ -84,7 +84,7 @@ def flowenv(pkg):
 
     browser = 'chromium' if str(fc.get('browser')).lower().startswith(('chrom', 'playwright')) else 'camoufox'
     values = {'FLOW_BROWSER': browser, 'FLOW_NO_EXT': '1' if browser == 'camoufox' else '',
-              'FLOW_NET': 'direct' if str(fc.get('network')).lower() in ('direct', 'vm', 'github', 'none', 'off') else 'phone',
+              'FLOW_NET': 'direct' if str(fc.get('network') or '').lower() in ('direct', 'vm', 'github', 'none', 'off') else 'phone',
               'FLOW_MODEL': pick('model', os.environ.get('VAR_FLOW_MODEL') or 'Nano Banana 2.1'),
               'FLOW_ASPECT': pick('aspect', '9:16' if vertical(pkg) else '16:9'), 'FLOW_TYPE_MODE': pick('type_mode', 'type'),
               'FLOW_DELAY_MIN': num('delay_min', 45, 0, 300), 'FLOW_DELAY_MAX': num('delay_max', 90, 0, 300),

@@ -27,6 +27,7 @@ SILENT = {}  # scene number -> seconds or 'auto', plus extra seconds
 AUTO = {}  # scene number -> are automatic frames on
 MARKS = {}  # (request, clip) -> sound score
 NOTED = set()
+FRAME_CLIPS = {}  # "green:tv" -> address of the clip to use
 WORDS = sync.scene_words
 DRAWN_FOR = {'green:tv': 'tv', 'green:phone': 'phone', 'green:billboard': 'post'}
 
@@ -73,6 +74,7 @@ def find_footage(scene, genre, audience, skip, want):
         if picks:
             return picks
         sv.note('given address not usable, searched instead', given[0][:80])
+        scene.pop('url')  # a copy made by the caller; with the address still there the search would be skipped
     return _find(scene, genre, audience, skip, want)
 
 
@@ -289,6 +291,12 @@ _green_frame = dress.green_frame
 
 
 def green_frame(key, line, audience):
+    if FRAME_CLIPS.get(key):  # looked at here, once the video format is known
+        path = sv.download(direct(FRAME_CLIPS[key], {}))
+        spot = dress.green_box(path) if path else None
+        if spot:
+            return path, spot[0], spot[1]
+        sv.note('frame_clips', key + ': not a usable green screen clip, searched instead')
     found = _green_frame(key, line, audience)
     if found:
         return found
@@ -302,17 +310,6 @@ def green_frame(key, line, audience):
                 sync.CREDITS.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
                 return path, spot[0], spot[1]
     return None
-
-
-def given_frames(clips):
-    """"frame_clips": {"green:tv": address} uses that clip as the frame."""
-    for key, url in (clips or {}).items():
-        path = sv.download(direct(url, {})) if key in dress.GREEN else None
-        spot = dress.green_box(path) if path else None
-        if spot:
-            dress.FOUND[key] = (path, spot[0], spot[1])
-        else:
-            sv.note('frame_clips', str(key) + ': not a usable green screen clip, searched instead')
 
 
 # ------------------------------------------------------------------ weak sounds are used, not dropped
@@ -375,6 +372,8 @@ def prepare(pkg):
     SILENT.clear()
     AUTO.clear()
     NOTED.clear()
+    FRAME_CLIPS.clear()
+    FRAME_CLIPS.update(pkg.get('frame_clips') or {})
     scenes = [s for s in pkg['scenes'] if not s.get('skip')]
     pkg['scenes'] = scenes
     items = [x for s in scenes for x in [s] + list(s.get('cuts') or [])]
@@ -423,7 +422,6 @@ def make(pkg, report):
     default = True
     try:
         default = prepare(pkg)
-        given_frames(pkg.get('frame_clips'))
     except Exception as e:  # noqa
         sv.note('package controls', e)
     _make(pkg, report)

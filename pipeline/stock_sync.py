@@ -27,6 +27,8 @@ SCENES, INDEX, PLAN = [], {}, {}  # narrated scenes, id(scene) -> number, number
 HOLD = 0.6  # the longest a clip's last frame is held while there is other footage to use
 GAP = 1.5   # a longer hole than this, with no clip left, gets a stand-in of its own
 CTX = ['', '']  # genre, audience
+ACCENTS = ('pop', 'ding', 'boom', 'whoosh', 'static', 'heartbeat')  # short hits that belong on the word itself
+DUCK = 0.45  # a sound drops to this share of its level while the voice is speaking
 
 
 # ------------------------------------------------------------------ words
@@ -152,6 +154,18 @@ def tell(where, entry):
 
 
 def find_assets(scene, genre, audience, skip, want):
+    """A search that breaks leaves this scene with the spoken words; the rest of the video is made as usual."""
+    try:
+        return search_assets(scene, genre, audience, skip, want)
+    except Exception as e:  # noqa
+        sv.note('scene %d search' % ((INDEX.get(id(scene)) or 0) + 1), e)
+        PLAN.pop(INDEX.get(id(scene)), None)
+        scene['layers'] = (scene.get('layers') or []) + scene.pop('_layers', [])
+        PICKS[:], SEEN[:] = [], [skip]
+        return []
+
+
+def search_assets(scene, genre, audience, skip, want):
     n = INDEX.get(id(scene))
     line = scene['narration']
     CTX[:] = [genre, audience]
@@ -553,16 +567,18 @@ def heard_part(a, share=0.1):
 
 
 def tts(text, style, out):
-    """A pause is only as long as the meme sound that fills it."""
+    """A pause exists only for a sound that plays in it, and is as long as that sound. The closing one is never clipped."""
     for n, gap in enumerate(snd.PAUSES):
-        if not gap:
-            continue
         paths = [p for p, r in snd.META.items() if r.get('scene') == n and r.get('at') == 'pause']
+        if not gap or not paths:
+            snd.PAUSES[n] = 0.0
+            continue
         try:
-            fill = max([len(heard_part(polish.samples(p, 10))) / RATE for p in paths] or [0.4])
+            fill = max(len(heard_part(polish.samples(p, 10))) / RATE for p in paths) + 0.15  # room for the fade
         except Exception:  # noqa
             fill = gap
-        snd.PAUSES[n] = min(gap, fill, 2.5)
+        closing = n == len(snd.PAUSES) - 1
+        snd.PAUSES[n] = min(fill, snd.MEME_SECONDS) if closing else min(gap, fill, 2.5)
     snd.tts(text, style, out)
 
 
@@ -573,33 +589,61 @@ def lead_in(a):
     return min(0.35, float(np.argmax(w >= w.max() * 0.5)) / 100) if w.max() > 0 else 0.0
 
 
+def landing(req):
+    """Where a sound sits on its word: short accents on it, a riser up to it, every other sound as the word ends."""
+    if req.get('land') in ('start', 'end', 'before'):
+        return req['land']
+    name = str(req.get('name'))
+    return 'before' if name == 'riser' else 'start' if name in ACCENTS else 'end'
+
+
+def ducking(speech, level):
+    """Gain for a sound at each moment: full in silence, lower while the voice is speaking."""
+    size = RATE // 50
+    talking = (polish.windows(speech, size) > level * 0.12).astype(np.float64)
+    talking = np.convolve(talking, np.ones(5) / 5, 'same')
+    return np.repeat(1.0 - (1.0 - DUCK) * talking, size).astype(np.float32)
+
+
 def mix_effects(voice, items, out):
     if not items:
         return voice
     speech = polish.samples(voice)
     level = polish.voice_level(speech)
     mix = np.pad(speech, (0, RATE))
+    duck = ducking(speech, level)
+    duck = np.pad(duck, (0, max(0, len(mix) - len(duck))), constant_values=1.0)
     for path, at, vol in items:
-        req = snd.META.get(str(path)) or {}
-        words = scene_words(req['scene']) if 'scene' in req else []
-        if words and req.get('at') == 'pause':
-            at = words[-1][2] + 0.05
-        elif words and not req.get('on'):
-            at = max(words[0][1], words[-1][2] - 0.15)
-        end = next((b for b in polish.BOUNDS if b > at + 0.05), at + polish.MAX_SOUND)
-        longest, asked = polish.MAX_SOUND, float(req.get('dur') or 0)
         try:
-            polish.MAX_SOUND = asked or longest
-            a = polish.prepare(polish.samples(path, 12), level, asked or max(1.6, end - at + 0.8),
-                               min(1.5, max(0.3, vol / 0.4)))
+            req = snd.META.get(str(path)) or {}
+            words = scene_words(req['scene']) if 'scene' in req else []
+            found = snd.find_word(words, req['on']) if words and req.get('on') else None
+            how = landing(req)
+            if words and req.get('at') == 'pause':
+                how, at = 'pause', snd.PAUSE_AT.get(req['scene'], words[-1][2] + 0.05)
+            elif found is not None:
+                at = words[found][2] - 0.05 if how == 'end' else words[found][1]
+            elif words:  # no usable trigger word: as the line ends
+                how, at = 'end', max(words[0][1], words[-1][2] - 0.15)
+            end = next((b for b in polish.BOUNDS if b > at + 0.05), at + polish.MAX_SOUND)
+            longest, asked = polish.MAX_SOUND, float(req.get('dur') or 0)
+            try:
+                polish.MAX_SOUND = asked or longest
+                a = polish.prepare(polish.samples(path, 12), level, asked or max(1.6, end - at + 0.8),
+                                   min(1.5, max(0.3, vol / 0.4)))
+            finally:
+                polish.MAX_SOUND = longest
+            if how == 'pause':
+                shift = 0.0
+            elif how == 'before':
+                shift = len(a) / RATE
+            else:
+                shift = lead_in(a) if how == 'start' else min(lead_in(a), 0.05)
+            i = max(0, int((at - shift) * RATE))
+            size = max(0, min(len(a), len(mix) - i))
+            mix[i:i + size] += a[:size] if how == 'start' else a[:size] * duck[i:i + size]
         except Exception as e:  # noqa
             sv.note('sound', e)
-            continue
-        finally:
-            polish.MAX_SOUND = longest
-        i = max(0, int((at - (0 if req.get('at') == 'pause' else lead_in(a))) * RATE))
-        size = max(0, min(len(a), len(mix) - i))
-        mix[i:i + size] += a[:size]
     with wave.open(str(out), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)

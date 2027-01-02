@@ -299,24 +299,35 @@ def find_sound(name):
 # ------------------------------------------------------------------ voice, timing, text
 def tts(text, style, out):
     nwords = len(text.split())
-    last = ''
+    last, spare = '', None  # spare: the closest voice that failed the length check
+
+    def save(pcm):
+        with wave.open(str(out), 'wb') as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(pcm)
+
     for model in voice_patch.voice_payload()['gemini_models']:
         for _ in range(2):
             try:
                 pcm = render_hindi.gemini_tts_audio(text, voice_patch.VOICE_NAME, model, style)
                 secs = len(pcm) / 48000.0
                 if not nwords * 0.18 <= secs <= nwords * 0.8 + 5:
+                    off = abs(secs - nwords * 0.4)
+                    if secs > 0.5 and (spare is None or off < spare[0]):
+                        spare = (off, secs, pcm)
                     raise RuntimeError('voice is %.1f s for %d words' % (secs, nwords))
-                with wave.open(str(out), 'wb') as wf:
-                    wf.setnchannels(1)
-                    wf.setsampwidth(2)
-                    wf.setframerate(24000)
-                    wf.writeframes(pcm)
+                save(pcm)
                 return
             except Exception as e:  # noqa
                 last = str(e)
                 log('voice try failed (' + model + '):', last[:160])
                 time.sleep(6)
+    if spare:
+        note('VOICE CHECK FAILED, listen before using', 'used a %.1f s voice for %d words' % (spare[1], nwords))
+        save(spare[2])
+        return
     raise RuntimeError('No voice: ' + last)
 
 
@@ -474,7 +485,12 @@ def make(pkg, report):
         hit = word_at(local, s.get('on'), length * 0.35)
         want = min(int(s.get('shots') or math.ceil(length / max_shot)), 6)
         got = []
-        for c in find_assets(s, genre, audience, skip, want):
+        try:
+            candidates = find_assets(s, genre, audience, skip, want)
+        except Exception as e:  # noqa
+            note('search scene ' + str(n + 1), e)
+            candidates = []
+        for c in candidates:
             skip.add(c['url'])
             path = download(c)
             if path:
@@ -503,7 +519,11 @@ def make(pkg, report):
                 fx.shot(path, c['kind'] if c else '', frames, clip, move, focus, hit - here if owns_hit else 0.3, looks, trans)
             except Exception as e:  # noqa
                 note('render scene ' + str(n + 1), e)
-                fx.shot(path, '', frames, clip)
+                try:
+                    fx.shot(path, '', frames, clip)
+                except Exception as again:  # noqa
+                    note('render scene ' + str(n + 1) + ', plain background used', again)
+                    fx.blank(frames, clip)
             parts.append(clip)
             at += frames
         scene_file = TMP / ('scene_%02d.mp4' % n)
@@ -512,23 +532,26 @@ def make(pkg, report):
         layers, names = [], []
         focus = (got[0][1] or {}).get('focus') or (.5, .45)
         for l in s.get('layers') or []:
-            t0 = word_at(local, l.get('on'), 0.2)
-            t1 = min(length, t0 + float(l.get('dur') or 2.0))
-            if l.get('kind') in ('text', 'arrow', 'circle'):
-                texts.append(graphic(l, start + t0, start + t1, focus))
-                names.append(l['kind'])
-                continue
             try:
-                found = layer_asset(l, s['narration'], audience)
+                t0 = word_at(local, l.get('on'), 0.2)
+                t1 = min(length, t0 + float(l.get('dur') or 2.0))
+                if l.get('kind') in ('text', 'arrow', 'circle'):
+                    texts.append(graphic(l, start + t0, start + t1, focus))
+                    names.append(l['kind'])
+                    continue
+                try:
+                    found = layer_asset(l, s['narration'], audience)
+                except Exception as e:  # noqa
+                    note('layer', e)
+                    found = None
+                if found:
+                    path, mode, key, c = found
+                    layers.append(dict(l, path=path, mode=mode, key=key, t0=t0, t1=t1,
+                                       pos=l.get('pos') or ('full' if mode == 'key' else 'top')))
+                    names.append('%s from %s' % (l.get('kind'), c['provider']))
+                    credits.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
             except Exception as e:  # noqa
-                note('layer', e)
-                found = None
-            if found:
-                path, mode, key, c = found
-                layers.append(dict(l, path=path, mode=mode, key=key, t0=t0, t1=t1,
-                                   pos=l.get('pos') or ('full' if mode == 'key' else 'top')))
-                names.append('%s from %s' % (l.get('kind'), c['provider']))
-                credits.add((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip())
+                note('layer scene ' + str(n + 1), e)
         if layers:
             try:
                 fx.composite(scene_file, layers, TMP / ('layered_%02d.mp4' % n), span)
@@ -540,13 +563,16 @@ def make(pkg, report):
         wanted = s.get('sfx') or []
         wanted = [wanted] if isinstance(wanted, (str, dict)) else wanted
         for x in wanted:
-            x = {'name': x} if isinstance(x, str) else x
-            path, c = find_sound(x.get('name') or x.get('search'))
-            if path:
-                sounds.append((path, start + word_at(local, x.get('on'), hit), float(x.get('volume') or 0.4)))
-                if c:
-                    credits.add(c['provider'] + ': ' + c['credit'])
-                    names.append('sound from ' + c['provider'])
+            try:
+                x = {'name': x} if isinstance(x, str) else x
+                path, c = find_sound(x.get('name') or x.get('search'))
+                if path:
+                    sounds.append((path, start + word_at(local, x.get('on'), hit), float(x.get('volume') or 0.4)))
+                    if c:
+                        credits.add(c['provider'] + ': ' + c['credit'])
+                        names.append('sound from ' + c['provider'])
+            except Exception as e:  # noqa
+                note('sound scene ' + str(n + 1), e)
         assets = [c for _, c in got if c]
         credits.update((c['provider'] + ': ' + c['credit'] + ' ' + c['page']).strip() for c in assets)
         rows.append('| %d | %.1f | %s | %s |' % (n + 1, length, ', '.join(c['provider'] + ' ' + c['kind'] for c in assets) or 'NONE',
@@ -557,7 +583,6 @@ def make(pkg, report):
     song = ''
     mixer = SimpleNamespace(HERE=str(ROOT), log=log)
     os.environ['PACKAGE'] = json.dumps(pkg, ensure_ascii=False)
-    music_picker.install(mixer)
     music = None
     if isinstance(pkg.get('music'), str) and pkg.get('bgm', True):
         for c in search(pkg['music'], ['music'], set(), use_web=False)[:3]:
@@ -567,13 +592,39 @@ def make(pkg, report):
                 credits.add(song)
                 break
     if not music and pkg.get('bgm', True):
-        music, song = mixer.pick_music(pkg.get('mood'))
+        try:
+            music_picker.install(mixer)
+            music, song = mixer.pick_music(pkg.get('mood'))
+        except Exception as e:  # noqa
+            note('music', e)
     mixed = TMP / 'mixed.wav'
-    mixer.mix_audio(str(fx.mix_sounds(voice, sounds, TMP / 'voice_sfx.wav')), music, total, str(mixed))
-    subtitles(timed, texts, TMP / 'captions.ass', pkg.get('captions', True))
-    fx.ff('-i', TMP / 'silent.mp4', '-i', mixed, '-vf', f"ass={TMP / 'captions.ass'}:fontsdir=/usr/share/fonts/truetype/noto",
-          '-c:v', 'libx264', '-preset', 'medium', '-crf', 20, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest',
-          '-movflags', '+faststart', OUT / 'video.mp4')
+    sounded = voice
+    try:
+        sounded = fx.mix_sounds(voice, sounds, TMP / 'voice_sfx.wav')
+    except Exception as e:  # noqa
+        note('sounds left out', e)
+    try:
+        music_picker.install(mixer)
+        mixer.mix_audio(str(sounded), music, total, str(mixed))
+    except Exception as e:  # noqa
+        note('final audio mix, plain track used', e)
+        mixed = sounded
+
+    def encode(sound, text):
+        vf = ['-vf', f"ass={TMP / 'captions.ass'}:fontsdir=/usr/share/fonts/truetype/noto"] if text else []
+        fx.ff('-i', TMP / 'silent.mp4', '-i', sound, *vf, '-c:v', 'libx264', '-preset', 'medium', '-crf', 20, '-pix_fmt',
+              'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', OUT / 'video.mp4')
+
+    try:
+        subtitles(timed, texts, TMP / 'captions.ass', pkg.get('captions', True))
+        encode(mixed, True)
+    except Exception as e:  # noqa
+        note('final video, made again without on-screen text', e)
+        try:
+            encode(mixed, False)
+        except Exception as again:  # noqa
+            note('final video, made again with the voice only', again)
+            encode(voice, False)
     (OUT / 'credits.txt').write_text('\n'.join(sorted(credits)) + '\n', encoding='utf-8')
     report += ['', '## ' + str(pkg.get('title')), '', 'Length %.1f s, genre %s, music %s' % (total, genre, song), '',
                '| scene | seconds | footage | layers and sounds |', '|---|---|---|---|'] + rows

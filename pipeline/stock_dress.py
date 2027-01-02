@@ -298,9 +298,8 @@ def mix(voice, items, out):
             continue
         if req.get('on') and snd.find_word(words, req['on']) is None:
             req['on'] = None  # unmatched: lands as the line ends
-        following = sync.scene_words(req['scene'] + 1)
-        if req.get('at') == 'pause' and req['scene'] in snd.PAUSE_AT and following:
-            req['dur'] = max(0.4, following[0][1] - words[-1][2] - 0.05)
+        if req.get('at') == 'pause' and req['scene'] in snd.PAUSE_AT:
+            req['dur'] = max(0.4, snd.PAUSES[req['scene']])
     return _mix(voice, items, out)
 
 

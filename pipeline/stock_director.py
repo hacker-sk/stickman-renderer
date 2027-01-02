@@ -75,7 +75,10 @@ def rank(line, wanted, cands, audience, focus_on=''):
     ask = ('Choose footage for one line of a video.\nLine: ' + line + '\nWanted picture: ' + wanted + '\nAudience: ' + audience +
            '\nScore EVERY candidate 0-10. 9-10: exactly the wanted subject, action and mood. 6-8: clearly shows the idea. '
            '0-5: generic, only loosely related, blurry or full of text. A recognisable reaction moment that lands the joke counts as '
-           'exact. Set watermark true if a stock-site name or logo is printed across the picture. Also give the point to frame as x,y between '
+           'exact. Always 0-5, however good it looks: a screenshot or preview of a website or app (buttons, arrows, thumbnails); '
+           'printed text that contradicts the line, such as a different year; a time of day or place that contradicts the line '
+           '(daylight for a night line); music video, concert or film trailer footage of performers (a short reaction meme is '
+           'fine). Set watermark true if a stock-site name or logo is printed across the picture. Also give the point to frame as x,y between '
            '0 and 1: the centre of ' + (focus_on or 'the main subject or face') +
            '. Reply as JSON {"scores": [{"i": 0, "score": 7, "watermark": false, "focus": [0.5, 0.4]}]}')
     try:

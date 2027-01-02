@@ -24,7 +24,8 @@ RATE = polish.RATE
 MIN_SCORE = 6
 BED_UNDER_DB = -18    # a mood sound under whole scenes, against the usual level of the voice
 HIT_UNDER_DB = -12    # one tied to a phrase, so the moment is felt
-BED_SCENES = 3        # a background sound never runs longer than this many scenes
+BED_SCENES = 10       # a background sound may run across this many scenes ...
+BED_SECONDS = 20      # ... but never longer than this
 MEME_SECONDS = 4.5
 MAX_CLIPS = 36        # clips sent in the one scoring call
 
@@ -321,27 +322,69 @@ COUNTS = []
 _tts, _word_times = sv.tts, sv.word_times
 
 
+def quiet_runs(data, params, shortest=0.12):
+    """[(start, end)] in seconds of every stretch of the voice file with no voice in it."""
+    a = np.frombuffer(data, dtype='<i2').reshape(-1, params.nchannels).astype(np.float64).mean(axis=1)
+    size = params.framerate // 100
+    n = len(a) // size
+    if not n:
+        return []
+    level = np.sqrt((a[:n * size].reshape(n, size) ** 2).mean(axis=1))
+    silent = np.concatenate([[False], level < max(level.max() * 0.02, 1.0), [False]])
+    edges = np.flatnonzero(silent[1:] != silent[:-1])
+    return [(i * size / params.framerate, j * size / params.framerate) for i, j in zip(edges[::2], edges[1::2])
+            if (j - i) / 100 >= shortest]
+
+
+def gap_after(runs, last, following, total):
+    """The silence that really ends a line, near where the word timing puts it. None = the words run together."""
+    if following is None:
+        tail = [r for r in runs if r[1] >= total - 0.05]
+        return tail[-1] if tail else (total, total)
+    middle = (last[2] + following[1]) / 2
+    low = (last[1] + last[2]) / 2
+    high = max((following[1] + following[2]) / 2, following[1] + 0.3)
+    near = [r for r in runs if r[1] > low and r[0] < high]
+    return max(near, key=lambda r: r[1] - r[0] - 0.3 * abs(sum(r) / 2 - middle)) if near else None
+
+
 def add_pauses(voice, timed):
-    """Put silence after the scenes that ask for it and move the later words."""
+    """Put each pause inside a silence that is really there, never at an estimated spot inside a word. The sound starts
+    right after the last word and speech returns right after the sound. Later words move to match."""
     with wave.open(str(voice), 'rb') as w:
         params = w.getparams()
         data = w.readframes(w.getnframes())
     width, rate = params.sampwidth * params.nchannels, params.framerate
-    out, done, shift, moved, first = [], 0, 0.0, [], 0
+    total = len(data) // width / rate
+    runs = quiet_runs(data, params)
+    out, done, shift, moved, first, onset = [], 0, 0.0, [], 0, None
     for n, count in enumerate(COUNTS):
         words = timed[first:first + count]
         first += count
-        moved += [(w, a + shift, b + shift) for w, a, b in words]
-        gap = PAUSES[n]
+        here = [(w, a + shift, b + shift) for w, a, b in words]
+        if onset is not None and here:  # the word after a pause starts where the voice really comes back
+            here[0] = (here[0][0], onset, max(here[0][2], onset + 0.1))
+            onset = None
+        moved += here
+        gap = PAUSES[n] if n < len(PAUSES) else 0
         if not gap or not words:
             continue
-        cut = len(data) // width
+        run = gap_after(runs, words[-1], timed[first] if first < len(timed) else None, total)
+        if run is None or int(run[0] * rate) < done:
+            PAUSES[n] = 0.0
+            sv.note('pause left out', 'scene %d: no clean silence after the line' % (n + 1))
+            continue
+        cut = min(run[0] + 0.03, total)
+        back = max(cut, run[1] - 0.05) if first < len(timed) else total
+        here_cut = int(cut * rate)
+        out += [data[done * width:here_cut * width], b'\0' * (int(gap * rate) * width)]
+        PAUSE_AT[n] = cut + shift
+        word, a, b = moved[-1]
+        moved[-1] = (word, min(a, PAUSE_AT[n]), min(b, PAUSE_AT[n]))
+        shift += gap - (back - cut)
+        done = int(back * rate)
         if first < len(timed):
-            cut = min(cut, int((words[-1][2] + timed[first][1]) / 2 * rate))
-        out += [data[done * width:cut * width], b'\0' * (int(gap * rate) * width)]
-        PAUSE_AT[n] = cut / rate + shift
-        shift += gap
-        done = cut
+            onset = run[1] + shift
     out.append(data[done * width:])
     with wave.open(str(voice), 'wb') as w:
         w.setparams(params)
@@ -476,6 +519,8 @@ _make = sv.make
 
 def make(pkg, report):
     try:
+        # known even if the sound plan fails, so the cuts still follow the words
+        COUNTS[:] = [len(s['narration'].split()) for s in pkg['scenes'] if str(s.get('narration', '')).strip()]
         reqs, counts = plan(pkg)
         COUNTS[:] = counts
         sv.TMP.mkdir(parents=True, exist_ok=True)

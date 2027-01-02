@@ -61,12 +61,15 @@ question marks popping around a confused face, a headline card over a clip, big 
 - `frame` (scene or cut): tv, phone, laptop, polaroid, cinema, post (drawn), or green:tv, green:phone,
   green:billboard (green-screen clips found online). Stills, repeated clips and plain backgrounds get a frame or a
   moving overlay automatically.
-- `pause_after`: seconds of silence after the line (up to 3), for a meme sound or a beat.
+- `pause_after`: room after the line (up to 3 s) for a sound with `at: pause`. With no such sound there is no pause.
+  The pause is as long as the sound; the closing one may run 4.5 s.
 - `sfx`: names or objects. Object fields: `name`, `search` (up to 3 queries), `want` (what it should do), `on`
-  (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`.
+  (trigger word), `volume` (0.4 is normal), `kind: meme` (may run 4.5 s), `at: pause`, `land`.
+  A sound starts as its word ends and drops while the voice speaks. pop, ding, boom, whoosh, static and heartbeat
+  sit on the word; riser leads up to it. `land`: start, end or before overrides this.
   Built in: static, pop, ding, boom, whoosh, riser, scratch, heartbeat; other names are searched and scored.
 - `ambience`: a background sound for a moment in this scene: {name, search, want, volume, on (word it starts on),
-  until (word it ends on) or dur (seconds), scenes (1-3, if the moment runs on)}. Without `on` it starts with the
+  until (word it ends on) or dur (seconds), scenes (if the moment runs on)}. Up to 20 seconds. Without `on` it starts with the
   scene, more quietly. It always stops with the speech, and before a pause.
 - `layers`: `kind`, `on`, `dur`, `pos`, `size`, `anim`.
   - card: `title`, optional `label`, optional `search` (picture).
@@ -98,6 +101,11 @@ The engine renders these as written.
 Freesound, Openverse, MyInstants and the sound sites are searched; their titles, tags, length and popularity make a
 shortlist of 3; one Gemini call listens to all of them and scores them. Under 6/10 is not used. If Gemini cannot
 score (rate limit or error), the best of the shortlist is used, or the built-in sound for a built-in name.
+
+## If something fails
+A failed check or search never stops the video: it uses the next best thing and the report says what happened.
+A voice that fails the length check is still used (`VOICE CHECK FAILED` in the report: listen before posting).
+Only a voice that cannot be made at all stops the run.
 
 ## Sources
 API libraries (keys as repo secrets), download-page sites (pipeline/stock_web.py) and own files in my_assets/.

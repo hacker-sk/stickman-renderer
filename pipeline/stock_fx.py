@@ -137,6 +137,11 @@ def shot(src, kind, frames, out, move='slow_in', focus=(.5, .5), hit=0.3, looks=
     ff(*inp, '-vf', ','.join(chain), '-frames:v', frames, *ENC, out)
 
 
+def blank(frames, out):
+    """A plain background, for a shot that cannot be rendered any other way."""
+    ff('-f', 'lavfi', '-i', f'color=c=0x101418:s={W}x{H}:r={FPS}', '-frames:v', frames, *ENC, out)
+
+
 def corner_colour(path):
     p = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', '0.5', '-i', str(path), '-frames:v', '1', '-vf',
                         'crop=16:16:4:4,scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, timeout=60)

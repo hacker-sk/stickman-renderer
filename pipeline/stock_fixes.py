@@ -15,9 +15,14 @@ USABLE = 0.8  # cuts end early on a word, so a clip rarely gives its whole lengt
 
 # ------------------------------------------------------------------ background sounds
 def window(bed):
-    """(start, end): from `on` (or the first word) to `until`, `dur` or the last word. Never into a pause."""
+    """(start, end): from `on` (or the first word) to `until`, `dur` or the last word of its scenes. At most
+    BED_SECONDS long, and never into a pause."""
     first = bed['scene']
-    words = [w for n in range(first, min(first + bed['span'], len(snd.COUNTS))) for w in sync.scene_words(n)]
+
+    def said(scenes):
+        return [w for n in range(first, min(first + scenes, len(snd.COUNTS))) for w in sync.scene_words(n)]
+
+    words, reach = said(bed['span']), said(snd.BED_SCENES)  # `until` and `dur` may run past the counted scenes
     if not words:
         return 0.0, 0.0
     at = 0
@@ -30,13 +35,14 @@ def window(bed):
     start = max(0.0, words[at][1] - 0.15)
     end = words[-1][2] + 0.35
     if bed.get('until'):
-        found = snd.find_word(words[at:], bed['until'])
+        found = snd.find_word(reach[at:], bed['until'])
         if found is None:
             sv.note('trigger word not found', bed['until'])
         else:
-            end = words[at + found][2] + 0.35
+            end = reach[at + found][2] + 0.35
     elif bed.get('dur'):
-        end = min(end, start + float(bed['dur']))
+        end = min(reach[-1][2] + 0.35, start + float(bed['dur']))
+    end = min(end, start + snd.BED_SECONDS)
     return start, min([end] + [t for t in snd.PAUSE_AT.values() if t > start + 0.5])
 
 

@@ -25,7 +25,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +89,7 @@ jobs:
           POLY_PIZZA_KEY: ${{ secrets.POLY_PIZZA_KEY }}
         run: |
           if [ -n "$PACKAGE_INPUT" ]; then printf '%s' "$PACKAGE_INPUT" > /tmp/stock.json; else cp jobs/stock.json /tmp/stock.json; fi
-          python pipeline/stock_dress.py /tmp/stock.json
+          python pipeline/stock_log.py /tmp/stock.json
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -103,16 +103,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "stock-video-${{ github.run_number }}" output/video.mp4 output/report.md output/credits.txt \
+          gh release create "stock-video-${{ github.run_number }}" output/video.mp4 output/report.md output/credits.txt output/run_log.txt \
             --title "Stock video ${{ github.run_number }}" --notes "Made by run ${{ github.run_id }}" --latest=false
 
-      - name: Save the short report in the repo
+      - name: Save the short report and the run log in the repo
         if: always()
         run: |
-          [ -f output/report.md ] || exit 0
-          cp output/report.md jobs/stock_report.md
+          [ -f output/report.md ] || [ -f output/run_log.txt ] || exit 0
+          if [ -f output/report.md ]; then cp output/report.md jobs/stock_report.md; git add jobs/stock_report.md; fi
+          if [ -f output/run_log.txt ]; then cp output/run_log.txt jobs/stock_run_log.txt; git add jobs/stock_run_log.txt; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add jobs/stock_report.md
           git commit -m "Stock Video report [skip ci]" || exit 0
           git pull --rebase && git push
